@@ -1,0 +1,29 @@
+{
+  "brand": "SSC Mock",
+  "tagline": "Your Path to SSC CGL Success",
+  "industry": "edtech",
+  "colors": {
+    "primary": "#2563eb",
+    "secondary": "#FF9933",
+    "accent": "#138808",
+    "dark": "#111827",
+    "light": "#f8fafc"
+  },
+  "logo": {
+    "symbol": "assets/logo-final.svg",
+    "horizontal": "assets/logo-final-lockup.svg",
+    "stacked": "assets/logo-final-stacked.svg"
+  },
+  "mockups": [
+    "app-icon",
+    "phone-home",
+    "phone-quiz",
+    "readme",
+    "social-card",
+    "terminal"
+  ],
+  "output": {
+    "png_dir": "assets/presentation",
+    "format": "png"
+  }
+}

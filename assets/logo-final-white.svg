@@ -1,0 +1,15 @@
+<svg fill="#ffffff" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg"><title>SSC Mock</title>
+  <!-- Final refined Ascending Path - optimized for all sizes -->
+  <defs>
+    <style>
+      .st0 { fill:none; stroke:#ffffff; stroke-width: 16; stroke-linecap: round; stroke-linejoin: round; }
+      .st1 { fill:#ffffff; }
+    </style>
+  </defs>
+  <!-- Ascending path forming S-shape - geometrically precise -->
+  <path class="st0" d="M64 180 C64 140 100 110 128 110 C156 110 192 140 192 180 C192 220 156 250 128 250 C100 250 64 220 64 180"/>
+  <!-- Arrowhead at top - optically centered -->
+  <polygon class="st1" points="128,88 112,116 144,116"/>
+  <!-- Starting accent dot -->
+  <circle class="st1" cx="64" cy="180" r="6"/>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>SSC Mock</title><g transform="translate(-73.32 -150.12) scale(1.617)">
+  <!-- Small-size optimized (16px) - thicker strokes, simplified -->
+  <defs>
+    <style>
+      .st0 { fill: none; stroke: #000; stroke-width: 20; stroke-linecap: round; stroke-linejoin: round; }
+      .st1 { fill: #000; }
+    </style>
+  </defs>
+  <!-- Simplified S-path for 16px legibility -->
+  <path class="st0" d="M64 184 C64 148 92 120 128 120 C164 120 192 148 192 184 C192 220 164 248 128 248 C92 248 64 220 64 184"/>
+  <!-- Larger arrowhead for visibility -->
+  <polygon class="st1" points="128,96 110,124 146,124"/>
+  <!-- Starting dot -->
+  <circle class="st1" cx="64" cy="184" r="7"/>
+</g></svg>

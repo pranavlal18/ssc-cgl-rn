@@ -1,0 +1,25 @@
+<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+  <!-- Concept C: Knowledge Spark - Book with spark/flame emerging -->
+  <defs>
+    <style>
+      .st0 { fill: #000; }
+      .st1 { fill: none; stroke: #000; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <!-- Book base -->
+  <path class="st1" d="M56 70 L56 200 L200 200 L200 70 Z"/>
+  <!-- Book spine -->
+  <path class="st0" d="M56 70 L66 70 L66 200 L56 200 Z"/>
+  <!-- Spark/flame emerging from book -->
+  <path class="st0" d="M128 70 C128 40 150 20 128 10 C106 20 84 40 84 70 Z"/>
+  <!-- Inner spark detail -->
+  <path class="st1" d="M128 70 C128 50 140 35 128 25 C116 35 104 50 104 70" stroke-width="4"/>
+  <!-- Small particles -->
+  <circle class="st0" cx="110" cy="35" r="2"/>
+  <circle class="st0" cx="145" cy="40" r="2"/>
+  <circle class="st0" cx="128" cy="20" r="2"/>
+  <!-- Tricolor accent dots at bottom -->
+  <circle class="st0" cx="100" cy="220" r="4" fill="#FF9933"/>
+  <circle class="st0" cx="128" cy="220" r="4" fill="#FFFFFF"/>
+  <circle class="st0" cx="156" cy="220" r="4" fill="#138808"/>
+</svg>
