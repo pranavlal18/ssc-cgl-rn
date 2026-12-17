@@ -1,22 +1,28 @@
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { MMKV } = require('react-native-mmkv');
+import { createMMKV } from 'react-native-mmkv';
 
-const mmkvInstance = new MMKV({ id: 'user-state' });
-
-export const mmkv = mmkvInstance;
+// react-native-mmkv v4 exports a factory (`createMMKV`), not an `MMKV` class.
+// Methods used here: getString / set / remove / clearAll / getAllKeys.
+export const mmkv = createMMKV({ id: 'user-state' });
 
 export const storage = {
-  getString: (key: string) => mmkvInstance.getString(key) ?? null,
-  setString: (key: string, value: string) => mmkvInstance.set(key, value),
-  delete: (key: string) => mmkvInstance.delete(key),
-  clearAll: () => mmkvInstance.clearAll(),
+  getString: (key: string): string | null => mmkv.getString(key) ?? null,
+  setString: (key: string, value: string) => mmkv.set(key, value),
+  delete: (key: string) => {
+    mmkv.remove(key);
+  },
+  clearAll: () => mmkv.clearAll(),
 };
 
 export function getJSON<T>(key: string, fallback: T): T {
-  const s = mmkvInstance.getString(key);
-  return s ? JSON.parse(s) : fallback;
+  const s = mmkv.getString(key);
+  if (!s) return fallback;
+  try {
+    return JSON.parse(s) as T;
+  } catch {
+    return fallback;
+  }
 }
 
 export function setJSON<T>(key: string, value: T) {
-  mmkvInstance.set(key, JSON.stringify(value));
+  mmkv.set(key, JSON.stringify(value));
 }

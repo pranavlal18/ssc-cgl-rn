@@ -1,171 +1,346 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { mmkv } from '../lib/storage';
-import { Question } from '../lib/data';
-import { calculateSessionCoins, SessionResult } from '../lib/mechanics';
+import { Question, getChapter, getAllQuestionEntries, getAllQuestions, getTopic, makeQid } from '../lib/data';
+import { buildSets, calculateSessionCoins, CoinBreakdownItem, pickDailyIndices } from '../lib/mechanics';
+import { getTodayISO, getYesterdayISO, hashString, seededIndices } from '../lib/utils';
 
-interface MistakeEntry {
+export interface MistakeEntry {
   count: number;
   lastWrong: number;
 }
 
-interface CurrentQuiz {
-  topicId: string;
-  chapterId: string;
-  setIndex: number;
+export type QuizMode = 'practice' | 'daily' | 'marathon' | 'retest' | 'bookmarks';
+
+export interface ActiveQuiz {
+  mode: QuizMode;
+  label: string;
   questions: Question[];
+  /** Bank qids for bookmarks/mistakes (null when a question is not from the bank). */
+  qids: (string | null)[];
   answers: (number | null)[];
-  startTime: number;
-  streak: number;
-  streak3: number;
-  streak5: number;
-  streak10: number;
+  /** Completion key for practice sets (`ceK_{topic}_{chapter}_set{n}`). */
+  setKey: string | null;
+  timeLimitSec: number | null;
+  startedAt: number;
+}
+
+export interface FinishResult {
+  mode: QuizMode;
+  coins: number;
+  accuracy: number;
+  correct: number;
+  wrong: number;
+  skipped: number;
+  total: number;
+  maxStreak: number;
+  timeSpent: number;
+  breakdown: CoinBreakdownItem[];
+  alreadyCompleted: boolean;
+}
+
+export interface StartCustomQuizInput {
+  mode: Exclude<QuizMode, 'practice'>;
+  label: string;
+  questions: Question[];
+  qids?: (string | null)[];
+  timeLimitSec?: number | null;
 }
 
 interface AppState {
   darkMode: boolean;
   language: 'en' | 'hi';
-  bookmarks: number[];
+  bookmarks: string[];
   mistakes: Record<string, MistakeEntry>;
+  completedSets: Record<string, true>;
   streak: number;
   lastStreakDate: string | null;
   coins: number;
   dailyQuizDone: string | null;
-  currentQuiz: CurrentQuiz | null;
+  activeQuiz: ActiveQuiz | null;
 
   toggleDarkMode: () => void;
   setLanguage: (lang: 'en' | 'hi') => void;
-  toggleBookmark: (qid: number) => void;
+  toggleBookmark: (qid: string) => void;
+  removeBookmark: (qid: string) => void;
   recordMistake: (qid: string) => void;
-  addCoins: (amount: number) => void;
-  startQuiz: (topicId: string, chapterId: string, setIndex: number) => void;
+  /** Practice set from a chapter; returns false when the set does not exist. */
+  startQuiz: (topicId: string, chapterId: string, setIndex: number) => boolean;
+  startCustomQuiz: (input: StartCustomQuizInput) => void;
+  /** Builds the deterministic 20-question daily quiz; false if already done today. */
+  startDailyQuiz: (dateISO: string) => boolean;
+  /** 60 random questions from one topic (or the whole bank), 5-minute limit. */
+  startMarathonQuiz: (topicId: string | null) => boolean;
   answerQuestion: (index: number, answer: number) => void;
-  finishQuiz: (opts?: { isDailyQuiz?: boolean; isMock?: boolean }) => { coins: number; accuracy: number; stats: SessionResult | null };
-  completeDailyQuiz: () => void;
+  finishQuiz: () => FinishResult | null;
+  clearActiveQuiz: () => void;
   resetStreakIfNeeded: () => void;
+  resetAllProgress: () => void;
+}
+
+function arraysEqual(a: (number | null)[], b: (number | null)[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function activeQuizEquals(a: ActiveQuiz | null, b: ActiveQuiz | null): boolean {
+  if (!a || !b) return a === b;
+  return (
+    a.mode === b.mode &&
+    a.label === b.label &&
+    a.setKey === b.setKey &&
+    a.timeLimitSec === b.timeLimitSec &&
+    a.startedAt === b.startedAt &&
+    a.questions.length === b.questions.length &&
+    a.questions.every((q, i) => q === b.questions[i]) &&
+    a.qids.length === b.qids.length &&
+    a.qids.every((q, i) => q === b.qids[i]) &&
+    arraysEqual(a.answers, b.answers)
+  );
 }
 
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
-      darkMode: true,
+      darkMode: false,
       language: 'en',
       bookmarks: [],
       mistakes: {},
+      completedSets: {},
       streak: 0,
       lastStreakDate: null,
       coins: 0,
       dailyQuizDone: null,
-      currentQuiz: null,
+      activeQuiz: null,
 
       toggleDarkMode: () => set(s => ({ darkMode: !s.darkMode })),
       setLanguage: (lang) => set({ language: lang }),
 
-      toggleBookmark: (qid) => set(s => ({
-        bookmarks: s.bookmarks.includes(qid)
-          ? s.bookmarks.filter(x => x !== qid)
-          : [...s.bookmarks, qid]
-      })),
+      toggleBookmark: (qid) =>
+        set(s => ({
+          bookmarks: s.bookmarks.includes(qid)
+            ? s.bookmarks.filter(x => x !== qid)
+            : [...s.bookmarks, qid],
+        })),
 
-      recordMistake: (qid) => set(s => ({
-        mistakes: {
-          ...s.mistakes,
-          [qid]: { count: (s.mistakes[qid]?.count ?? 0) + 1, lastWrong: Date.now() }
-        }
-      })),
+      removeBookmark: (qid) => set(s => ({ bookmarks: s.bookmarks.filter(x => x !== qid) })),
 
-      addCoins: (amount) => set(s => ({ coins: s.coins + amount })),
+      recordMistake: (qid) =>
+        set(s => ({
+          mistakes: {
+            ...s.mistakes,
+            [qid]: { count: (s.mistakes[qid]?.count ?? 0) + 1, lastWrong: Date.now() },
+          },
+        })),
 
       startQuiz: (topicId, chapterId, setIndex) => {
-        const { getQuestions, getChapter } = require('../lib/data');
-        const { buildSets } = require('../lib/mechanics');
-
         const chapter = getChapter(topicId, chapterId);
-        if (!chapter) return;
+        if (!chapter) return false;
+        const sets = buildSets(chapter.questions);
+        const indices = sets[setIndex];
+        if (!indices) return false;
+        const questions = indices.map(i => chapter.questions[i]);
+        const qids = indices.map(i => makeQid(topicId, chapterId, i));
+        const activeQuiz: ActiveQuiz = {
+          mode: 'practice',
+          label: `${chapter.name} · Set ${setIndex + 1}`,
+          questions,
+          qids,
+          answers: Array(questions.length).fill(null),
+          setKey: `ceK_${topicId}_${chapterId}_set${setIndex}`,
+          timeLimitSec: null,
+          startedAt: Date.now(),
+        };
+        const existing = get().activeQuiz;
+        if (existing && activeQuizEquals(existing, activeQuiz)) return true;
+        set({ activeQuiz });
+        return true;
+      },
 
-        const questions = chapter.questions;
-        const sets = buildSets(questions);
-        const setQuestions = sets[setIndex]?.map((i: number) => questions[i]) ?? [];
+      startCustomQuiz: ({ mode, label, questions, qids, timeLimitSec }) => {
+        if (questions.length === 0) return;
+        set({
+          activeQuiz: {
+            mode,
+            label,
+            questions,
+            qids: qids && qids.length === questions.length ? qids : Array(questions.length).fill(null),
+            answers: Array(questions.length).fill(null),
+            setKey: null,
+            timeLimitSec: timeLimitSec ?? null,
+            startedAt: Date.now(),
+          },
+        });
+      },
+
+      startDailyQuiz: (dateISO) => {
+        const state = get();
+        if (state.dailyQuizDone === dateISO) return false;
+        const entries = getAllQuestionEntries();
+        const indices = pickDailyIndices(dateISO, entries.length, 20);
+        if (indices.length === 0) return false;
+        const questions = indices.map(i => entries[i].question);
+        const qids = indices.map(i => entries[i].qid);
+        set({
+          activeQuiz: {
+            mode: 'daily',
+            label: 'Daily Quiz',
+            questions,
+            qids,
+            answers: Array(questions.length).fill(null),
+            setKey: null,
+            timeLimitSec: 15 * 60,
+            startedAt: Date.now(),
+          },
+        });
+        return true;
+      },
+
+      startMarathonQuiz: (topicId) => {
+        let entries: { question: Question; qid: string }[];
+        let label = 'Marathon Mode';
+        if (topicId) {
+          const topic = getTopic(topicId);
+          if (!topic) return false;
+          entries = [];
+          for (const ch of topic.chapters) {
+            for (let i = 0; i < ch.questions.length; i++) {
+              entries.push({ question: ch.questions[i], qid: makeQid(topic.id, ch.id, i) });
+            }
+          }
+          label = `Marathon · ${topic.name}`;
+        } else {
+          entries = getAllQuestionEntries();
+        }
+        if (entries.length === 0) return false;
+        const seed = (Date.now() ^ hashString(label)) >>> 0;
+        const picked = seededIndices(entries.length, 60, seed);
+        const questions = picked.map(i => entries[i].question);
+        const qids = picked.map(i => entries[i].qid);
+        set({
+          activeQuiz: {
+            mode: 'marathon',
+            label,
+            questions,
+            qids,
+            answers: Array(questions.length).fill(null),
+            setKey: null,
+            timeLimitSec: 5 * 60,
+            startedAt: Date.now(),
+          },
+        });
+        return true;
+      },
+
+      answerQuestion: (index, answer) => {
+        set(s => {
+          const quiz = s.activeQuiz;
+          if (!quiz) return s;
+          if (index < 0 || index >= quiz.questions.length) return s;
+          if (quiz.answers[index] !== null) return s; // answer once; no double-counting
+          const answers = [...quiz.answers];
+          answers[index] = answer;
+          const qid = quiz.qids[index];
+          let mistakes = s.mistakes;
+          if (qid && answer !== quiz.questions[index].answer) {
+            const prev = mistakes[qid];
+            mistakes = {
+              ...mistakes,
+              [qid]: { count: (prev?.count ?? 0) + 1, lastWrong: Date.now() },
+            };
+          }
+          return { activeQuiz: { ...quiz, answers }, mistakes };
+        });
+      },
+
+      finishQuiz: () => {
+        const state = get();
+        const quiz = state.activeQuiz;
+        if (!quiz) return null;
+
+        const alreadyCompleted =
+          quiz.mode === 'practice' && !!quiz.setKey && !!state.completedSets[quiz.setKey];
+
+        const reward = calculateSessionCoins(quiz.answers, quiz.questions, { alreadyCompleted });
+
+        let timeSpent = Math.max(0, Math.floor((Date.now() - quiz.startedAt) / 1000));
+        if (quiz.timeLimitSec != null) {
+          timeSpent = Math.min(timeSpent, quiz.timeLimitSec);
+        }
+
+        let completedSets = state.completedSets;
+        if (quiz.mode === 'practice' && quiz.setKey && !alreadyCompleted) {
+          completedSets = { ...completedSets, [quiz.setKey]: true };
+        }
+
+        let streak = state.streak;
+        let lastStreakDate = state.lastStreakDate;
+        let dailyQuizDone = state.dailyQuizDone;
+        if (quiz.mode === 'daily') {
+          const today = getTodayISO();
+          if (dailyQuizDone !== today) {
+            if (lastStreakDate === today) {
+              // Already counted today.
+            } else if (lastStreakDate === getYesterdayISO()) {
+              streak = streak + 1;
+            } else {
+              streak = 1;
+            }
+            lastStreakDate = today;
+            dailyQuizDone = today;
+          }
+        }
 
         set({
-          currentQuiz: {
-            topicId,
-            chapterId,
-            setIndex,
-            questions: setQuestions,
-            answers: Array(setQuestions.length).fill(null),
-            startTime: Date.now(),
-            streak: 0,
-            streak3: 0,
-            streak5: 0,
-            streak10: 0,
-          }
+          coins: state.coins + reward.coins,
+          completedSets,
+          streak,
+          lastStreakDate,
+          dailyQuizDone,
+          activeQuiz: null,
         });
-      },
 
-      answerQuestion: (index: number, answer: number) => set(s => {
-        if (!s.currentQuiz) return s;
-        const quiz = { ...s.currentQuiz };
-        const wasCorrect = quiz.questions[index].answer === answer;
-        quiz.answers[index] = answer;
-        if (wasCorrect) {
-          quiz.streak += 1;
-          if (quiz.streak % 3 === 0) quiz.streak3++;
-          if (quiz.streak % 5 === 0) quiz.streak5++;
-          if (quiz.streak % 10 === 0) quiz.streak10++;
-        } else {
-          quiz.streak = 0;
-        }
-        const qid = `${quiz.topicId}-${quiz.chapterId}-${quiz.setIndex}-${index}`;
-        get().recordMistake(qid);
-        return { currentQuiz: quiz };
-      }),
-
-      finishQuiz: (opts = {}) => {
-        const quiz = get().currentQuiz;
-        if (!quiz) return { coins: 0, accuracy: 0, stats: null };
-
-        const correct = quiz.answers.filter((a: number | null, i: number) => a === quiz.questions[i].answer).length;
-        const wrong = quiz.answers.filter((a: number | null, i: number) => a !== null && a !== quiz.questions[i].answer).length;
-        const skipped = quiz.answers.filter((a: number | null) => a === null).length;
-        const accuracy = quiz.answers.length > 0 ? Math.round((correct / quiz.answers.length) * 100) : 0;
-        const timeSpent = Math.floor((Date.now() - quiz.startTime) / 1000);
-
-        const result: SessionResult = {
-          correct,
-          wrong,
-          skipped,
+        return {
+          mode: quiz.mode,
+          coins: reward.coins,
+          accuracy: reward.accuracy,
+          correct: reward.correct,
+          wrong: reward.wrong,
+          skipped: reward.skipped,
+          total: reward.total,
+          maxStreak: reward.maxStreak,
           timeSpent,
-          streak3: quiz.streak3,
-          streak5: quiz.streak5,
-          streak10: quiz.streak10,
-          accuracy,
+          breakdown: reward.breakdown,
+          alreadyCompleted,
         };
-
-        const coins = calculateSessionCoins(result, {
-          isDailyQuiz: opts.isDailyQuiz,
-          isMock: opts.isMock,
-          setComplete: !opts.isDailyQuiz && !opts.isMock,
-        });
-
-        if (coins > 0) get().addCoins(coins);
-        set({ currentQuiz: null });
-        return { coins, accuracy, stats: result };
       },
 
-      completeDailyQuiz: () => {
-        const today = new Date().toISOString().slice(0, 10);
-        set({ dailyQuizDone: today, streak: get().streak + 1, lastStreakDate: today });
-        get().addCoins(200);
-      },
+      clearActiveQuiz: () => set({ activeQuiz: null }),
 
       resetStreakIfNeeded: () => {
-        const today = new Date().toISOString().slice(0, 10);
-        const last = get().lastStreakDate;
-        if (last && last !== today) {
-          const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-          if (last !== yesterday) set({ streak: 0 });
+        const { lastStreakDate, streak } = get();
+        if (!lastStreakDate || streak === 0) return;
+        const today = getTodayISO();
+        const yesterday = getYesterdayISO();
+        if (lastStreakDate !== today && lastStreakDate !== yesterday) {
+          set({ streak: 0 });
         }
+      },
+
+      resetAllProgress: () => {
+        set({
+          bookmarks: [],
+          mistakes: {},
+          completedSets: {},
+          streak: 0,
+          lastStreakDate: null,
+          coins: 0,
+          dailyQuizDone: null,
+          activeQuiz: null,
+        });
+        mmkv.remove('ca_cache');
+        mmkv.remove('ca_cache_ts');
       },
     }),
     {
@@ -173,18 +348,59 @@ export const useAppStore = create<AppState>()(
       storage: createJSONStorage(() => ({
         getItem: (k) => mmkv.getString(k) ?? null,
         setItem: (k, v) => mmkv.set(k, v),
-        removeItem: (k) => mmkv.delete(k),
+        removeItem: (k) => {
+          mmkv.remove(k);
+        },
       })),
       partialize: (s) => ({
         darkMode: s.darkMode,
         language: s.language,
-        bookmarks: s.bookmarks,
+        bookmarks: s.bookmarks.filter(x => typeof x === 'string'),
         mistakes: s.mistakes,
+        completedSets: s.completedSets,
         streak: s.streak,
         lastStreakDate: s.lastStreakDate,
         coins: s.coins,
         dailyQuizDone: s.dailyQuizDone,
       }),
+      merge: (persisted, current) => {
+        const p: any = persisted && typeof persisted === 'object' ? persisted : {};
+        const bookmarks: string[] = Array.isArray(p.bookmarks)
+          ? p.bookmarks.filter((b: any) => typeof b === 'string' && b.split('|').length === 3)
+          : [];
+        const mistakes: Record<string, MistakeEntry> = {};
+        if (p.mistakes && typeof p.mistakes === 'object') {
+          for (const [k, v] of Object.entries(p.mistakes as Record<string, any>)) {
+            if (k.split('|').length === 3 && v && typeof v.count === 'number') {
+              mistakes[k] = { count: v.count, lastWrong: typeof v.lastWrong === 'number' ? v.lastWrong : 0 };
+            }
+          }
+        }
+        const completedSets: Record<string, true> = {};
+        if (p.completedSets && typeof p.completedSets === 'object') {
+          for (const [k, v] of Object.entries(p.completedSets as Record<string, any>)) {
+            if (v) completedSets[k] = true;
+          }
+        }
+        return {
+          ...current,
+          darkMode: typeof p.darkMode === 'boolean' ? p.darkMode : current.darkMode,
+          language: p.language === 'hi' ? 'hi' : 'en',
+          bookmarks,
+          mistakes,
+          completedSets,
+          streak: typeof p.streak === 'number' && p.streak >= 0 ? p.streak : 0,
+          lastStreakDate: typeof p.lastStreakDate === 'string' ? p.lastStreakDate : null,
+          coins: typeof p.coins === 'number' ? p.coins : 0,
+          dailyQuizDone: typeof p.dailyQuizDone === 'string' ? p.dailyQuizDone : null,
+          activeQuiz: null,
+        };
+      },
     }
   )
 );
+
+/** Convenience selector: whether a practice set was already completed. */
+export function setKeyFor(topicId: string, chapterId: string, setIndex: number): string {
+  return `ceK_${topicId}_${chapterId}_set${setIndex}`;
+}

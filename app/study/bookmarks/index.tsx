@@ -9,103 +9,140 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../../../store/useAppStore';
-import { getTopic, getChapter, getQuestions } from '../../../lib/data';
-import { buildSets } from '../../../lib/mechanics';
+import { getQuestionByQid } from '../../../lib/data';
+
+interface BookmarkRow {
+  qid: string;
+  topicName: string;
+  chapterName: string;
+  questionText: string;
+  answerText: string;
+}
 
 export default function BookmarksScreen() {
-  const { bookmarks, language } = useAppStore();
+  const bookmarks = useAppStore(s => s.bookmarks);
+  const removeBookmark = useAppStore(s => s.removeBookmark);
   const router = useRouter();
 
-  // Bookmarks are stored as flat array of question IDs (topic-chapter-set-index)
-  // We need to resolve them to show context
-  const bookmarkItems = useMemo(() => {
-    return bookmarks.map((qid, index) => {
-      // qid format: "topicId-chapterId-setIndex-questionIndex"
-      const parts = String(qid).split('-');
-      if (parts.length >= 4) {
-        const topicId = parts[0];
-        const chapterId = parts[1];
-        const setIndex = parseInt(parts[2]);
-        const qIndex = parseInt(parts[3]);
-        const topic = getTopic(topicId);
-        const chapter = topic?.chapters.find(c => c.id === chapterId);
-        const questions = chapter?.questions ?? [];
-        const sets = buildSets(questions);
-        const question = sets[setIndex]?.[qIndex] ? questions[sets[setIndex][qIndex]] : null;
-        return { qid, topic, chapter, question, setIndex, qIndex };
-      }
-      return null;
-    }).filter(Boolean);
-  }, [bookmarks, language]);
+  const rows = useMemo<BookmarkRow[]>(() => {
+    const out: BookmarkRow[] = [];
+    for (const qid of bookmarks) {
+      const resolved = getQuestionByQid(qid);
+      if (!resolved) continue;
+      out.push({
+        qid,
+        topicName: resolved.topic.name,
+        chapterName: resolved.chapter.name,
+        questionText: resolved.question.q,
+        answerText: resolved.question.options[resolved.question.answer] ?? '',
+      });
+    }
+    return out;
+  }, [bookmarks]);
+
+  const openQuiz = (qids: string[]) => {
+    if (qids.length === 0) return;
+    const unique = Array.from(new Set(qids));
+    const resolved = unique
+      .map(qid => ({ qid, res: getQuestionByQid(qid) }))
+      .filter(
+        (x): x is { qid: string; res: NonNullable<ReturnType<typeof getQuestionByQid>> } =>
+          x.res !== null
+      );
+    if (resolved.length === 0) return;
+    useAppStore.getState().startCustomQuiz({
+      mode: 'bookmarks',
+      label: 'Bookmarked Questions',
+      questions: resolved.map(r => r.res.question),
+      qids: resolved.map(r => r.qid),
+      timeLimitSec: null,
+    });
+    router.push('/quiz/custom');
+  };
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>Bookmarks</Text>
-        <Text style={styles.subtitle}>{bookmarkItems.length} saved questions</Text>
+        <Text style={styles.subtitle}>
+          {rows.length} saved {rows.length === 1 ? 'question' : 'questions'}
+        </Text>
       </View>
 
-      {bookmarkItems.length === 0 ? (
-        <View style={styles.emptyState}>
-          <Ionicons name="bookmark" size={48} color="#9ca3af" />
-          <Text style={styles.emptyText}>No bookmarks yet</Text>
-          <Text style={styles.emptySub}>Tap the bookmark icon while practicing to save questions</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={bookmarkItems}
-          keyExtractor={(item, i) => String(item?.qid ?? i)}
-          contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => {
-            if (!item) return null;
-            return (
-              <TouchableOpacity
-                style={styles.bookmarkCard}
-                onPress={() => router.push(`/quiz/${item.topic!.id}/${item.chapter!.id}/${item.setIndex}`)}
-              >
-                <View style={styles.bookmarkLeft}>
-                  <Ionicons name="bookmark" size={24} color="#2563eb" />
-                </View>
-                <View style={styles.bookmarkCenter}>
-                  <View style={styles.bookmarkMeta}>
-                    <Text style={styles.bookmarkTopic}>{item.topic?.name ?? ''}</Text>
-                    <Text style={styles.bookmarkChapter}>{item.chapter?.name ?? ''}</Text>
-                  </View>
-                  {item.question && (
-                    <Text style={styles.bookmarkQuestion}>{item.question.q.slice(0, 80)}...</Text>
-                  )}
-                </View>
-                <TouchableOpacity
-                  style={styles.removeBtn}
-                  onPress={(e) => { e.stopPropagation(); useAppStore.getState().toggleBookmark(item.qid); }}
-                >
-                  <Ionicons name="trash" size={20} color="#ef4444" />
-                </TouchableOpacity>
-              </TouchableOpacity>
-            );
-          }}
-          ListEmptyComponent={<Text style={styles.emptyText}>No bookmarks</Text>}
-        />
+      {rows.length > 0 && (
+        <TouchableOpacity
+          style={styles.practiceAllBtn}
+          onPress={() => openQuiz(rows.map(r => r.qid))}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="play-circle" size={20} color="#fff" />
+          <Text style={styles.practiceAllText}>Practice All ({rows.length})</Text>
+        </TouchableOpacity>
       )}
+
+      <FlatList
+        data={rows}
+        keyExtractor={item => item.qid}
+        contentContainerStyle={styles.listContent}
+        renderItem={({ item }) => (
+          <View style={styles.card}>
+            <TouchableOpacity
+              style={styles.cardMain}
+              onPress={() => openQuiz([item.qid])}
+              activeOpacity={0.8}
+            >
+              <View style={styles.metaRow}>
+                <Text style={styles.topic}>{item.topicName}</Text>
+                <Text style={styles.chapter} numberOfLines={1}>{item.chapterName}</Text>
+              </View>
+              <Text style={styles.question} numberOfLines={3}>{item.questionText}</Text>
+              <Text style={styles.answer} numberOfLines={1}>Answer: {item.answerText}</Text>
+              <Text style={styles.practiceHint}>Tap to practice this question</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.removeBtn}
+              onPress={() => removeBookmark(item.qid)}
+              accessibilityLabel="Remove bookmark"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="trash-outline" size={20} color="#dc2626" />
+            </TouchableOpacity>
+          </View>
+        )}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            <Ionicons name="bookmark-outline" size={48} color="#9ca3af" />
+            <Text style={styles.emptyText}>No bookmarks yet</Text>
+            <Text style={styles.emptySub}>
+              Tap the Bookmark button on any practice question to save it here for later revision.
+            </Text>
+          </View>
+        }
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
-  header: { padding: 20, paddingBottom: 12 },
-  title: { fontSize: 24, fontWeight: '700', color: '#111827' },
-  subtitle: { fontSize: 14, color: '#6b7280', marginTop: 4 },
-  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
-  emptyText: { fontSize: 18, fontWeight: '600', color: '#111827', marginTop: 16 },
-  emptySub: { fontSize: 14, color: '#6b7280', marginTop: 4, textAlign: 'center' },
-  listContent: { padding: 16, paddingBottom: 100 },
-  bookmarkCard: { flexDirection: 'row', alignItems: 'flex-start', backgroundColor: '#fff', borderRadius: 12, padding: 16, borderWidth: 1, borderColor: '#e5e7eb', marginBottom: 12 },
-  bookmarkLeft: { marginRight: 12 },
-  bookmarkCenter: { flex: 1 },
-  bookmarkMeta: { marginBottom: 8 },
-  bookmarkTopic: { fontSize: 13, fontWeight: '600', color: '#2563eb' },
-  bookmarkChapter: { fontSize: 12, color: '#6b7280', marginTop: 1 },
-  bookmarkQuestion: { fontSize: 13, color: '#4b5563', lineHeight: 19, fontStyle: 'italic' },
-  removeBtn: { padding: 4 },
+  header: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
+  title: { fontSize: 22, fontWeight: '700', color: '#111827' },
+  subtitle: { fontSize: 13, color: '#6b7280', marginTop: 4 },
+  practiceAllBtn: { marginHorizontal: 16, marginBottom: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#2563eb', paddingVertical: 13, borderRadius: 12 },
+  practiceAllText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  listContent: { padding: 16, paddingBottom: 40 },
+  card: { flexDirection: 'row', alignItems: 'stretch', backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb', overflow: 'hidden' },
+  cardMain: { flex: 1, padding: 14 },
+  metaRow: { marginBottom: 6 },
+  topic: { fontSize: 13, fontWeight: '700', color: '#2563eb' },
+  chapter: { fontSize: 12, color: '#6b7280', marginTop: 1 },
+  question: { fontSize: 14, color: '#1f2937', lineHeight: 20 },
+  answer: { fontSize: 12, color: '#065f46', marginTop: 6, fontWeight: '600' },
+  practiceHint: { fontSize: 11, fontWeight: '600', color: '#2563eb', marginTop: 8 },
+  removeBtn: { width: 46, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: '#f3f4f6', backgroundColor: '#fffafa' },
+  separator: { height: 10 },
+  emptyState: { alignItems: 'center', padding: 40 },
+  emptyText: { fontSize: 18, fontWeight: '600', color: '#111827', marginTop: 12 },
+  emptySub: { fontSize: 13, color: '#6b7280', marginTop: 4, textAlign: 'center', lineHeight: 19 },
 });

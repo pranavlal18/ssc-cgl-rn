@@ -1,10 +1,69 @@
-import { Slot } from 'expo-router';
-import { Providers } from './providers';
+import { Stack } from 'expo-router';
+import { Providers } from '../components/Providers';
+
+export const unstable_settings = {
+  initialRouteName: '(tabs)',
+};
 
 export default function RootLayout() {
   return (
     <Providers>
-      <Slot />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: '#2563eb' },
+          headerTintColor: '#fff',
+          headerTitleStyle: { fontWeight: '700', fontSize: 18 },
+          headerBackButtonDisplayMode: 'minimal',
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: '#f8fafc' },
+        }}
+      >
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="about" options={{ title: 'About' }} />
+        <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
+
+        <Stack.Screen name="topics/[topicId]/index" options={{ title: 'Topic' }} />
+        <Stack.Screen name="chapter/[topicId]/[chapterId]/index" options={{ title: 'Chapter' }} />
+
+        <Stack.Screen name="quiz/[topicId]/[chapterId]/[setIndex]/index" options={{ title: 'Practice Set' }} />
+        <Stack.Screen name="quiz/daily/index" options={{ title: 'Daily Quiz' }} />
+        <Stack.Screen name="quiz/daily/play" options={{ title: 'Daily Quiz' }} />
+        <Stack.Screen name="quiz/marathon" options={{ title: 'Marathon' }} />
+        <Stack.Screen name="quiz/custom" options={{ title: 'Custom Quiz' }} />
+        <Stack.Screen
+          name="quiz/result/index"
+          options={{ title: 'Quiz Result', headerBackVisible: false, gestureEnabled: false }}
+        />
+
+        <Stack.Screen name="mock/[mockId]" options={{ title: 'Mock Test' }} />
+
+        <Stack.Screen name="study/master-notes/index" options={{ title: 'Master Notes' }} />
+        <Stack.Screen name="study/master-notes/[subjectId]/index" options={{ title: 'Master Notes' }} />
+        <Stack.Screen name="study/master-notes/[subjectId]/[chapterId]" options={{ title: 'Master Notes' }} />
+
+        <Stack.Screen name="study/oneliners/index" options={{ title: 'One-Liners' }} />
+        <Stack.Screen name="study/oneliners/[subjectId]/index" options={{ title: 'One-Liners' }} />
+        <Stack.Screen name="study/oneliners/[subjectId]/[chapterId]" options={{ title: 'One-Liners' }} />
+
+        <Stack.Screen name="study/flashcards/index" options={{ title: 'Flashcards' }} />
+        <Stack.Screen name="study/flashcards/[topicId]/index" options={{ title: 'Flashcards' }} />
+        <Stack.Screen name="study/flashcards/[topicId]/[chapterId]" options={{ title: 'Flashcards' }} />
+
+        <Stack.Screen name="study/aptitude/index" options={{ title: 'Aptitude' }} />
+        <Stack.Screen name="study/aptitude/[subjectId]/index" options={{ title: 'Aptitude' }} />
+        <Stack.Screen name="study/aptitude/[subjectId]/[chapterId]" options={{ title: 'Aptitude' }} />
+        <Stack.Screen name="study/aptitude/play" options={{ title: 'Aptitude Practice' }} />
+
+        <Stack.Screen name="study/pyq/index" options={{ title: 'Previous Papers' }} />
+        <Stack.Screen name="study/pyq/[examId]/index" options={{ title: 'Previous Papers' }} />
+        <Stack.Screen name="study/pyq/[examId]/[paperIndex]" options={{ title: 'Previous Paper' }} />
+        <Stack.Screen name="study/pyq/[examId]/set/[setIdx]" options={{ title: 'Previous Paper' }} />
+
+        <Stack.Screen name="study/mistakes/index" options={{ title: 'My Mistakes' }} />
+        <Stack.Screen name="study/bookmarks/index" options={{ title: 'Bookmarks' }} />
+        <Stack.Screen name="study/current-affairs/index" options={{ title: 'Current Affairs' }} />
+      </Stack>
     </Providers>
   );
 }

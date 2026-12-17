@@ -1,23 +1,24 @@
 import { mmkv } from './storage';
 import currentAffairsBundled from '../assets/data/current_affairs.json';
 
+// Update this to the GitHub Pages URL once the weekly pipeline is published.
 const REMOTE_URL = 'https://<your-username>.github.io/<repo-name>/current_affairs.json';
+const REMOTE_CONFIGURED = !REMOTE_URL.includes('<');
 const CACHE_KEY = 'ca_cache';
 const CACHE_TS_KEY = 'ca_cache_ts';
-const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-export interface CAItem {
-  q: string;
-  options: string[];
-  answer: number;
-  explain: string;
-  category: string;
-  title?: string;
+export interface CACard {
+  date: string;
+  title: string;
+  body: string;
+  tags: string[];
+  sourceUrl?: string;
+  category?: string;
 }
 
 export interface CADay {
   date: string;
-  items: CAItem[];
+  cards: { title: string; body: string; tags: string[]; sourceUrl?: string; category?: string }[];
 }
 
 export interface CAData {
@@ -25,62 +26,101 @@ export interface CAData {
   days: CADay[];
 }
 
-export async function syncCurrentAffairs(): Promise<CAData> {
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    const res = await fetch(REMOTE_URL, { cache: 'no-store', signal: controller.signal });
-    clearTimeout(timeout);
-
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-    const fresh: CAData = await res.json();
-    const local = mmkv.getString(CACHE_KEY);
-    const localTs = Number(mmkv.getString(CACHE_TS_KEY) ?? '0');
-    const isStale = Date.now() - localTs > MAX_AGE_MS;
-    const isDifferent = local && JSON.stringify(fresh) !== local;
-
-    if (!local || isStale || isDifferent) {
-      mmkv.set(CACHE_KEY, JSON.stringify(fresh));
-      mmkv.set(CACHE_TS_KEY, String(Date.now()));
-      console.log('[CA] Updated from remote');
-      return fresh;
-    }
-
-    console.log('[CA] Using cache');
-    return JSON.parse(local!);
-  } catch (e) {
-    console.warn('[CA] Fetch failed, using bundled:', e);
-    return normalizeCAData(currentAffairsBundled as any);
+function normalizeCard(raw: any): CADay['cards'][number] {
+  // Current pipeline shape: { title, body, tags, source_url }
+  if (raw && !Array.isArray(raw) && typeof raw === 'object') {
+    return {
+      title: String(raw.title ?? ''),
+      body: String(raw.body ?? ''),
+      tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+      sourceUrl: raw.source_url ?? raw.sourceUrl ?? undefined,
+      category: raw.category ?? raw.cat ?? undefined,
+    };
   }
+  // Legacy/alternative shape: [q, options, answer, explain, category, title]
+  if (Array.isArray(raw)) {
+    return {
+      title: String(raw[5] ?? raw[0] ?? 'Update'),
+      body: String(raw[3] ?? raw[1] ?? ''),
+      tags: raw[4] ? [String(raw[4])] : [],
+      category: raw[4] ? String(raw[4]) : undefined,
+    };
+  }
+  return { title: 'Update', body: '', tags: [] };
 }
 
-function normalizeCAData(raw: any): CAData {
-  if (!raw?.days) return { days: [] };
-  return {
-    generated: raw.generated,
-    days: raw.days.map((d: any) => ({
-      date: d.date,
-      items: (d.items ?? []).map((item: any) => ({
-        q: item[0] ?? '',
-        options: item[1] ?? [],
-        answer: item[2] ?? 0,
-        explain: item[3] ?? '',
-        category: item[4] ?? 'General',
-        title: item[5],
-      })),
-    })),
-  };
+export function normalizeCAData(raw: any): CAData {
+  const daysIn: any[] = Array.isArray(raw?.days) ? raw.days : [];
+  const days: CADay[] = daysIn
+    .map((d: any) => ({
+      date: String(d?.date ?? ''),
+      cards: (Array.isArray(d?.cards) ? d.cards : Array.isArray(d?.items) ? d.items : [])
+        .map(normalizeCard)
+        .filter((c: any) => c.title || c.body),
+    }))
+    .filter((d: CADay) => d.cards.length > 0)
+    .sort((a: CADay, b: CADay) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  return { generated: raw?.generated, days };
 }
 
-export function getCAData(): CAData {
-  const local = mmkv.getString(CACHE_KEY);
-  if (local) return JSON.parse(local);
+function getBundled(): CAData {
   return normalizeCAData(currentAffairsBundled as any);
 }
 
-export function flattenCA(data: CAData): (CAItem & { date: string })[] {
-  return data.days.flatMap(day =>
-    day.items.map(item => ({ ...item, date: day.date }))
-  );
+function readCache(): CAData | null {
+  const local = mmkv.getString(CACHE_KEY);
+  if (!local) return null;
+  try {
+    const parsed = normalizeCAData(JSON.parse(local));
+    return parsed.days.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getCAData(): CAData {
+  return readCache() ?? getBundled();
+}
+
+export function getCALastSync(): number | null {
+  const ts = Number(mmkv.getString(CACHE_TS_KEY) ?? '0');
+  return ts > 0 ? ts : null;
+}
+
+export async function syncCurrentAffairs(): Promise<CAData> {
+  if (!REMOTE_CONFIGURED) {
+    // No remote configured yet: serve cached/bundled data without a network call.
+    return getCAData();
+  }
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let res: Response;
+    try {
+      res = await fetch(REMOTE_URL, { cache: 'no-store', signal: controller.signal });
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const fresh = normalizeCAData(await res.json());
+    if (fresh.days.length === 0) return getCAData();
+    mmkv.set(CACHE_KEY, JSON.stringify(fresh));
+    mmkv.set(CACHE_TS_KEY, String(Date.now()));
+    return fresh;
+  } catch (e) {
+    console.warn('[CA] Fetch failed, using local data:', e);
+    return getCAData();
+  }
+}
+
+/** Newest first, flattened list of cards with their day's date attached. */
+export function flattenCA(data: CAData): CACard[] {
+  const days = [...data.days].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const out: CACard[] = [];
+  for (const day of days) {
+    for (const card of day.cards) {
+      out.push({ ...card, date: day.date });
+    }
+  }
+  return out;
 }

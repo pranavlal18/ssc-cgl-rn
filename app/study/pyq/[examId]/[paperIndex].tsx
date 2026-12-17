@@ -1,0 +1,85 @@
+import React, { useMemo, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { ExamPlayer } from '../../../../components/ExamPlayer';
+import { ExamIntro } from '../../../../components/ExamIntro';
+import { getPYQExam, getPyqPaper } from '../../../../lib/data';
+import { param } from '../../../../lib/utils';
+
+export default function PYQPaperScreen() {
+  const params = useLocalSearchParams<{ examId?: string; paperIndex?: string }>();
+  const examId = param(params.examId);
+  const paperIndex = Number(param(params.paperIndex));
+  const router = useRouter();
+  const [started, setStarted] = useState(false);
+
+  const exam = getPYQExam(examId);
+  const paper = useMemo(
+    () => (Number.isInteger(paperIndex) ? getPyqPaper(examId, paperIndex) : null),
+    [examId, paperIndex]
+  );
+
+  if (!exam || !paper) {
+    return (
+      <View style={styles.center}>
+        <Stack.Screen options={{ title: 'Previous Paper' }} />
+        <Ionicons name="help-circle-outline" size={56} color="#9ca3af" />
+        <Text style={styles.emptyTitle}>Paper not found</Text>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <Text style={styles.backBtnText}>Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const title = `${exam.name} · Paper ${paper.index + 1}`;
+
+  if (!started) {
+    return (
+      <>
+        <Stack.Screen options={{ title }} />
+        <ExamIntro
+          icon="trophy"
+          accent="#2563eb"
+          title={title}
+          subtitle="Previous year paper with real exam sections. Sections are shown one after another with a question palette."
+          meta={[
+            { label: 'Questions', value: String(paper.totalQuestions) },
+            { label: 'Sections', value: String(paper.sections.length) },
+            { label: 'Time', value: '60 min' },
+          ]}
+          rules={[
+            '+2 marks for each correct answer',
+            '−0.5 marks for each wrong answer',
+            'No marks deducted for unattempted questions',
+            'No coins are awarded for previous year papers',
+            'The paper auto-submits when the timer reaches zero',
+          ]}
+          onStart={() => setStarted(true)}
+          startLabel="Start Paper"
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Stack.Screen options={{ title }} />
+      <ExamPlayer
+        durationSec={60 * 60}
+        sections={paper.sections}
+        correctMark={2}
+        wrongMark={-0.5}
+        resultNote={`${title} · +2 correct · −0.5 wrong · no coins awarded`}
+      />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: '#f8fafc' },
+  emptyTitle: { fontSize: 20, fontWeight: '700', color: '#111827', marginTop: 12, marginBottom: 8 },
+  backBtn: { marginTop: 12, backgroundColor: '#2563eb', paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 },
+  backBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+});

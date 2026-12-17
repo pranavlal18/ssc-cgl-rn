@@ -5,68 +5,102 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAppStore } from '@/store/useAppStore';
-import { getAptitudeSubject } from '@/lib/data';
+import { getTopicQuestionCount, getTopic } from '@/lib/data';
+import {
+  examWeightColor,
+  examWeightLabel,
+  getMasterChapters,
+} from '@/lib/notes';
+import { formatNumber, param } from '@/lib/utils';
 
 export default function MasterNotesSubjectScreen() {
-  const { subjectId } = useLocalSearchParams<{ subjectId: string }>();
-  const { language } = useAppStore();
+  const params = useLocalSearchParams<{ subjectId?: string }>();
+  const subjectId = param(params.subjectId);
   const router = useRouter();
+  const language = useAppStore(s => s.language);
 
-  const subject = getAptitudeSubject(subjectId!);
-  if (!subject) return <View style={styles.container}><Text style={styles.error}>Subject not found</Text></View>;
+  const topic = getTopic(subjectId);
+  const rows = getMasterChapters(subjectId);
+
+  if (!topic) {
+    return (
+      <View style={styles.container}>
+        <Stack.Screen options={{ title: 'Master Notes' }} />
+        <Text style={styles.error}>Subject not found</Text>
+      </View>
+    );
+  }
+
+  const topicName = language === 'hi' && topic.nameHi ? topic.nameHi : topic.name;
+  const questionCount = getTopicQuestionCount(topic);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <Text style={styles.subjectTitle}>{subject.name}</Text>
-        <Text style={styles.subjectSub}>{subject.chapters.length} Chapters</Text>
-      </View>
-
+    <View style={styles.container}>
+      <Stack.Screen options={{ title: topicName }} />
       <FlatList
-        data={subject.chapters}
-        keyExtractor={item => item.id}
+        data={rows}
+        keyExtractor={item => item.chapterId}
+        contentContainerStyle={styles.content}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.subjectTitle}>{topicName}</Text>
+            <Text style={styles.subjectSub}>
+              {rows.length} Chapters · {formatNumber(questionCount)} Questions
+            </Text>
+          </View>
+        }
         renderItem={({ item }) => {
-          const name = item.name;
+          const weightColor = examWeightColor(item.examWeight);
           return (
             <TouchableOpacity
               style={styles.chapterCard}
-              onPress={() => router.push(`/study/master-notes/${subjectId}/${item.id}`)}
+              onPress={() =>
+                router.push({
+                  pathname: '/study/master-notes/[subjectId]/[chapterId]',
+                  params: { subjectId, chapterId: item.chapterId },
+                })
+              }
+              activeOpacity={0.8}
             >
-              <View style={styles.chapterLeft}>
-                <Ionicons name="document-text" size={24} color="#7c3aed" />
-              </View>
               <View style={styles.chapterCenter}>
-                <Text style={styles.chapterTitle}>{name}</Text>
-                <Text style={styles.chapterSub}>Tap to read</Text>
+                <Text style={styles.chapterTitle}>{item.title}</Text>
+                <Text style={styles.chapterSub}>
+                  {item.questionCount} Q · {item.readTimeMin} min read
+                </Text>
               </View>
-              <Ionicons name="chevron-forward" size={24} color="#9ca3af" />
+              <View style={[styles.weightBadge, { backgroundColor: `${weightColor}18` }]}>
+                <Text style={[styles.weightText, { color: weightColor }]}>
+                  {examWeightLabel(item.examWeight)}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#9ca3af" style={{ marginLeft: 6 }} />
             </TouchableOpacity>
           );
         }}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={<Text style={styles.empty}>No chapters</Text>}
       />
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8fafc' },
-  content: { padding: 16, paddingBottom: 100 },
-  header: { paddingBottom: 16 },
-  subjectTitle: { fontSize: 24, fontWeight: '700', color: '#111827' },
-  subjectSub: { fontSize: 14, color: '#6b7280', marginTop: 4 },
-  chapterCard: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  chapterLeft: { marginRight: 16 },
-  chapterCenter: { flex: 1 },
-  chapterTitle: { fontSize: 16, fontWeight: '600', color: '#111827' },
-  chapterSub: { fontSize: 13, color: '#6b7280', marginTop: 2 },
-  separator: { height: 1, backgroundColor: '#f3f4f6', marginLeft: 56 },
+  content: { padding: 16, paddingBottom: 40 },
+  header: { paddingBottom: 14 },
+  subjectTitle: { fontSize: 20, fontWeight: '700', color: '#111827' },
+  subjectSub: { fontSize: 13, color: '#6b7280', marginTop: 4 },
+  chapterCard: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
+  chapterCenter: { flex: 1, marginRight: 8 },
+  chapterTitle: { fontSize: 15, fontWeight: '600', color: '#111827' },
+  chapterSub: { fontSize: 12, color: '#6b7280', marginTop: 3 },
+  weightBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  weightText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
+  separator: { height: 8 },
   empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af' },
   error: { textAlign: 'center', marginTop: 40, color: '#ef4444' },
 });

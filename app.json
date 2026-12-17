@@ -26,7 +26,17 @@
     },
     "plugins": [
       "expo-asset",
-      "expo-router"
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#2563eb",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain"
+        }
+      ],
+      "expo-router",
+      "./plugins/withArm64"
     ],
     "extra": {
       "router": {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,51 +8,59 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useAppStore } from '../../../store/useAppStore';
-import { DATA } from '../../../lib/data';
+import { DATA, countAptitudeSubject } from '../../../lib/data';
+import { formatNumber } from '../../../lib/utils';
 
 export default function AptitudeScreen() {
   const router = useRouter();
-  const { language } = useAppStore();
+
+  const rows = useMemo(
+    () =>
+      DATA.aptitude.subjects.map(subject => ({
+        subject,
+        questions: countAptitudeSubject(subject),
+      })),
+    []
+  );
 
   return (
     <FlatList
-      data={DATA.aptitude.subjects}
-      keyExtractor={item => item.id}
+      style={styles.container}
+      data={rows}
+      keyExtractor={item => item.subject.id}
       contentContainerStyle={styles.content}
-      renderItem={({ item }) => {
-        let totalQuestions = 0;
-        item.chapters.forEach(ch => {
-          Object.values(ch.types).forEach(t => {
-            t.sets.forEach(s => { totalQuestions += s.length; });
-            if (t.levels) {
-              Object.values(t.levels).forEach(l => {
-                l.sets.forEach(s => { totalQuestions += s.length; });
-              });
-            }
-          });
-        });
-
-        const name = item.name;
-
-        return (
-          <TouchableOpacity
-            style={styles.card}
-            onPress={() => router.push(`/study/aptitude/${item.id}`)}
-          >
-            <View style={styles.cardLeft}>
-              <Ionicons name="calculator" size={28} color="#f59e0b" />
-            </View>
-            <View style={styles.cardCenter}>
-              <Text style={styles.cardTitle}>{name}</Text>
-              <Text style={styles.cardSub}>
-                ~{totalQuestions} Questions
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={24} color="#9ca3af" />
-          </TouchableOpacity>
-        );
-      }}
+      ListHeaderComponent={
+        <Text style={styles.summary}>
+          Topic-wise Quant and Reasoning practice sets, grouped by type and difficulty level.
+        </Text>
+      }
+      renderItem={({ item }) => (
+        <TouchableOpacity
+          style={styles.card}
+          onPress={() =>
+            router.push({
+              pathname: '/study/aptitude/[subjectId]',
+              params: { subjectId: item.subject.id },
+            })
+          }
+          activeOpacity={0.8}
+        >
+          <View style={styles.cardLeft}>
+            <Ionicons
+              name={item.subject.id === 'quant' ? 'calculator' : 'git-network'}
+              size={24}
+              color="#d97706"
+            />
+          </View>
+          <View style={styles.cardCenter}>
+            <Text style={styles.cardTitle}>{item.subject.name}</Text>
+            <Text style={styles.cardSub}>
+              {item.subject.chapters.length} Chapters · {formatNumber(item.questions)} Questions
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={22} color="#9ca3af" />
+        </TouchableOpacity>
+      )}
       ItemSeparatorComponent={() => <View style={styles.separator} />}
       ListEmptyComponent={<Text style={styles.empty}>No aptitude content</Text>}
     />
@@ -60,12 +68,14 @@ export default function AptitudeScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 100 },
-  card: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  cardLeft: { marginRight: 16 },
+  container: { flex: 1, backgroundColor: '#f8fafc' },
+  content: { padding: 16, paddingBottom: 40 },
+  summary: { fontSize: 13, color: '#6b7280', lineHeight: 19, marginBottom: 14 },
+  card: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
+  cardLeft: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   cardCenter: { flex: 1 },
-  cardTitle: { fontSize: 16, fontWeight: '600', color: '#111827' },
-  cardSub: { fontSize: 13, color: '#6b7280', marginTop: 2 },
-  separator: { height: 1, backgroundColor: '#f3f4f6', marginLeft: 60 },
+  cardTitle: { fontSize: 15, fontWeight: '600', color: '#111827' },
+  cardSub: { fontSize: 12, color: '#6b7280', marginTop: 3 },
+  separator: { height: 8 },
   empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af' },
 });

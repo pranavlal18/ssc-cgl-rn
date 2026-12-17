@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,88 +8,215 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useAppStore } from '@/store/useAppStore';
-import { formatNumber, formatTime } from '@/lib/utils';
+import { useAppStore } from '../../../store/useAppStore';
+import { formatNumber, formatTime, param } from '../../../lib/utils';
+
+const MODE_LABELS: Record<string, string> = {
+  practice: 'Practice Set',
+  daily: 'Daily Quiz',
+  marathon: 'Marathon',
+  retest: 'Mistake Retest',
+  bookmarks: 'Bookmarks Practice',
+};
+
+function accuracyColor(acc: number): string {
+  if (acc >= 80) return '#059669';
+  if (acc >= 50) return '#d97706';
+  return '#ef4444';
+}
 
 export default function QuizResultScreen() {
-  const { coins: navCoins, accuracy: navAccuracy } = useLocalSearchParams<{ coins: string; accuracy: string }>();
+  const params = useLocalSearchParams<Record<string, string | string[] | undefined>>();
   const router = useRouter();
-  const { coins, streak } = useAppStore();
+  const totalCoins = useAppStore(s => s.coins);
+  const streak = useAppStore(s => s.streak);
 
-  const earnedCoins = Number(navCoins) || 0;
-  const accuracy = Number(navAccuracy) || 0;
+  const mode = param(params.mode) || 'practice';
+  const coins = Number(param(params.coins)) || 0;
+  const accuracy = Number(param(params.accuracy)) || 0;
+  const correct = Number(param(params.correct)) || 0;
+  const wrong = Number(param(params.wrong)) || 0;
+  const skipped = Number(param(params.skipped)) || 0;
+  const total = Number(param(params.total)) || 0;
+  const maxStreak = Number(param(params.maxStreak)) || 0;
+  const timeSpent = Number(param(params.timeSpent)) || 0;
+  const alreadyCompleted = param(params.alreadyCompleted) === '1';
 
-  const getAccuracyColor = (acc: number) => {
-    if (acc >= 80) return '#059669';
-    if (acc >= 50) return '#d97706';
-    return '#ef4444';
+  const breakdown = useMemo(() => {
+    const raw = param(params.breakdown);
+    let items: { label: string; amount: number }[] = [];
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          items = parsed.filter(
+            (x: any) => x && typeof x.label === 'string' && typeof x.amount === 'number'
+          );
+        }
+      } catch {
+        items = [];
+      }
+    }
+    const order: string[] = [];
+    const map = new Map<string, { label: string; amount: number; count: number }>();
+    for (const item of items) {
+      let g = map.get(item.label);
+      if (!g) {
+        g = { label: item.label, amount: 0, count: 0 };
+        map.set(item.label, g);
+        order.push(item.label);
+      }
+      g.amount += item.amount;
+      g.count += 1;
+    }
+    return order.map(k => map.get(k)!);
+  }, [params.breakdown]);
+
+  const accent = accuracyColor(accuracy);
+  const title =
+    accuracy >= 80 ? 'Well Done!' : accuracy >= 60 ? 'Good Job!' : 'Keep Practicing!';
+  const modeLabel = MODE_LABELS[mode] ?? 'Quiz';
+
+  const goBackOrHome = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/home');
   };
-
-  const getAccuracyLabel = (acc: number) => {
-    if (acc >= 90) return 'Excellent!';
-    if (acc >= 80) return 'Great!';
-    if (acc >= 60) return 'Good';
-    if (acc >= 40) return 'Fair';
-    return 'Needs Work';
-  };
-
-  const accuracyColor = getAccuracyColor(accuracy);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <Ionicons
-          name={accuracy >= 80 ? 'trophy' : accuracy >= 60 ? 'thumbs-up' : 'refresh'}
+          name={accuracy >= 80 ? 'trophy' : accuracy >= 60 ? 'thumbs-up' : 'refresh-circle'}
           size={64}
-          color={accuracyColor}
+          color={accent}
         />
-        <Text style={styles.resultTitle}>
-          {accuracy >= 80 ? 'Well Done!' : accuracy >= 60 ? 'Good Job!' : 'Keep Practicing!'}
-        </Text>
-        <Text style={styles.resultSub}>{getAccuracyLabel(accuracy)}</Text>
+        <Text style={styles.modeLabel}>{modeLabel} complete</Text>
+        <Text style={styles.resultTitle}>{title}</Text>
       </View>
 
       <View style={styles.statsGrid}>
         <View style={styles.statCard}>
-          <Text style={[styles.statValue, { color: accuracyColor }]}>{accuracy}%</Text>
+          <Text style={[styles.statValue, { color: accent }]}>{accuracy}%</Text>
           <Text style={styles.statLabel}>Accuracy</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={styles.statValue}>+{earnedCoins}</Text>
+          <Text style={[styles.statValue, { color: coins >= 0 ? '#059669' : '#dc2626' }]}>
+            {coins > 0 ? '+' : ''}{coins}
+          </Text>
           <Text style={styles.statLabel}>Coins Earned</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={styles.statValue}>{formatNumber(coins)}</Text>
+          <Text style={styles.statValue}>{formatNumber(totalCoins)}</Text>
           <Text style={styles.statLabel}>Total Coins</Text>
         </View>
         <View style={styles.statCard}>
           <Text style={styles.statValue}>🔥 {streak}</Text>
-          <Text style={styles.statLabel}>Streak</Text>
+          <Text style={styles.statLabel}>Daily Streak</Text>
         </View>
       </View>
 
-      <TouchableOpacity style={styles.continueBtn} onPress={() => router.back()}>
-        <Text style={styles.continueBtnText}>Continue</Text>
-      </TouchableOpacity>
+      <View style={styles.breakdownCard}>
+        <Text style={styles.breakdownTitle}>Answer Summary</Text>
+        <Row icon="checkmark-circle" color="#059669" label="Correct" value={String(correct)} />
+        <Row icon="close-circle" color="#dc2626" label="Wrong" value={String(wrong)} />
+        <Row icon="remove-circle" color="#6b7280" label="Skipped" value={String(skipped)} />
+        <Row icon="list" color="#2563eb" label="Total Questions" value={String(total)} />
+        <Row icon="flame" color="#f59e0b" label="Best Streak" value={`${maxStreak}`} />
+        <Row icon="time" color="#7c3aed" label="Time Taken" value={formatTime(timeSpent)} last />
+      </View>
 
-      <TouchableOpacity style={styles.homeBtn} onPress={() => router.replace('/(tabs)/home')}>
-        <Text style={styles.homeBtnText}>Back to Home</Text>
+      {alreadyCompleted ? (
+        <View style={styles.noticeBox}>
+          <Ionicons name="information-circle" size={18} color="#92400e" />
+          <Text style={styles.noticeText}>
+            You already completed this set, so no coins were awarded this time. Practice still counts — keep revising!
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.coinsCard}>
+          <Text style={styles.breakdownTitle}>Coin Breakdown</Text>
+          {breakdown.map(item => (
+            <View key={item.label} style={styles.coinRow}>
+              <Text style={styles.coinLabel}>
+                {item.label}
+                {item.count > 1 ? ` ×${item.count}` : ''}
+              </Text>
+              <Text style={[styles.coinValue, { color: item.amount >= 0 ? '#059669' : '#dc2626' }]}>
+                {item.amount > 0 ? '+' : ''}{item.amount}
+              </Text>
+            </View>
+          ))}
+          <View style={styles.coinTotalRow}>
+            <Text style={styles.coinTotalLabel}>Total earned</Text>
+            <Text style={styles.coinTotalValue}>{coins > 0 ? '+' : ''}{coins}</Text>
+          </View>
+        </View>
+      )}
+
+      <TouchableOpacity style={styles.primaryBtn} onPress={goBackOrHome} activeOpacity={0.85}>
+        <Text style={styles.primaryBtnText}>Done</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.secondaryBtn} onPress={() => router.replace('/(tabs)/home')}>
+        <Ionicons name="home-outline" size={18} color="#374151" />
+        <Text style={styles.secondaryBtnText}>Go to Home</Text>
       </TouchableOpacity>
     </ScrollView>
   );
 }
 
+function Row({
+  icon,
+  color,
+  label,
+  value,
+  last,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  color: string;
+  label: string;
+  value: string;
+  last?: boolean;
+}) {
+  return (
+    <View style={[styles.row, last && styles.rowLast]}>
+      <View style={styles.rowLeft}>
+        <Ionicons name={icon} size={18} color={color} />
+        <Text style={styles.rowLabel}>{label}</Text>
+      </View>
+      <Text style={styles.rowValue}>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { flex: 1, padding: 24, paddingBottom: 40 },
-  header: { alignItems: 'center', marginBottom: 32 },
-  resultTitle: { fontSize: 28, fontWeight: '700', color: '#111827', marginTop: 16 },
-  resultSub: { fontSize: 16, color: '#6b7280', marginTop: 4 },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 32, gap: 12 },
-  statCard: { width: '48%', backgroundColor: '#fff', borderRadius: 16, padding: 20, alignItems: 'center', borderWidth: 1, borderColor: '#e5e7eb' },
-  statValue: { fontSize: 28, fontWeight: '700', color: '#111827' },
-  statLabel: { fontSize: 13, color: '#6b7280', marginTop: 4 },
-  continueBtn: { backgroundColor: '#2563eb', paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginBottom: 12 },
-  continueBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
-  homeBtn: { backgroundColor: '#f3f4f6', paddingVertical: 16, borderRadius: 12, alignItems: 'center' },
-  homeBtnText: { fontSize: 16, fontWeight: '600', color: '#374151' },
+  container: { flex: 1, backgroundColor: '#f8fafc' },
+  content: { padding: 16, paddingBottom: 40 },
+  header: { alignItems: 'center', marginTop: 8, marginBottom: 20 },
+  modeLabel: { fontSize: 13, fontWeight: '700', color: '#2563eb', marginTop: 10, textTransform: 'uppercase', letterSpacing: 0.5 },
+  resultTitle: { fontSize: 26, fontWeight: '700', color: '#111827', marginTop: 4 },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, marginBottom: 16 },
+  statCard: { width: '48%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 14, padding: 16, alignItems: 'center', borderWidth: 1, borderColor: '#e5e7eb' },
+  statValue: { fontSize: 24, fontWeight: '700', color: '#111827' },
+  statLabel: { fontSize: 12, color: '#6b7280', marginTop: 4 },
+  breakdownCard: { backgroundColor: '#fff', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#e5e7eb', marginBottom: 14 },
+  breakdownTitle: { fontSize: 15, fontWeight: '700', color: '#111827', marginBottom: 8 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: '#f3f4f6' },
+  rowLast: { borderBottomWidth: 0 },
+  rowLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowLabel: { fontSize: 14, color: '#374151' },
+  rowValue: { fontSize: 14, fontWeight: '700', color: '#111827' },
+  noticeBox: { flexDirection: 'row', gap: 8, backgroundColor: '#fffbeb', borderRadius: 12, borderWidth: 1, borderColor: '#fde68a', padding: 12, marginBottom: 14 },
+  noticeText: { flex: 1, fontSize: 13, color: '#92400e', lineHeight: 19 },
+  coinsCard: { backgroundColor: '#fff', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#e5e7eb', marginBottom: 16 },
+  coinRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 7 },
+  coinLabel: { fontSize: 13, color: '#374151', flex: 1, marginRight: 8 },
+  coinValue: { fontSize: 14, fontWeight: '700' },
+  coinTotalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#e5e7eb' },
+  coinTotalLabel: { fontSize: 15, fontWeight: '700', color: '#111827' },
+  coinTotalValue: { fontSize: 18, fontWeight: '800', color: '#059669' },
+  coinNote: { fontSize: 11, color: '#9ca3af', marginTop: 8, lineHeight: 16 },
+  primaryBtn: { backgroundColor: '#2563eb', paddingVertical: 15, borderRadius: 12, alignItems: 'center', marginBottom: 10 },
+  primaryBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+  secondaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#f3f4f6', paddingVertical: 14, borderRadius: 12 },
+  secondaryBtnText: { fontSize: 15, fontWeight: '600', color: '#374151' },
 });
