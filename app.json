@@ -36,7 +36,8 @@
         }
       ],
       "expo-router",
-      "./plugins/withArm64"
+      "./plugins/withArm64",
+      "./plugins/withAndroidPackaging"
     ],
     "extra": {
       "router": {
