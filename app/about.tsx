@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
+import Constants from 'expo-constants';
 import { DATA, getTopicQuestionCount } from '../lib/data';
 import { formatNumber } from '../lib/utils';
 
@@ -43,7 +44,7 @@ export default function AboutScreen() {
           <Ionicons name="trending-up" size={44} color="#fff" />
         </View>
         <Text style={styles.appName}>SSC Mock</Text>
-        <Text style={styles.version}>Version 1.0.0</Text>
+        <Text style={styles.version}>Version {Constants.expoConfig?.version ?? '1.1.0'}</Text>
         <Text style={styles.tagline}>
           Offline-first exam preparation for SSC CGL 2027 and other competitive exams.
         </Text>

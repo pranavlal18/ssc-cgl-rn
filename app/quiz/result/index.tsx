@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -30,6 +30,8 @@ export default function QuizResultScreen() {
   const router = useRouter();
   const totalCoins = useAppStore(s => s.coins);
   const streak = useAppStore(s => s.streak);
+  const removeMistakes = useAppStore(s => s.removeMistakes);
+  const [retestChoice, setRetestChoice] = useState<'kept' | 'removed' | null>(null);
 
   const mode = param(params.mode) || 'practice';
   const coins = Number(param(params.coins)) || 0;
@@ -71,6 +73,19 @@ export default function QuizResultScreen() {
     }
     return order.map(k => map.get(k)!);
   }, [params.breakdown]);
+
+  const correctQids = useMemo(() => {
+    const raw = param(params.correctQids);
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((x): x is string => typeof x === 'string' && x.split('|').length === 3)
+        : [];
+    } catch {
+      return [];
+    }
+  }, [params.correctQids]);
 
   const accent = accuracyColor(accuracy);
   const title =
@@ -124,6 +139,59 @@ export default function QuizResultScreen() {
         <Row icon="flame" color="#f59e0b" label="Best Streak" value={`${maxStreak}`} />
         <Row icon="time" color="#7c3aed" label="Time Taken" value={formatTime(timeSpent)} last />
       </View>
+
+      {mode === 'retest' && retestChoice === null && correctQids.length > 0 && (
+        <View style={styles.retestCard}>
+          <View style={styles.retestHeader}>
+            <Ionicons name="school-outline" size={20} color="#2563eb" />
+            <Text style={styles.retestTitle}>
+              You corrected {correctQids.length} of {total}
+            </Text>
+          </View>
+          <Text style={styles.retestText}>
+            Remove {correctQids.length === 1 ? 'this question' : `these ${correctQids.length} questions`} from
+            your mistakes? {correctQids.length === 1 ? 'It' : 'They'} will come back automatically if you get
+            {correctQids.length === 1 ? ' it' : ' them'} wrong again.
+          </Text>
+          <View style={styles.retestActions}>
+            <TouchableOpacity
+              style={[styles.retestChoiceBtn, styles.retestKeepBtn]}
+              onPress={() => setRetestChoice('kept')}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.retestKeepText}>Keep</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.retestChoiceBtn, styles.retestRemoveBtn]}
+              onPress={() => {
+                removeMistakes(correctQids);
+                setRetestChoice('removed');
+              }}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="trash-outline" size={16} color="#fff" />
+              <Text style={styles.retestRemoveText}>Remove from Mistakes</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {mode === 'retest' && retestChoice === 'removed' && (
+        <View style={[styles.noticeBox, styles.noticeSuccess]}>
+          <Ionicons name="checkmark-circle" size={18} color="#059669" />
+          <Text style={[styles.noticeText, styles.noticeSuccessText]}>
+            Removed {correctQids.length} corrected {correctQids.length === 1 ? 'question' : 'questions'} from
+            your mistakes.
+          </Text>
+        </View>
+      )}
+
+      {mode === 'retest' && retestChoice === 'kept' && (
+        <View style={styles.noticeBox}>
+          <Ionicons name="information-circle" size={18} color="#92400e" />
+          <Text style={styles.noticeText}>Kept in your mistakes for another retest.</Text>
+        </View>
+      )}
 
       {alreadyCompleted ? (
         <View style={styles.noticeBox}>
@@ -207,6 +275,18 @@ const styles = StyleSheet.create({
   rowValue: { fontSize: 14, fontWeight: '700', color: '#111827' },
   noticeBox: { flexDirection: 'row', gap: 8, backgroundColor: '#fffbeb', borderRadius: 12, borderWidth: 1, borderColor: '#fde68a', padding: 12, marginBottom: 14 },
   noticeText: { flex: 1, fontSize: 13, color: '#92400e', lineHeight: 19 },
+  noticeSuccess: { backgroundColor: '#f0fdf4', borderColor: '#a7f3d0' },
+  noticeSuccessText: { color: '#065f46' },
+  retestCard: { backgroundColor: '#eff6ff', borderRadius: 14, borderWidth: 1, borderColor: '#bfdbfe', padding: 16, marginBottom: 14 },
+  retestHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  retestTitle: { fontSize: 15, fontWeight: '700', color: '#1e3a8a', flex: 1 },
+  retestText: { fontSize: 13, color: '#1e40af', lineHeight: 19, marginBottom: 12 },
+  retestActions: { flexDirection: 'row', gap: 10 },
+  retestChoiceBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, borderRadius: 10 },
+  retestKeepBtn: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#bfdbfe' },
+  retestKeepText: { fontSize: 14, fontWeight: '700', color: '#1e40af' },
+  retestRemoveBtn: { backgroundColor: '#dc2626' },
+  retestRemoveText: { fontSize: 14, fontWeight: '700', color: '#fff' },
   coinsCard: { backgroundColor: '#fff', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#e5e7eb', marginBottom: 16 },
   coinRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 7 },
   coinLabel: { fontSize: 13, color: '#374151', flex: 1, marginRight: 8 },

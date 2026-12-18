@@ -78,6 +78,8 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
         maxStreak: String(result.maxStreak),
         alreadyCompleted: result.alreadyCompleted ? '1' : '0',
         breakdown: JSON.stringify(result.breakdown),
+        correctQids: JSON.stringify(result.correctQids),
+        wrongQids: JSON.stringify(result.wrongQids),
         ...(finishParams ?? {}),
       },
     });

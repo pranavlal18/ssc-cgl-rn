@@ -37,6 +37,9 @@ export interface FinishResult {
   timeSpent: number;
   breakdown: CoinBreakdownItem[];
   alreadyCompleted: boolean;
+  /** Bank qids answered correctly/wrongly in this quiz (per-question, for removal prompts). */
+  correctQids: string[];
+  wrongQids: string[];
 }
 
 export interface StartCustomQuizInput {
@@ -64,6 +67,8 @@ interface AppState {
   toggleBookmark: (qid: string) => void;
   removeBookmark: (qid: string) => void;
   recordMistake: (qid: string) => void;
+  removeMistake: (qid: string) => void;
+  removeMistakes: (qids: string[]) => void;
   /** Practice set from a chapter; returns false when the set does not exist. */
   startQuiz: (topicId: string, chapterId: string, setIndex: number) => boolean;
   startCustomQuiz: (input: StartCustomQuizInput) => void;
@@ -133,6 +138,28 @@ export const useAppStore = create<AppState>()(
             [qid]: { count: (s.mistakes[qid]?.count ?? 0) + 1, lastWrong: Date.now() },
           },
         })),
+
+      removeMistake: (qid) =>
+        set(s => {
+          if (!s.mistakes[qid]) return s;
+          const mistakes = { ...s.mistakes };
+          delete mistakes[qid];
+          return { mistakes };
+        }),
+
+      removeMistakes: (qids) =>
+        set(s => {
+          if (qids.length === 0) return s;
+          const mistakes = { ...s.mistakes };
+          let changed = false;
+          for (const qid of qids) {
+            if (mistakes[qid]) {
+              delete mistakes[qid];
+              changed = true;
+            }
+          }
+          return changed ? { mistakes } : s;
+        }),
 
       startQuiz: (topicId, chapterId, setIndex) => {
         const chapter = getChapter(topicId, chapterId);
@@ -264,6 +291,16 @@ export const useAppStore = create<AppState>()(
 
         const reward = calculateSessionCoins(quiz.answers, quiz.questions, { alreadyCompleted });
 
+        const correctQids: string[] = [];
+        const wrongQids: string[] = [];
+        quiz.questions.forEach((q, i) => {
+          const answer = quiz.answers[i];
+          const qid = quiz.qids[i];
+          if (answer == null || !qid) return;
+          if (answer === q.answer) correctQids.push(qid);
+          else wrongQids.push(qid);
+        });
+
         let timeSpent = Math.max(0, Math.floor((Date.now() - quiz.startedAt) / 1000));
         if (quiz.timeLimitSec != null) {
           timeSpent = Math.min(timeSpent, quiz.timeLimitSec);
@@ -313,6 +350,8 @@ export const useAppStore = create<AppState>()(
           timeSpent,
           breakdown: reward.breakdown,
           alreadyCompleted,
+          correctQids,
+          wrongQids,
         };
       },
 
