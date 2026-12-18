@@ -28,7 +28,7 @@
       "policy": "fingerprint"
     },
     "updates": {
-      "url": "https://u.expo.dev/06b1ffbe-acc0-43ed-bf7b-c07c66905dc8",
+      "url": "https://u.expo.dev/16295ffc-1d76-4953-85ce-cfb4d8d71a45",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0,
       "enabled": true
@@ -56,12 +56,12 @@
         }
       },
       "eas": {
-        "projectId": "06b1ffbe-acc0-43ed-bf7b-c07c66905dc8"
+        "projectId": "16295ffc-1d76-4953-85ce-cfb4d8d71a45"
       }
     },
     "experiments": {
       "tsconfigPaths": true
     },
-    "owner": "pranav2025"
+    "owner": "pranavlal18"
   }
 }
