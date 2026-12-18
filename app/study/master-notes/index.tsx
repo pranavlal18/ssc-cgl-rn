@@ -7,7 +7,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useAppStore } from '../../../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { getMasterSubjects } from '../../../lib/notes';
 import { getTopicQuestionCount } from '../../../lib/data';
@@ -15,7 +14,6 @@ import { formatNumber } from '../../../lib/utils';
 
 export default function MasterNotesScreen() {
   const router = useRouter();
-  const language = useAppStore(s => s.language);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
@@ -41,8 +39,7 @@ export default function MasterNotesScreen() {
         </Text>
       }
       renderItem={({ item }) => {
-        const name =
-          language === 'hi' && item.topic.nameHi ? item.topic.nameHi : item.topic.name;
+        const name = item.topic.name;
         const accent = item.topic.grad?.[0] ?? '#7c3aed';
         return (
           <TouchableOpacity

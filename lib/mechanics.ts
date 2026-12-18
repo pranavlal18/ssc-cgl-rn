@@ -57,6 +57,12 @@ export function getChapterSetCount(questions: Question[]): number {
   return buildSets(questions).length;
 }
 
+export function estimateSetCount(totalQuestions: number): number {
+  if (totalQuestions <= 0) return 0;
+  if (totalQuestions <= LAST_SET_SIZE) return 1;
+  return Math.floor((totalQuestions - 11) / NORMAL_SET_SIZE) + 1;
+}
+
 export interface CoinBreakdownItem {
   label: string;
   amount: number;

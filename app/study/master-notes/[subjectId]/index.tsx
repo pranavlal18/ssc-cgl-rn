@@ -7,7 +7,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useAppStore } from '@/store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { getTopicQuestionCount, getTopic } from '@/lib/data';
 import {
@@ -21,7 +20,6 @@ export default function MasterNotesSubjectScreen() {
   const params = useLocalSearchParams<{ subjectId?: string }>();
   const subjectId = param(params.subjectId);
   const router = useRouter();
-  const language = useAppStore(s => s.language);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
@@ -37,7 +35,7 @@ export default function MasterNotesSubjectScreen() {
     );
   }
 
-  const topicName = language === 'hi' && topic.nameHi ? topic.nameHi : topic.name;
+  const topicName = topic.name;
   const questionCount = getTopicQuestionCount(topic);
 
   return (

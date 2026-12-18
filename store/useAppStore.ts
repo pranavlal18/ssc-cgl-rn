@@ -1,21 +1,24 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { mmkv } from '../lib/storage';
-import { Question, getChapter, getAllQuestionEntries, getAllQuestions, getTopic, makeQid } from '../lib/data';
+import { Question, countBankQuestions, getChapter, getTopic, makeQid, pickBankEntriesAtOffsets } from '../lib/data';
 import { buildSets, calculateSessionCoins, CoinBreakdownItem, pickDailyIndices } from '../lib/mechanics';
 import { getTodayISO, getYesterdayISO, hashString, seededIndices } from '../lib/utils';
 import {
+  CbatHistoryEntry,
   ChapterStat,
   DEFAULT_EXAM_PROFILE,
   ExamHistoryEntry,
   ExamProfile,
   FocusDoneMap,
+  MAX_CBAT_HISTORY,
   MAX_EXAM_HISTORY,
   MAX_QUIZ_HISTORY,
   QuizHistoryEntry,
   applyAptitudeToChapterStats,
   applyQuizToChapterStats,
   isValidISODate,
+  sanitizeCbatHistory,
   sanitizeChapterStats,
   sanitizeExamHistory,
   sanitizeExamProfile,
@@ -69,10 +72,10 @@ export interface StartCustomQuizInput {
 }
 
 export type ExamResultInput = Omit<ExamHistoryEntry, 'id' | 'at'> & { at?: number; id?: string };
+export type CbatResultInput = Omit<CbatHistoryEntry, 'id' | 'at'> & { at?: number; id?: string };
 
 interface AppState {
   darkMode: boolean;
-  language: 'en' | 'hi';
   bookmarks: string[];
   mistakes: Record<string, MistakeEntry>;
   completedSets: Record<string, true>;
@@ -86,12 +89,12 @@ interface AppState {
   chapterStats: Record<string, ChapterStat>;
   quizHistory: QuizHistoryEntry[];
   examHistory: ExamHistoryEntry[];
+  cbatHistory: CbatHistoryEntry[];
   examProfile: ExamProfile;
   /** dateISO -> completed Today's Focus task ids. */
   focusDone: FocusDoneMap;
 
   toggleDarkMode: () => void;
-  setLanguage: (lang: 'en' | 'hi') => void;
   toggleBookmark: (qid: string) => void;
   removeBookmark: (qid: string) => void;
   recordMistake: (qid: string) => void;
@@ -111,11 +114,75 @@ interface AppState {
   resetAllProgress: () => void;
   /** Record one submitted mock/PYQ exam (newest first, capped). */
   recordExamResult: (input: ExamResultInput) => void;
+  /** Record one completed Station Master CBAT battery run (newest first, capped). */
+  recordCbatResult: (input: CbatResultInput) => void;
   /** Record one finished aptitude set against its chapter. */
   recordAptitudeResult: (subjectId: string, chapterId: string, correct: number, total: number) => void;
   setExamProfile: (patch: Partial<ExamProfile>) => void;
   /** Toggle a Today's Focus task checkbox for a local date. */
   toggleFocusTask: (dateISO: string, taskId: string) => void;
+  /** Serialize persisted progress for local JSON backup. */
+  exportProgressJson: () => string;
+  /** Validate and restore progress from a JSON backup string. */
+  importProgressJson: (raw: string) => { ok: true; summary: string } | { ok: false; error: string };
+}
+
+const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+const MAX_SAVED_KEYS = 5_000;
+
+function sanitizePersistedData(p: any, fallbackDarkMode: boolean) {
+  const bookmarkSet = new Set<string>();
+  const bookmarks: string[] = [];
+  if (Array.isArray(p.bookmarks)) {
+    for (const b of p.bookmarks) {
+      if (typeof b === 'string' && b.length <= 160 && b.split('|').length === 3 && !bookmarkSet.has(b)) {
+        bookmarkSet.add(b);
+        bookmarks.push(b);
+        if (bookmarks.length >= MAX_SAVED_KEYS) break;
+      }
+    }
+  }
+  const mistakes: Record<string, MistakeEntry> = {};
+  let mistakeCount = 0;
+  if (p.mistakes && typeof p.mistakes === 'object' && !Array.isArray(p.mistakes)) {
+    for (const [k, v] of Object.entries(p.mistakes as Record<string, any>)) {
+      if (mistakeCount >= MAX_SAVED_KEYS) break;
+      if (k.length <= 160 && k.split('|').length === 3 && v && typeof v.count === 'number' && Number.isFinite(v.count) && v.count > 0) {
+        const lastWrong = typeof v.lastWrong === 'number' && Number.isFinite(v.lastWrong) && v.lastWrong >= 0 ? v.lastWrong : 0;
+        mistakes[k] = { count: Math.min(1000, Math.floor(v.count)), lastWrong };
+        mistakeCount++;
+      }
+    }
+  }
+  const completedSets: Record<string, true> = {};
+  let completedCount = 0;
+  if (p.completedSets && typeof p.completedSets === 'object' && !Array.isArray(p.completedSets)) {
+    for (const [k, v] of Object.entries(p.completedSets as Record<string, any>)) {
+      if (completedCount >= MAX_SAVED_KEYS) break;
+      if (v && k.length > 0 && k.length <= 120) {
+        completedSets[k] = true;
+        completedCount++;
+      }
+    }
+  }
+  const rawStreak = typeof p.streak === 'number' && Number.isFinite(p.streak) ? Math.floor(p.streak) : 0;
+  const rawCoins = typeof p.coins === 'number' && Number.isFinite(p.coins) ? Math.floor(p.coins) : 0;
+  return {
+    darkMode: typeof p.darkMode === 'boolean' ? p.darkMode : fallbackDarkMode,
+    bookmarks,
+    mistakes,
+    completedSets,
+    streak: Math.max(0, Math.min(100_000, rawStreak)),
+    lastStreakDate: isValidISODate(p.lastStreakDate) ? p.lastStreakDate : null,
+    coins: Math.max(-1_000_000, Math.min(100_000_000, rawCoins)),
+    dailyQuizDone: isValidISODate(p.dailyQuizDone) ? p.dailyQuizDone : null,
+    chapterStats: sanitizeChapterStats(p.chapterStats),
+    quizHistory: sanitizeQuizHistory(p.quizHistory),
+    examHistory: sanitizeExamHistory(p.examHistory),
+    cbatHistory: sanitizeCbatHistory(p.cbatHistory),
+    examProfile: sanitizeExamProfile(p.examProfile),
+    focusDone: sanitizeFocusDone(p.focusDone),
+  };
 }
 
 function arraysEqual(a: (number | null)[], b: (number | null)[]): boolean {
@@ -144,7 +211,6 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       darkMode: false,
-      language: 'en',
       bookmarks: [],
       mistakes: {},
       completedSets: {},
@@ -156,11 +222,11 @@ export const useAppStore = create<AppState>()(
       chapterStats: {},
       quizHistory: [],
       examHistory: [],
+      cbatHistory: [],
       examProfile: { ...DEFAULT_EXAM_PROFILE },
       focusDone: {},
 
       toggleDarkMode: () => set(s => ({ darkMode: !s.darkMode })),
-      setLanguage: (lang) => set({ language: lang }),
 
       toggleBookmark: (qid) =>
         set(s => ({
@@ -244,11 +310,14 @@ export const useAppStore = create<AppState>()(
       startDailyQuiz: (dateISO) => {
         const state = get();
         if (state.dailyQuizDone === dateISO) return false;
-        const entries = getAllQuestionEntries();
-        const indices = pickDailyIndices(dateISO, entries.length, 20);
+        const excludeEnglish = state.examProfile.activeExam === 'rrb_ntpc_sm';
+        const total = countBankQuestions(excludeEnglish);
+        const indices = pickDailyIndices(dateISO, total, 20);
         if (indices.length === 0) return false;
-        const questions = indices.map(i => entries[i].question);
-        const qids = indices.map(i => entries[i].qid);
+        const entries = pickBankEntriesAtOffsets(indices, excludeEnglish);
+        if (entries.length === 0) return false;
+        const questions = entries.map(e => e.question);
+        const qids = entries.map(e => e.qid);
         set({
           activeQuiz: {
             mode: 'daily',
@@ -265,26 +334,35 @@ export const useAppStore = create<AppState>()(
       },
 
       startMarathonQuiz: (topicId) => {
-        let entries: { question: Question; qid: string }[];
+        let questions: Question[];
+        let qids: string[];
         let label = 'Marathon Mode';
         if (topicId) {
           const topic = getTopic(topicId);
           if (!topic) return false;
-          entries = [];
+          const entries: { question: Question; qid: string }[] = [];
           for (const ch of topic.chapters) {
             for (let i = 0; i < ch.questions.length; i++) {
               entries.push({ question: ch.questions[i], qid: makeQid(topic.id, ch.id, i) });
             }
           }
+          if (entries.length === 0) return false;
           label = `Marathon · ${topic.name}`;
+          const seed = (Date.now() ^ hashString(label)) >>> 0;
+          const picked = seededIndices(entries.length, 60, seed);
+          questions = picked.map(i => entries[i].question);
+          qids = picked.map(i => entries[i].qid);
         } else {
-          entries = getAllQuestionEntries();
+          const excludeEnglish = get().examProfile.activeExam === 'rrb_ntpc_sm';
+          const total = countBankQuestions(excludeEnglish);
+          if (total === 0) return false;
+          const seed = (Date.now() ^ hashString(label)) >>> 0;
+          const picked = seededIndices(total, 60, seed);
+          const entries = pickBankEntriesAtOffsets(picked, excludeEnglish);
+          if (entries.length === 0) return false;
+          questions = entries.map(e => e.question);
+          qids = entries.map(e => e.qid);
         }
-        if (entries.length === 0) return false;
-        const seed = (Date.now() ^ hashString(label)) >>> 0;
-        const picked = seededIndices(entries.length, 60, seed);
-        const questions = picked.map(i => entries[i].question);
-        const qids = picked.map(i => entries[i].qid);
         set({
           activeQuiz: {
             mode: 'marathon',
@@ -443,8 +521,9 @@ export const useAppStore = create<AppState>()(
           chapterStats: {},
           quizHistory: [],
           examHistory: [],
+          cbatHistory: [],
           focusDone: {},
-          // examProfile is a user preference (exam date, minutes, target) and is kept.
+          // examProfile is a user preference (exam date, minutes, target, activeExam) and is kept.
         });
         mmkv.remove('ca_cache');
         mmkv.remove('ca_cache_ts');
@@ -461,6 +540,19 @@ export const useAppStore = create<AppState>()(
           const clean = sanitizeExamHistory([raw])[0];
           if (!clean) return s;
           return { examHistory: [clean, ...s.examHistory].slice(0, MAX_EXAM_HISTORY) };
+        }),
+
+      recordCbatResult: (input) =>
+        set(s => {
+          const at = typeof input.at === 'number' && input.at > 0 ? input.at : Date.now();
+          const raw = {
+            ...input,
+            at,
+            id: input.id ?? `cbat_${at}_${s.cbatHistory.length}`,
+          };
+          const clean = sanitizeCbatHistory([raw])[0];
+          if (!clean) return s;
+          return { cbatHistory: [clean, ...s.cbatHistory].slice(0, MAX_CBAT_HISTORY) };
         }),
 
       recordAptitudeResult: (subjectId, chapterId, correct, total) =>
@@ -482,6 +574,7 @@ export const useAppStore = create<AppState>()(
           if (patch.examDate !== undefined) merged.examDate = patch.examDate;
           if (patch.dailyMinutes !== undefined) merged.dailyMinutes = patch.dailyMinutes;
           if (patch.targetScore !== undefined) merged.targetScore = patch.targetScore;
+          if (patch.activeExam !== undefined) merged.activeExam = patch.activeExam;
           return { examProfile: sanitizeExamProfile(merged) };
         }),
 
@@ -501,6 +594,80 @@ export const useAppStore = create<AppState>()(
           }
           return { focusDone: pruned };
         }),
+
+      exportProgressJson: () => {
+        const s = get();
+        return JSON.stringify(
+          {
+            app: 'ssc-mock',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            data: {
+              darkMode: s.darkMode,
+              bookmarks: s.bookmarks.filter(x => typeof x === 'string'),
+              mistakes: s.mistakes,
+              completedSets: s.completedSets,
+              streak: s.streak,
+              lastStreakDate: s.lastStreakDate,
+              coins: s.coins,
+              dailyQuizDone: s.dailyQuizDone,
+              chapterStats: s.chapterStats,
+              quizHistory: s.quizHistory,
+              examHistory: s.examHistory,
+              cbatHistory: s.cbatHistory,
+              examProfile: s.examProfile,
+              focusDone: s.focusDone,
+            },
+          },
+          null,
+          2
+        );
+      },
+
+      importProgressJson: (raw) => {
+        try {
+          const trimmed = raw.trim();
+          if (trimmed.length > MAX_BACKUP_BYTES) {
+            return { ok: false, error: 'Backup JSON is too large (max 5 MB).' };
+          }
+          const parsed: any = JSON.parse(trimmed);
+          const payload =
+            parsed && typeof parsed === 'object'
+              ? parsed.data && typeof parsed.data === 'object'
+                ? parsed.data
+                : parsed.state && typeof parsed.state === 'object'
+                  ? parsed.state
+                  : parsed
+              : null;
+          if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+            return { ok: false, error: 'Backup JSON must be an object exported from SSC Mock.' };
+          }
+          const knownKeys = [
+            'bookmarks',
+            'mistakes',
+            'completedSets',
+            'streak',
+            'coins',
+            'chapterStats',
+            'quizHistory',
+            'examHistory',
+            'cbatHistory',
+            'examProfile',
+            'focusDone',
+          ];
+          if (!knownKeys.some(k => k in payload)) {
+            return { ok: false, error: 'No recognizable progress fields were found in this JSON.' };
+          }
+          const clean = sanitizePersistedData(payload, get().darkMode);
+          set({ ...clean, activeQuiz: null });
+          return {
+            ok: true,
+            summary: `Restored ${clean.coins} coins, ${clean.streak}-day streak, ${clean.bookmarks.length} bookmarks, ${Object.keys(clean.mistakes).length} mistakes, and ${Object.keys(clean.completedSets).length} completed sets.`,
+          };
+        } catch {
+          return { ok: false, error: 'Invalid JSON. Paste the full backup text exactly as exported.' };
+        }
+      },
     }),
     {
       name: 'app-store',
@@ -513,7 +680,6 @@ export const useAppStore = create<AppState>()(
       })),
       partialize: (s) => ({
         darkMode: s.darkMode,
-        language: s.language,
         bookmarks: s.bookmarks.filter(x => typeof x === 'string'),
         mistakes: s.mistakes,
         completedSets: s.completedSets,
@@ -524,44 +690,15 @@ export const useAppStore = create<AppState>()(
         chapterStats: s.chapterStats,
         quizHistory: s.quizHistory,
         examHistory: s.examHistory,
+        cbatHistory: s.cbatHistory,
         examProfile: s.examProfile,
         focusDone: s.focusDone,
       }),
       merge: (persisted, current) => {
         const p: any = persisted && typeof persisted === 'object' ? persisted : {};
-        const bookmarks: string[] = Array.isArray(p.bookmarks)
-          ? p.bookmarks.filter((b: any) => typeof b === 'string' && b.split('|').length === 3)
-          : [];
-        const mistakes: Record<string, MistakeEntry> = {};
-        if (p.mistakes && typeof p.mistakes === 'object') {
-          for (const [k, v] of Object.entries(p.mistakes as Record<string, any>)) {
-            if (k.split('|').length === 3 && v && typeof v.count === 'number') {
-              mistakes[k] = { count: v.count, lastWrong: typeof v.lastWrong === 'number' ? v.lastWrong : 0 };
-            }
-          }
-        }
-        const completedSets: Record<string, true> = {};
-        if (p.completedSets && typeof p.completedSets === 'object') {
-          for (const [k, v] of Object.entries(p.completedSets as Record<string, any>)) {
-            if (v) completedSets[k] = true;
-          }
-        }
         return {
           ...current,
-          darkMode: typeof p.darkMode === 'boolean' ? p.darkMode : current.darkMode,
-          language: 'en',
-          bookmarks,
-          mistakes,
-          completedSets,
-          streak: typeof p.streak === 'number' && p.streak >= 0 ? p.streak : 0,
-          lastStreakDate: typeof p.lastStreakDate === 'string' ? p.lastStreakDate : null,
-          coins: typeof p.coins === 'number' ? p.coins : 0,
-          dailyQuizDone: typeof p.dailyQuizDone === 'string' ? p.dailyQuizDone : null,
-          chapterStats: sanitizeChapterStats(p.chapterStats),
-          quizHistory: sanitizeQuizHistory(p.quizHistory),
-          examHistory: sanitizeExamHistory(p.examHistory),
-          examProfile: sanitizeExamProfile(p.examProfile),
-          focusDone: sanitizeFocusDone(p.focusDone),
+          ...sanitizePersistedData(p, current.darkMode),
           activeQuiz: null,
         };
       },

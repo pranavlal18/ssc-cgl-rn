@@ -1,4 +1,4 @@
-import { DATA, Chapter, Question, Topic, getChapter, getTopic } from './data';
+import { DATA, Chapter, Question, Topic, getChapter, getChapterQuestionCount, getTopic } from './data';
 
 export type ExamWeight = 'very_high' | 'high' | 'medium' | 'low';
 
@@ -56,7 +56,7 @@ export function examWeightColor(weight: ExamWeight): string {
 
 /** Topics that have notes: every bank topic with chapters that contain questions. */
 export function getMasterSubjects(): Topic[] {
-  return DATA.bank.topics.filter(t => t.chapters.some(ch => ch.questions.length > 0));
+  return DATA.bank.topics.filter(t => t.chapters.some(ch => getChapterQuestionCount(ch) > 0));
 }
 
 function weightFor(count: number): ExamWeight {
@@ -69,7 +69,7 @@ function weightFor(count: number): ExamWeight {
 export function getMasterChapterMeta(topicId: string, chapterId: string): MasterChapterMeta | null {
   const chapter = getChapter(topicId, chapterId);
   if (!chapter) return null;
-  const count = chapter.questions.length;
+  const count = getChapterQuestionCount(chapter);
   return {
     topicId,
     chapterId,
@@ -87,7 +87,7 @@ export function getMasterChapters(topicId: string): (MasterChapterMeta & { chapt
   const out: (MasterChapterMeta & { chapter: Chapter })[] = [];
   for (const ch of topic.chapters) {
     const meta = getMasterChapterMeta(topicId, ch.id);
-    if (meta && ch.questions.length > 0) out.push({ ...meta, chapter: ch });
+    if (meta && getChapterQuestionCount(ch) > 0) out.push({ ...meta, chapter: ch });
   }
   return out;
 }

@@ -30,20 +30,31 @@ export default function ExamPatternScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  const [patternId, setPatternId] = useState<string>('tier1');
-  const [expanded, setExpanded] = useState<string | null>(PATTERNS[0]?.sections[0]?.id ?? null);
-  const [accuracy, setAccuracy] = useState<number>(70);
+  const [patternId, setPatternId] = useState<string>(() =>
+    examProfile.activeExam === 'rrb_ntpc_sm' ? 'rrb_cbt1' : 'tier1'
+  );
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [accuracy, setAccuracy] = useState<number>(75);
 
   const pattern = useMemo(
     () => PATTERNS.find(p => p.id === patternId) ?? PATTERNS[0],
     [patternId]
   );
 
-  const target = examProfile.targetScore;
-  const plan = useMemo(() => simulateScore(target, accuracy, 100), [target, accuracy]);
+  const isRrbSim = pattern?.id === 'rrb_cbt1' || pattern?.id === 'rrb_cbt2' || pattern?.id === 'rrb_cbat';
+  const simMaxMarks = pattern?.id === 'rrb_cbt2' ? 120 : isRrbSim ? 100 : 200;
+  const simQuestions = pattern?.id === 'rrb_cbt2' ? 120 : 100;
+  const simCorrect = isRrbSim ? 1 : 2;
+  const simWrong = isRrbSim ? -0.33 : -0.5;
+  const simTarget = Math.min(simMaxMarks, examProfile.targetScore);
+
+  const plan = useMemo(
+    () => simulateScore(simTarget, accuracy, simQuestions, simCorrect, simWrong),
+    [simTarget, accuracy, simQuestions, simCorrect, simWrong]
+  );
 
   const stepTarget = (delta: number) => {
-    setExamProfile({ targetScore: Math.max(0, Math.min(200, target + delta)) });
+    setExamProfile({ targetScore: Math.max(0, Math.min(simMaxMarks, simTarget + delta)) });
   };
 
   const stepAccuracy = (delta: number) => {
@@ -63,7 +74,7 @@ export default function ExamPatternScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {showTabs && (
-        <View style={styles.tabs}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
           {PATTERNS.map(p => {
             const active = p.id === pattern.id;
             return (
@@ -80,7 +91,7 @@ export default function ExamPatternScreen() {
               </TouchableOpacity>
             );
           })}
-        </View>
+        </ScrollView>
       )}
 
       <View style={styles.overviewCard}>
@@ -143,17 +154,7 @@ export default function ExamPatternScreen() {
                 <Text style={styles.secText}>{sec.focus}</Text>
                 <Text style={styles.secLabel}>Strategy</Text>
                 <Text style={styles.secText}>{sec.strategy}</Text>
-                {sec.id === 'reasoning' && pattern.id === 'tier1' && (
-                  <TouchableOpacity
-                    style={styles.secLink}
-                    onPress={() => router.push('/study/aptitude/reasoning' as any)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.secLinkText}>Practice Reasoning</Text>
-                    <Ionicons name="arrow-forward" size={14} color={theme.primary} />
-                  </TouchableOpacity>
-                )}
-                {sec.id === 'quant' && pattern.id === 'tier1' && (
+                {(sec.id === 'quant' || sec.id === 'math') && (
                   <TouchableOpacity
                     style={styles.secLink}
                     onPress={() => router.push('/study/aptitude/quant' as any)}
@@ -163,7 +164,17 @@ export default function ExamPatternScreen() {
                     <Ionicons name="arrow-forward" size={14} color={theme.primary} />
                   </TouchableOpacity>
                 )}
-                {sec.id === 'english' && pattern.id === 'tier1' && (
+                {sec.id === 'reasoning' && (
+                  <TouchableOpacity
+                    style={styles.secLink}
+                    onPress={() => router.push('/study/aptitude/reasoning' as any)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.secLinkText}>Practice Reasoning</Text>
+                    <Ionicons name="arrow-forward" size={14} color={theme.primary} />
+                  </TouchableOpacity>
+                )}
+                {sec.id === 'english' && (
                   <TouchableOpacity
                     style={styles.secLink}
                     onPress={() => router.push('/topics/english' as any)}
@@ -173,7 +184,7 @@ export default function ExamPatternScreen() {
                     <Ionicons name="arrow-forward" size={14} color={theme.primary} />
                   </TouchableOpacity>
                 )}
-                {sec.id === 'ga' && pattern.id === 'tier1' && (
+                {sec.id === 'ga' && (
                   <TouchableOpacity
                     style={styles.secLink}
                     onPress={() => router.push('/(tabs)/topics')}
@@ -204,52 +215,65 @@ export default function ExamPatternScreen() {
         </>
       )}
 
-      {/* Score simulator */}
-      <Text style={styles.sectionHeading}>Tier-I Score Simulator</Text>
-      <View style={styles.simCard}>
-        <Text style={styles.simSubtitle}>
-          Set a target out of 200 and see how many questions you must attempt at a given
-          accuracy (+2 correct · −0.5 wrong).
-        </Text>
-
-        <View style={styles.stepperRow}>
-          <Text style={styles.stepperLabel}>Target score</Text>
-          <View style={styles.stepper}>
-            <TouchableOpacity
-              style={styles.stepBtn}
-              onPress={() => stepTarget(-5)}
-              disabled={target <= 0}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="remove" size={18} color={target <= 0 ? theme.textMuted : theme.primaryText} />
-            </TouchableOpacity>
-            <Text style={styles.stepValue}>{target}</Text>
-            <TouchableOpacity
-              style={styles.stepBtn}
-              onPress={() => stepTarget(5)}
-              disabled={target >= 200}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="add" size={18} color={target >= 200 ? theme.textMuted : theme.primaryText} />
-            </TouchableOpacity>
+      {/* Score simulator (or CBAT qualification card) */}
+      {pattern.id === 'rrb_cbat' ? (
+        <>
+          <Text style={styles.sectionHeading}>Station Master CBAT Qualification</Text>
+          <View style={styles.simCard}>
+            <Text style={styles.simSubtitle}>
+              Must score T-Score ≥ 42 in EVERY ONE of the 5 test batteries. No negative marking; CBAT carries 30% weightage in Station Master final merit (70% CBT-2 + 30% CBAT).
+            </Text>
           </View>
-        </View>
+        </>
+      ) : (
+        <>
+          <Text style={styles.sectionHeading}>
+            {isRrbSim ? 'RRB NTPC Score Simulator' : 'Tier-I Score Simulator'}
+          </Text>
+          <View style={styles.simCard}>
+            <Text style={styles.simSubtitle}>
+              Set a target out of {simMaxMarks} and see how many questions you must attempt at a given
+              accuracy (+{simCorrect} correct · {String(simWrong).replace('-', '−')} wrong).
+            </Text>
 
-        <View style={styles.stepperRow}>
-          <Text style={styles.stepperLabel}>Your accuracy</Text>
-          <View style={styles.stepper}>
-            <TouchableOpacity
-              style={styles.stepBtn}
-              onPress={() => stepAccuracy(-5)}
-              disabled={accuracy <= 25}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="remove" size={18} color={accuracy <= 25 ? theme.textMuted : theme.primaryText} />
-            </TouchableOpacity>
-            <Text style={styles.stepValue}>{accuracy}%</Text>
-            <TouchableOpacity
-              style={styles.stepBtn}
-              onPress={() => stepAccuracy(5)}
+            <View style={styles.stepperRow}>
+              <Text style={styles.stepperLabel}>Target score</Text>
+              <View style={styles.stepper}>
+                <TouchableOpacity
+                  style={styles.stepBtn}
+                  onPress={() => stepTarget(-5)}
+                  disabled={simTarget <= 0}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="remove" size={18} color={simTarget <= 0 ? theme.textMuted : theme.primaryText} />
+                </TouchableOpacity>
+                <Text style={styles.stepValue}>{simTarget}</Text>
+                <TouchableOpacity
+                  style={styles.stepBtn}
+                  onPress={() => stepTarget(5)}
+                  disabled={simTarget >= simMaxMarks}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="add" size={18} color={simTarget >= simMaxMarks ? theme.textMuted : theme.primaryText} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.stepperRow}>
+              <Text style={styles.stepperLabel}>Your accuracy</Text>
+              <View style={styles.stepper}>
+                <TouchableOpacity
+                  style={styles.stepBtn}
+                  onPress={() => stepAccuracy(-5)}
+                  disabled={accuracy <= 25}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="remove" size={18} color={accuracy <= 25 ? theme.textMuted : theme.primaryText} />
+                </TouchableOpacity>
+                <Text style={styles.stepValue}>{accuracy}%</Text>
+                <TouchableOpacity
+                  style={styles.stepBtn}
+                  onPress={() => stepAccuracy(5)}
               disabled={accuracy >= 100}
               activeOpacity={0.7}
             >
@@ -290,22 +314,54 @@ export default function ExamPatternScreen() {
         ) : (
           <View style={styles.planBox}>
             <Text style={[styles.planMessage, styles.planWarn]}>
-              At {accuracy}% accuracy, every attempt costs marks on average. Raise accuracy above
-              20% to score.
+              At {accuracy}% accuracy, every attempt costs marks on average. Raise accuracy above{' '}
+              {isRrbSim ? '25%' : '20%'} to score.
             </Text>
           </View>
         )}
-      </View>
+          </View>
+        </>
+      )}
 
       <TouchableOpacity
         style={styles.mockBtn}
-        onPress={() => router.push('/mock/mock-full-1')}
+        onPress={() =>
+          router.push(
+            pattern.id === 'rrb_cbat'
+              ? '/study/cbat'
+              : pattern.id === 'rrb_cbt2'
+                ? '/mock/rrb-cbt2-sm-1'
+                : pattern.id === 'rrb_cbt1'
+                  ? '/mock/rrb-cbt1-1'
+                  : '/mock/mock-full-1'
+          )
+        }
         activeOpacity={0.85}
       >
-        <Ionicons name="ribbon-outline" size={20} color="#fff" />
+        <Ionicons
+          name={pattern.id === 'rrb_cbat' ? 'flash-outline' : 'ribbon-outline'}
+          size={20}
+          color="#fff"
+        />
         <View style={styles.mockBtnText}>
-          <Text style={styles.mockBtnTitle}>Start Full Mock · 100 Q</Text>
-          <Text style={styles.mockBtnSub}>25 Reasoning · 25 GA · 25 Quant · 25 English · 60 min</Text>
+          <Text style={styles.mockBtnTitle}>
+            {pattern.id === 'rrb_cbat'
+              ? 'Open Station Master CBAT Trainer'
+              : pattern.id === 'rrb_cbt2'
+                ? 'Start Station Master CBT-2 Mock · 120 Q'
+                : pattern.id === 'rrb_cbt1'
+                  ? 'Start RRB NTPC CBT-1 Mock · 100 Q'
+                  : 'Start Full Mock · 100 Q'}
+          </Text>
+          <Text style={styles.mockBtnSub}>
+            {pattern.id === 'rrb_cbat'
+              ? 'Practice all 5 timed psycho batteries (T-Score ≥ 42)'
+              : pattern.id === 'rrb_cbt2'
+                ? '50 GA · 35 Math · 35 Reasoning · 90 min · +1 / −0.33'
+                : pattern.id === 'rrb_cbt1'
+                  ? '40 GA · 30 Math · 30 Reasoning · 90 min · +1 / −0.33'
+                  : '25 Reasoning · 25 GA · 25 Quant · 25 English · 60 min'}
+          </Text>
         </View>
         <Ionicons name="arrow-forward" size={20} color="#fff" />
       </TouchableOpacity>
@@ -340,7 +396,7 @@ const createStyles = (t: AppTheme) => ({
     padding: 4,
     marginBottom: 14,
   },
-  tab: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: 'center' as const },
+  tab: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 9, alignItems: 'center' as const },
   tabActive: { backgroundColor: t.card },
   tabText: { fontSize: 14, fontWeight: '600' as const, color: t.textSub },
   tabTextActive: { color: t.primary, fontWeight: '700' as const },

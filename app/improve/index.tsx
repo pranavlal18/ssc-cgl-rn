@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { ExamModeSwitch } from '../../components/ExamModeSwitch';
 import { useAppStore } from '../../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { rankWeakChapters, rankWeakSections } from '../../lib/stats';
@@ -30,6 +31,7 @@ export default function ImproveScreen() {
   const mistakes = useAppStore(s => s.mistakes);
   const examHistory = useAppStore(s => s.examHistory);
   const examProfile = useAppStore(s => s.examProfile);
+  const cbatHistory = useAppStore(s => s.cbatHistory);
   const focusDone = useAppStore(s => s.focusDone);
   const dailyQuizDone = useAppStore(s => s.dailyQuizDone);
   const theme = useTheme();
@@ -85,11 +87,26 @@ export default function ImproveScreen() {
     {
       key: 'pattern',
       title: 'Exam Pattern',
-      subtitle: 'Tier-I & Tier-II pattern · score simulator · full mock',
+      subtitle: 'SSC Tier-I/II · RRB CBT-1/CBT-2 · Station Master CBAT',
       icon: 'reader',
       color: '#2563eb',
       route: '/improve/pattern',
     },
+    ...(examProfile.activeExam !== 'ssc_cgl'
+      ? [
+          {
+            key: 'cbat',
+            title: 'Station Master CBAT',
+            subtitle:
+              cbatHistory.length > 0
+                ? `${cbatHistory.length} battery runs logged · T-Score ≥ 42 required`
+                : '5 strictly-timed psycho test batteries · 30% merit weight',
+            icon: 'train' as IconName,
+            color: '#0284c7',
+            route: '/study/cbat',
+          },
+        ]
+      : []),
     {
       key: 'tricks',
       title: 'Shortcuts & Tricks',
@@ -110,6 +127,7 @@ export default function ImproveScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <ExamModeSwitch />
       <View style={styles.hero}>
         <View style={styles.heroIcon}>
           <Ionicons name="trending-up" size={26} color="#fff" />

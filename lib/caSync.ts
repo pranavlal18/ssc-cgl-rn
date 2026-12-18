@@ -6,6 +6,17 @@ const REMOTE_URL = 'https://pranavlal18.github.io/ssc-cgl-rn/current_affairs.jso
 const REMOTE_CONFIGURED = true;
 const CACHE_KEY = 'ca_cache';
 const CACHE_TS_KEY = 'ca_cache_ts';
+const MAX_CA_BYTES = 5 * 1024 * 1024;
+const MAX_CA_DAYS = 30;
+
+function safeHttpUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+    return trimmed;
+  }
+  return undefined;
+}
 
 export interface CACard {
   date: string;
@@ -33,7 +44,7 @@ function normalizeCard(raw: any): CADay['cards'][number] {
       title: String(raw.title ?? ''),
       body: String(raw.body ?? ''),
       tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
-      sourceUrl: raw.source_url ?? raw.sourceUrl ?? undefined,
+      sourceUrl: safeHttpUrl(raw.source_url ?? raw.sourceUrl),
       category: raw.category ?? raw.cat ?? undefined,
     };
   }
@@ -102,11 +113,26 @@ export async function syncCurrentAffairs(): Promise<CAData> {
       clearTimeout(timeout);
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const fresh = normalizeCAData(await res.json());
+    const contentLen = Number(res.headers.get('content-length') ?? '0');
+    if (contentLen > MAX_CA_BYTES) throw new Error('Current affairs feed exceeds size limit');
+    const text = await res.text();
+    if (text.length > MAX_CA_BYTES) throw new Error('Current affairs feed exceeds size limit');
+    const fresh = normalizeCAData(JSON.parse(text));
     if (fresh.days.length === 0) return getCAData();
-    mmkv.set(CACHE_KEY, JSON.stringify(fresh));
+    // Preserve multi-day history by merging fresh days over cached days, capped at MAX_CA_DAYS.
+    const existing = readCache();
+    const byDate = new Map<string, CADay>();
+    for (const d of existing?.days ?? []) byDate.set(d.date, d);
+    for (const d of fresh.days) byDate.set(d.date, d);
+    const merged: CAData = {
+      generated: fresh.generated ?? existing?.generated,
+      days: Array.from(byDate.values())
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+        .slice(0, MAX_CA_DAYS),
+    };
+    mmkv.set(CACHE_KEY, JSON.stringify(merged));
     mmkv.set(CACHE_TS_KEY, String(Date.now()));
-    return fresh;
+    return merged;
   } catch (e) {
     console.warn('[CA] Fetch failed, using local data:', e);
     return getCAData();

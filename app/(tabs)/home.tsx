@@ -8,6 +8,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../../store/useAppStore';
+import { ExamModeSwitch } from '../../components/ExamModeSwitch';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { flattenCA, getCAData } from '../../lib/caSync';
 import { formatDateISO, formatNumber, getTodayISO } from '../../lib/utils';
@@ -36,6 +37,7 @@ export default function HomeScreen() {
   const streak = useAppStore(s => s.streak);
   const coins = useAppStore(s => s.coins);
   const dailyQuizDone = useAppStore(s => s.dailyQuizDone);
+  const activeExam = useAppStore(s => s.examProfile.activeExam);
   const router = useRouter();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -44,8 +46,21 @@ export default function HomeScreen() {
 
   const latestCA = useMemo(() => flattenCA(getCAData()).slice(0, 3), []);
 
+  const quickActions = useMemo(
+    () =>
+      activeExam === 'ssc_cgl'
+        ? QUICK_ACTIONS
+        : [
+            ...QUICK_ACTIONS.slice(0, 7),
+            { name: 'SM CBAT Psycho', icon: 'train' as IconName, route: '/study/cbat', color: '#0284c7' },
+            QUICK_ACTIONS[7],
+          ],
+    [activeExam]
+  );
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <ExamModeSwitch />
       <View style={styles.statRow}>
         <View style={styles.statCard}>
           <Text style={styles.statLabel}>Current Streak</Text>
@@ -56,6 +71,15 @@ export default function HomeScreen() {
           <Text style={styles.statValue}>🪙 {formatNumber(coins)}</Text>
         </View>
       </View>
+
+      <TouchableOpacity
+        style={styles.searchBar}
+        onPress={() => router.push('/study/search')}
+        activeOpacity={0.85}
+      >
+        <Ionicons name="search" size={18} color={theme.textMuted} />
+        <Text style={styles.searchPlaceholder}>Search topics, one-liners, PYQs, or questions…</Text>
+      </TouchableOpacity>
 
       <TouchableOpacity
         style={[styles.dailyCard, isDailyDone && styles.dailyCardDone]}
@@ -94,7 +118,7 @@ export default function HomeScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Quick Actions</Text>
         <View style={styles.actionGrid}>
-          {QUICK_ACTIONS.map(action => (
+          {quickActions.map(action => (
             <TouchableOpacity
               key={action.name}
               style={styles.actionCard}
@@ -148,6 +172,8 @@ const createStyles = (t: AppTheme) => ({
   statCard: { flex: 1, padding: 16, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border },
   statLabel: { fontSize: 12, color: t.textSub, marginBottom: 4 },
   statValue: { fontSize: 20, fontWeight: '700' as const, color: t.text },
+  searchBar: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, marginBottom: 16 },
+  searchPlaceholder: { flex: 1, fontSize: 14, color: t.textMuted },
   dailyCard: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 16, backgroundColor: t.primary, borderRadius: 14, marginBottom: 24 },
   dailyCardDone: { backgroundColor: t.success },
   dailyIcon: { marginRight: 12 },

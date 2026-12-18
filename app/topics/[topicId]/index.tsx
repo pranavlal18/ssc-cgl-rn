@@ -7,16 +7,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useAppStore } from '../../../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
-import { getTopic } from '../../../lib/data';
-import { buildSets } from '../../../lib/mechanics';
+import { getChapterQuestionCount, getTopic } from '../../../lib/data';
+import { buildSets, estimateSetCount } from '../../../lib/mechanics';
 import { formatNumber, param } from '../../../lib/utils';
 
 export default function TopicDetailScreen() {
   const params = useLocalSearchParams<{ topicId?: string }>();
   const topicId = param(params.topicId);
-  const language = useAppStore(s => s.language);
   const router = useRouter();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -24,11 +22,14 @@ export default function TopicDetailScreen() {
   const topic = getTopic(topicId);
   const rows = useMemo(() => {
     if (!topic) return [];
-    return topic.chapters.map(ch => ({
-      chapter: ch,
-      setCount: buildSets(ch.questions).length,
-      questionCount: ch.questions.length,
-    }));
+    return topic.chapters.map(ch => {
+      const count = getChapterQuestionCount(ch);
+      return {
+        chapter: ch,
+        setCount: topic.id === 'english' ? buildSets(ch.questions).length : estimateSetCount(count),
+        questionCount: count,
+      };
+    });
   }, [topic]);
 
   if (!topic) {
@@ -44,25 +45,20 @@ export default function TopicDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <Stack.Screen options={{ title: language === 'hi' && topic.nameHi ? topic.nameHi : topic.name }} />
+      <Stack.Screen options={{ title: topic.name }} />
       <FlatList
         data={rows}
         keyExtractor={item => item.chapter.id}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <View style={styles.summary}>
-            <Text style={styles.summaryTitle}>
-              {language === 'hi' && topic.nameHi ? topic.nameHi : topic.name}
-            </Text>
+            <Text style={styles.summaryTitle}>{topic.name}</Text>
             <Text style={styles.summarySub}>
               {rows.length} Chapters · {formatNumber(totalQuestions)} Questions
             </Text>
           </View>
         }
-        renderItem={({ item }) => {
-          const name =
-            language === 'hi' && item.chapter.nameHi ? item.chapter.nameHi : item.chapter.name;
-          return (
+        renderItem={({ item }) => (
             <TouchableOpacity
               style={styles.card}
               onPress={() =>
@@ -77,15 +73,14 @@ export default function TopicDetailScreen() {
                 <Ionicons name="document-text" size={24} color={theme.success} />
               </View>
               <View style={styles.cardCenter}>
-                <Text style={styles.cardTitle}>{name}</Text>
+                <Text style={styles.cardTitle}>{item.chapter.name}</Text>
                 <Text style={styles.cardSub}>
                   {formatNumber(item.questionCount)} Questions · {formatNumber(item.setCount)} Sets
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
             </TouchableOpacity>
-          );
-        }}
+        )}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={<Text style={styles.empty}>No chapters</Text>}
       />

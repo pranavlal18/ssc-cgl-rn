@@ -3,6 +3,7 @@ import {
   getAptitudeChapter,
   getAptitudeSubject,
   getChapter,
+  getChapterQuestionCount,
   getTopic,
 } from './data';
 
@@ -60,18 +61,35 @@ export interface ExamHistoryEntry {
   sections: ExamSectionResult[];
 }
 
+export type ActiveExamMode = 'ssc_cgl' | 'rrb_ntpc_sm' | 'both';
+
+export interface CbatHistoryEntry {
+  id: string;
+  at: number;
+  batteryId: string;
+  title: string;
+  correct: number;
+  total: number;
+  accuracy: number;
+  avgTimeMs: number;
+  estimatedTScore: number;
+  passed: boolean;
+}
+
 export interface ExamProfile {
   /** Local date `YYYY-MM-DD`, or null when not set. */
   examDate: string | null;
   dailyMinutes: number;
-  /** Tier-I target out of 200. */
+  /** Target score: out of 200 for SSC CGL, out of 100/120 for RRB NTPC. */
   targetScore: number;
+  activeExam: ActiveExamMode;
 }
 
 export const DEFAULT_EXAM_PROFILE: ExamProfile = {
   examDate: null,
   dailyMinutes: 45,
   targetScore: 150,
+  activeExam: 'ssc_cgl',
 };
 
 /** dateISO -> completed focus task ids. */
@@ -79,6 +97,7 @@ export type FocusDoneMap = Record<string, string[]>;
 
 export const MAX_QUIZ_HISTORY = 40;
 export const MAX_EXAM_HISTORY = 25;
+export const MAX_CBAT_HISTORY = 30;
 
 // ---------------------------------------------------------------------------
 // Small numeric helpers
@@ -195,7 +214,7 @@ function resolveChapter(key: string): ResolvedChapter | null {
     chapterId,
     topicName: topic.name,
     chapterName: chapter.name,
-    totalQuestions: chapter.questions.length,
+    totalQuestions: getChapterQuestionCount(chapter),
     route: `/chapter/${topicId}/${chapterId}`,
   };
 }
@@ -319,11 +338,43 @@ export function sanitizeExamHistory(raw: unknown): ExamHistoryEntry[] {
 export function sanitizeExamProfile(raw: unknown): ExamProfile {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_EXAM_PROFILE };
   const x = raw as Record<string, unknown>;
+  const activeExam: ActiveExamMode =
+    x.activeExam === 'rrb_ntpc_sm' || x.activeExam === 'both' || x.activeExam === 'ssc_cgl'
+      ? x.activeExam
+      : DEFAULT_EXAM_PROFILE.activeExam;
   return {
     examDate: isValidISODate(x.examDate) ? x.examDate : null,
     dailyMinutes: Math.round(clamp(plainNumber(x.dailyMinutes, DEFAULT_EXAM_PROFILE.dailyMinutes), 10, 240)),
     targetScore: Math.round(clamp(plainNumber(x.targetScore, DEFAULT_EXAM_PROFILE.targetScore), 0, 200)),
+    activeExam,
   };
+}
+
+export function sanitizeCbatHistory(raw: unknown): CbatHistoryEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CbatHistoryEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const x = item as Record<string, unknown>;
+    const at = nonNegNumber(x.at);
+    const total = nonNegInt(x.total);
+    if (at <= 0 || total <= 0) continue;
+    const correct = Math.min(total, nonNegInt(x.correct));
+    out.push({
+      id: typeof x.id === 'string' && x.id.length > 0 ? x.id : `cbat_${at}`,
+      at,
+      batteryId: typeof x.batteryId === 'string' ? x.batteryId : 'intelligence',
+      title: typeof x.title === 'string' ? x.title : 'CBAT Drill',
+      correct,
+      total,
+      accuracy: clamp(nonNegNumber(x.accuracy), 0, 100),
+      avgTimeMs: nonNegInt(x.avgTimeMs),
+      estimatedTScore: Math.round(clamp(plainNumber(x.estimatedTScore, 0), 20, 80)),
+      passed: Boolean(x.passed),
+    });
+    if (out.length >= MAX_CBAT_HISTORY) break;
+  }
+  return out;
 }
 
 export function sanitizeFocusDone(raw: unknown): FocusDoneMap {
@@ -364,23 +415,26 @@ export interface ScorePlan {
 }
 
 /**
- * Tier-I simulator (+2 correct, −0.5 wrong):
- * required attempts = target ÷ (2 × accuracy − 0.5 × (1 − accuracy)).
- * Returns null when accuracy is ≤ 20% (each attempt adds ≤ 0 marks) or input is invalid.
+ * Exam simulator:
+ * required attempts = target ÷ (correctMark × accuracy − |wrongMark| × (1 − accuracy)).
  */
 export function simulateScore(
   targetScore: number,
   accuracyPct: number,
-  totalQuestions = 100
+  totalQuestions = 100,
+  correctMark = 2,
+  wrongMark = -0.5
 ): ScorePlan | null {
-  if (!Number.isFinite(targetScore) || !Number.isFinite(accuracyPct) || totalQuestions <= 0) {
+  if (!Number.isFinite(targetScore) || !Number.isFinite(accuracyPct) || totalQuestions <= 0 || correctMark <= 0) {
     return null;
   }
   const total = Math.floor(totalQuestions);
-  const target = clamp(targetScore, 0, total * 2);
+  const maxMarks = total * correctMark;
+  const target = clamp(targetScore, 0, maxMarks);
   const accuracy = clamp(accuracyPct, 0, 100);
   const a = accuracy / 100;
-  const rawMarksPerQuestion = 2 * a - 0.5 * (1 - a); // 2.5a − 0.5
+  const penalty = Math.abs(wrongMark);
+  const rawMarksPerQuestion = correctMark * a - penalty * (1 - a);
 
   if (target <= 0) {
     return {
@@ -404,7 +458,7 @@ export function simulateScore(
   const requiredCorrect = Math.min(requiredAttempts, Math.round(requiredAttempts * a));
   const requiredWrong = requiredAttempts - requiredCorrect;
   const maxScoreAtAccuracy = Math.max(0, round2(total * rawMarksPerQuestion));
-  const minAccuracyPct = round1(clamp(((target / total + 0.5) / 2.5) * 100, 0, 100));
+  const minAccuracyPct = round1(clamp(((target / total + penalty) / (correctMark + penalty)) * 100, 0, 100));
 
   const message = feasible
     ? `Attempt about ${requiredAttempts} questions (${requiredCorrect} correct, ${requiredWrong} wrong) at ${round1(accuracy)}% accuracy to reach ${round2(target)} marks.`

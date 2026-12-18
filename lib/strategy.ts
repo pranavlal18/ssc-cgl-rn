@@ -186,9 +186,17 @@ export function getTodayFocus(input: FocusInput): TodayFocus {
   const totalMinutes = minutes1 + minutes2 + minutes3;
 
   const daysLeft = daysUntil(input.profile.examDate, input.dateISO);
+  const activeExam = input.profile.activeExam ?? 'ssc_cgl';
+  const isRailwayFocus = activeExam === 'rrb_ntpc_sm';
 
-  const chapter = input.weakChapters[0];
-  const section = input.weakSections[0];
+  const filteredChapters = isRailwayFocus
+    ? input.weakChapters.filter(c => c.topicId !== 'english')
+    : input.weakChapters;
+  const chapter = filteredChapters[0];
+  const filteredSections = isRailwayFocus
+    ? input.weakSections.filter(s => s.id !== 'english')
+    : input.weakSections;
+  const section = filteredSections[0];
   const mistakes = Math.max(0, Math.floor(input.mistakesCount || 0));
 
   // Task 1 — weakest chapter drill, or a baseline quiz.
@@ -212,10 +220,22 @@ export function getTodayFocus(input: FocusInput): TodayFocus {
       id: 'drill:daily-quiz',
       icon: 'calendar',
       title: 'Take the Daily Quiz',
-      subtitle: '20 mixed questions · builds your baseline & streak',
+      subtitle: isRailwayFocus
+        ? '20 Math/Reasoning/GA questions · builds streak'
+        : '20 mixed questions · builds your baseline & streak',
       minutes: minutes1,
       route: '/quiz/daily',
       actionLabel: 'Start',
+    };
+  } else if (isRailwayFocus) {
+    task1 = {
+      id: 'drill:rrb-cbt1',
+      icon: 'train',
+      title: 'Take RRB NTPC CBT-1 Mock 1',
+      subtitle: '40 GA + 30 Math + 30 Reasoning · 90 min · +1 / −0.33',
+      minutes: minutes1,
+      route: '/mock/rrb-cbt1-1',
+      actionLabel: 'Start Mock',
     };
   } else {
     task1 = {
@@ -245,23 +265,45 @@ export function getTodayFocus(input: FocusInput): TodayFocus {
           id: 'revision:oneliners',
           icon: 'document-text',
           title: 'Revise one-liners',
-          subtitle: 'Quick facts for GA and static GK',
+          subtitle: isRailwayFocus
+            ? 'Quick General Science & Railway static facts'
+            : 'Quick facts for GA and static GK',
           minutes: minutes2,
           route: '/study/oneliners',
           actionLabel: 'Revise',
         };
 
-  // Task 3 — timed exam practice.
+  // Task 3 — timed exam / Station Master CBAT practice.
   let task3: FocusTask;
-  if (section) {
+  if (activeExam !== 'ssc_cgl' && hashString(input.dateISO) % 2 === 0) {
+    task3 = {
+      id: 'timed:sm-cbat',
+      icon: 'flash',
+      title: 'Station Master CBAT Psycho Drill',
+      subtitle: '5 timed batteries · T-Score ≥ 42 required (30% merit)',
+      minutes: minutes3,
+      route: '/study/cbat',
+      actionLabel: 'Train CBAT',
+    };
+  } else if (section) {
     task3 = {
       id: `timed:${section.key}`,
       icon: 'timer',
-      title: 'Take a Timed Mock Test',
+      title: isRailwayFocus ? 'Take Station Master CBT-2 Mock' : 'Take a Timed Mock Test',
       subtitle: `Lowest section: ${section.name} (avg ${section.avgScorePct}%)`,
       minutes: minutes3,
-      route: '/mock/mock-full-1',
+      route: isRailwayFocus ? '/mock/rrb-cbt2-sm-1' : '/mock/mock-full-1',
       actionLabel: 'Full Mock',
+    };
+  } else if (isRailwayFocus) {
+    task3 = {
+      id: 'timed:rrb-cbt2',
+      icon: 'timer',
+      title: 'Challenge: Station Master CBT-2 Mock',
+      subtitle: '120 Q · 50 GA + 35 Math + 35 Reasoning · 90 min',
+      minutes: minutes3,
+      route: '/mock/rrb-cbt2-sm-1',
+      actionLabel: 'Start Mock',
     };
   } else if (task1.id === 'drill:quick-mock') {
     task3 = {

@@ -49,7 +49,6 @@ export function ExamPlayer({
   examMeta,
 }: ExamPlayerProps) {
   const router = useRouter();
-  const recordExamResult = useAppStore(s => s.recordExamResult);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const flat = useMemo<FlatQuestion[]>(
@@ -62,18 +61,32 @@ export function ExamPlayer({
   const total = flat.length;
 
   const [answers, setAnswers] = useState<(number | null)[]>(() => Array(total).fill(null));
+  const [marked, setMarked] = useState<boolean[]>(() => Array(total).fill(false));
   const [idx, setIdx] = useState(0);
   const [finished, setFinished] = useState(false);
   const [result, setResult] = useState<ExamScore | null>(null);
   const [startedAt, setStartedAt] = useState(() => Date.now());
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showReview, setShowReview] = useState(true);
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'skipped'>('all');
   const submittedRef = useRef(false);
 
+  const sectionOffsets = useMemo(() => {
+    const out: { id: string; name: string; index: number; startIdx: number; count: number }[] = [];
+    let offset = 0;
+    for (let si = 0; si < sections.length; si++) {
+      const sec = sections[si];
+      out.push({ id: sec.id, name: sec.name, index: si, startIdx: offset, count: sec.questions.length });
+      offset += sec.questions.length;
+    }
+    return out;
+  }, [sections]);
+
   useEffect(() => {
+    if (finished) return;
     const timer = setInterval(() => setNowMs(Date.now()), 500);
     return () => clearInterval(timer);
-  }, []);
+  }, [finished]);
 
   const elapsed = Math.max(0, Math.floor((nowMs - startedAt) / 1000));
   const remaining = Math.max(0, durationSec - elapsed);
@@ -136,6 +149,16 @@ export function ExamPlayer({
   const safeIdx = total > 0 ? Math.min(idx, total - 1) : 0;
   const current = flat[safeIdx];
   const answeredCount = answers.filter(a => a !== null).length;
+  const markedCount = marked.filter(Boolean).length;
+
+  const toggleMark = () => {
+    if (finished) return;
+    setMarked(prev => {
+      const next = [...prev];
+      next[safeIdx] = !next[safeIdx];
+      return next;
+    });
+  };
 
   const selectOption = (optionIndex: number) => {
     if (finished) return;
@@ -170,6 +193,7 @@ export function ExamPlayer({
   const retake = () => {
     submittedRef.current = false;
     setAnswers(Array(total).fill(null));
+    setMarked(Array(total).fill(false));
     setIdx(0);
     setResult(null);
     setFinished(false);
@@ -177,7 +201,18 @@ export function ExamPlayer({
     setStartedAt(now);
     setNowMs(now);
     setShowReview(true);
+    setReviewFilter('all');
   };
+
+  const sectionStats = useMemo(() => {
+    if (!finished) return [];
+    let offset = 0;
+    return sections.map(sec => {
+      const ans = answers.slice(offset, offset + sec.questions.length);
+      offset += sec.questions.length;
+      return { name: sec.name, score: computeExamScore(sec.questions, ans, correctMark, wrongMark) };
+    });
+  }, [finished, sections, answers, correctMark, wrongMark]);
 
   if (total === 0) {
     return (
@@ -195,11 +230,6 @@ export function ExamPlayer({
   // Result view
   // -------------------------------------------------------------------------
   if (finished && result) {
-    const sectionStats = sections.map((sec, si) => {
-      const start = sections.slice(0, si).reduce((sum, s) => sum + s.questions.length, 0);
-      const ans = answers.slice(start, start + sec.questions.length);
-      return { name: sec.name, score: computeExamScore(sec.questions, ans, correctMark, wrongMark) };
-    });
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.resultContent}>
         <View style={styles.scoreCard}>
@@ -254,53 +284,95 @@ export function ExamPlayer({
           <Ionicons name={showReview ? 'chevron-up' : 'chevron-down'} size={18} color={theme.primary} />
         </TouchableOpacity>
 
-        {showReview &&
-          flat.map((f, i) => {
-            const userAns = answers[i];
-            const q = f.q;
-            return (
-              <View key={i} style={styles.reviewCard}>
-                <Text style={styles.reviewMeta}>
-                  Q{i + 1} · {f.sectionName}
-                </Text>
-                {q.passage ? (
-                  <View style={styles.reviewPassage}>
-                    <Text style={styles.reviewPassageText} numberOfLines={6}>{q.passage}</Text>
+        {showReview && (
+          <>
+            <View style={styles.reviewFilters}>
+              {(
+                [
+                  { id: 'all', label: `All (${total})` },
+                  { id: 'wrong', label: `Wrong (${result.wrong})` },
+                  { id: 'skipped', label: `Skipped (${result.unattempted})` },
+                ] as const
+              ).map(f => {
+                const active = reviewFilter === f.id;
+                return (
+                  <TouchableOpacity
+                    key={f.id}
+                    style={[styles.reviewFilterBtn, active && styles.reviewFilterBtnActive]}
+                    onPress={() => setReviewFilter(f.id)}
+                  >
+                    <Text style={[styles.reviewFilterText, active && styles.reviewFilterTextActive]}>
+                      {f.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            {(() => {
+              const items = flat
+                .map((f, i) => ({ f, i, userAns: answers[i] }))
+                .filter(({ f, userAns }) => {
+                  if (reviewFilter === 'wrong') return userAns !== null && userAns !== f.q.answer;
+                  if (reviewFilter === 'skipped') return userAns === null;
+                  return true;
+                });
+              if (items.length === 0) {
+                return (
+                  <Text style={styles.reviewEmpty}>
+                    {reviewFilter === 'wrong'
+                      ? 'No wrong answers in this attempt.'
+                      : 'No skipped questions in this attempt.'}
+                  </Text>
+                );
+              }
+              return items.map(({ f, i, userAns }) => {
+                const q = f.q;
+                return (
+                  <View key={i} style={styles.reviewCard}>
+                    <Text style={styles.reviewMeta}>
+                      Q{i + 1} · {f.sectionName}
+                    </Text>
+                    {q.passage ? (
+                      <View style={styles.reviewPassage}>
+                        <Text style={styles.reviewPassageText} numberOfLines={6}>{q.passage}</Text>
+                      </View>
+                    ) : null}
+                    <Text style={styles.reviewQuestion}>{q.q}</Text>
+                    {q.options.map((opt, oi) => {
+                      const isCorrect = oi === q.answer;
+                      const isUserWrong = userAns === oi && oi !== q.answer;
+                      return (
+                        <View
+                          key={oi}
+                          style={[
+                            styles.reviewOption,
+                            isCorrect && styles.reviewOptionCorrect,
+                            isUserWrong && styles.reviewOptionWrong,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.reviewOptionText,
+                              isCorrect && styles.reviewOptionTextCorrect,
+                              isUserWrong && styles.reviewOptionTextWrong,
+                            ]}
+                          >
+                            {String.fromCharCode(65 + oi)}. {opt}
+                            {isCorrect ? '  ✓' : isUserWrong ? '  ✗' : ''}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                    {userAns === null ? (
+                      <Text style={styles.reviewSkipped}>Not attempted</Text>
+                    ) : null}
+                    {q.explain ? <Text style={styles.reviewExplain}>{q.explain}</Text> : null}
                   </View>
-                ) : null}
-                <Text style={styles.reviewQuestion}>{q.q}</Text>
-                {q.options.map((opt, oi) => {
-                  const isCorrect = oi === q.answer;
-                  const isUserWrong = userAns === oi && oi !== q.answer;
-                  return (
-                    <View
-                      key={oi}
-                      style={[
-                        styles.reviewOption,
-                        isCorrect && styles.reviewOptionCorrect,
-                        isUserWrong && styles.reviewOptionWrong,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.reviewOptionText,
-                          isCorrect && styles.reviewOptionTextCorrect,
-                          isUserWrong && styles.reviewOptionTextWrong,
-                        ]}
-                      >
-                        {String.fromCharCode(65 + oi)}. {opt}
-                        {isCorrect ? '  ✓' : isUserWrong ? '  ✗' : ''}
-                      </Text>
-                    </View>
-                  );
-                })}
-                {userAns === null ? (
-                  <Text style={styles.reviewSkipped}>Not attempted</Text>
-                ) : null}
-                {q.explain ? <Text style={styles.reviewExplain}>{q.explain}</Text> : null}
-              </View>
-            );
-          })}
+                );
+              });
+            })()}
+          </>
+        )}
         <View style={{ height: 24 }} />
       </ScrollView>
     );
@@ -325,18 +397,40 @@ export function ExamPlayer({
         </View>
         <View style={styles.topSubRow}>
           <Text style={styles.counter}>Question {safeIdx + 1} of {total}</Text>
-          <Text style={styles.answeredText}>{answeredCount} answered</Text>
+          <Text style={styles.answeredText}>
+            {answeredCount} answered{markedCount > 0 ? ` · ${markedCount} marked` : ''}
+          </Text>
         </View>
+        {sectionOffsets.length > 1 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sectionTabs}>
+            {sectionOffsets.map(sec => {
+              const active = sec.index === current.sectionIndex;
+              return (
+                <TouchableOpacity
+                  key={sec.id}
+                  style={[styles.sectionTab, active && styles.sectionTabActive]}
+                  onPress={() => setIdx(sec.startIdx)}
+                >
+                  <Text style={[styles.sectionTabText, active && styles.sectionTabTextActive]} numberOfLines={1}>
+                    {sec.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.palette}>
           {flat.map((_, i) => {
             const isCurrent = i === safeIdx;
             const isAnswered = answers[i] !== null;
+            const isMarked = marked[i];
             return (
               <TouchableOpacity
                 key={i}
                 style={[
                   styles.paletteChip,
                   isAnswered && styles.paletteChipAnswered,
+                  isMarked && styles.paletteChipMarked,
                   isCurrent && styles.paletteChipCurrent,
                 ]}
                 onPress={() => setIdx(i)}
@@ -345,11 +439,13 @@ export function ExamPlayer({
                   style={[
                     styles.paletteChipText,
                     isAnswered && styles.paletteChipTextAnswered,
+                    isMarked && styles.paletteChipTextMarked,
                     isCurrent && styles.paletteChipTextCurrent,
                   ]}
                 >
                   {i + 1}
                 </Text>
+                {isMarked && !isCurrent && <View style={styles.markedDot} />}
               </TouchableOpacity>
             );
           })}
@@ -397,6 +493,19 @@ export function ExamPlayer({
           <Text style={[styles.clearBtnText, userAnswer === null && styles.clearBtnTextDisabled]}>Clear</Text>
         </TouchableOpacity>
         <TouchableOpacity
+          style={[styles.markBtn, marked[safeIdx] && styles.markBtnActive]}
+          onPress={toggleMark}
+        >
+          <Ionicons
+            name={marked[safeIdx] ? 'flag' : 'flag-outline'}
+            size={16}
+            color={marked[safeIdx] ? theme.purple : theme.textSub}
+          />
+          <Text style={[styles.markBtnText, marked[safeIdx] && styles.markBtnTextActive]}>
+            {marked[safeIdx] ? 'Marked' : 'Mark'}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           style={[styles.navBtn, safeIdx === 0 && styles.navBtnDisabled]}
           onPress={() => setIdx(Math.max(0, safeIdx - 1))}
           disabled={safeIdx === 0}
@@ -433,13 +542,21 @@ const createStyles = (t: AppTheme) => ({
   topSubRow: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, paddingHorizontal: 16, marginTop: 4 },
   counter: { fontSize: 12, color: t.textSub, fontWeight: '600' as const },
   answeredText: { fontSize: 12, color: t.success, fontWeight: '600' as const },
+  sectionTabs: { paddingHorizontal: 16, paddingTop: 8, gap: 6 },
+  sectionTab: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: t.elevated, borderWidth: 1, borderColor: t.border },
+  sectionTabActive: { backgroundColor: t.primarySoft, borderColor: t.primaryBorder },
+  sectionTabText: { fontSize: 11, fontWeight: '600' as const, color: t.textSub, maxWidth: 130 },
+  sectionTabTextActive: { color: t.primary, fontWeight: '700' as const },
   palette: { paddingHorizontal: 16, paddingTop: 8, gap: 6 },
   paletteChip: { width: 30, height: 30, borderRadius: 8, borderWidth: 1, borderColor: t.border, backgroundColor: t.card, alignItems: 'center' as const, justifyContent: 'center' as const },
   paletteChipAnswered: { backgroundColor: t.successSoft, borderColor: t.successBorder },
+  paletteChipMarked: { backgroundColor: t.purpleSoft, borderColor: t.purple },
   paletteChipCurrent: { backgroundColor: t.primary, borderColor: t.primary },
   paletteChipText: { fontSize: 12, fontWeight: '600' as const, color: t.textSub },
   paletteChipTextAnswered: { color: t.success },
+  paletteChipTextMarked: { color: t.purple, fontWeight: '700' as const },
   paletteChipTextCurrent: { color: '#fff' },
+  markedDot: { position: 'absolute' as const, top: 2, right: 2, width: 5, height: 5, borderRadius: 3, backgroundColor: t.purple },
   content: { padding: 16, paddingBottom: 110 },
   passageBox: { backgroundColor: t.primarySoft, borderRadius: 10, padding: 12, marginBottom: 14, borderLeftWidth: 4, borderLeftColor: t.primary },
   passageLabel: { fontSize: 12, fontWeight: '700' as const, color: t.primary, marginBottom: 4 },
@@ -460,6 +577,10 @@ const createStyles = (t: AppTheme) => ({
   clearBtn: { paddingHorizontal: 12, paddingVertical: 12 },
   clearBtnText: { fontSize: 14, fontWeight: '600' as const, color: t.danger },
   clearBtnTextDisabled: { color: t.textMuted },
+  markBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 10, backgroundColor: t.elevated, borderWidth: 1, borderColor: t.border },
+  markBtnActive: { backgroundColor: t.purpleSoft, borderColor: t.purple },
+  markBtnText: { fontSize: 13, fontWeight: '600' as const, color: t.textSub },
+  markBtnTextActive: { color: t.purple },
   navBtn: { width: 46, height: 44, borderRadius: 10, backgroundColor: t.elevated, alignItems: 'center' as const, justifyContent: 'center' as const },
   navBtnDisabled: { opacity: 0.5 },
   submitBtn: { flex: 1, backgroundColor: t.primary, borderRadius: 10, paddingVertical: 13, alignItems: 'center' as const },
@@ -487,6 +608,12 @@ const createStyles = (t: AppTheme) => ({
   homeBtnText: { fontSize: 15, fontWeight: '700' as const, color: '#fff' },
   reviewToggle: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, paddingVertical: 10, marginBottom: 6 },
   reviewToggleText: { fontSize: 14, fontWeight: '600' as const, color: t.primary },
+  reviewFilters: { flexDirection: 'row' as const, gap: 8, marginBottom: 12 },
+  reviewFilterBtn: { flex: 1, paddingVertical: 8, borderRadius: 10, backgroundColor: t.elevated, borderWidth: 1, borderColor: t.border, alignItems: 'center' as const },
+  reviewFilterBtnActive: { backgroundColor: t.primarySoft, borderColor: t.primaryBorder },
+  reviewFilterText: { fontSize: 12, fontWeight: '600' as const, color: t.textSub },
+  reviewFilterTextActive: { color: t.primary, fontWeight: '700' as const },
+  reviewEmpty: { textAlign: 'center' as const, color: t.textMuted, fontSize: 13, paddingVertical: 24 },
   reviewCard: { backgroundColor: t.card, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: t.border, marginBottom: 12 },
   reviewMeta: { fontSize: 11, fontWeight: '700' as const, color: t.primary, marginBottom: 6 },
   reviewPassage: { backgroundColor: t.bg, borderRadius: 8, padding: 8, marginBottom: 8 },

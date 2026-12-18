@@ -1,4 +1,4 @@
-import { DATA, Question, getAptitudeSubject, getTopic } from './data';
+import { Question, pickMockPoolQuestions } from './data';
 
 export interface ExamSection {
   id: string;
@@ -15,6 +15,7 @@ export interface MockPaper {
   totalQuestions: number;
   correctMark: number;
   wrongMark: number;
+  examCategory: 'ssc' | 'railway';
 }
 
 type FallbackTuple = [string, [string, string, string, string], 0 | 1 | 2 | 3, string];
@@ -55,30 +56,20 @@ function rotate<T>(arr: T[], offset: number): T[] {
   return [...arr.slice(k), ...arr.slice(0, k)];
 }
 
-/** Deterministic spread over a pool (mirrors the original's stride_from). */
-function strideFrom(pool: Question[], count: number, start: number): Question[] {
-  if (pool.length === 0 || count === 0) return [];
-  const step = Math.max(1, Math.floor(pool.length / count));
-  const take = Math.min(count, pool.length);
-  const out: Question[] = [];
-  for (let i = 0; i < take; i++) {
-    out.push(pool[(start + i * step) % pool.length]);
-  }
-  return out;
-}
-
 export interface MockTestInfo {
   id: string;
   title: string;
   description: string;
+  examCategory: 'ssc' | 'railway';
+  stage?: 'cbt1' | 'cbt2';
 }
 
 const FULL_MOCK_COUNT = 2;
 
 export const MOCK_TESTS: MockTestInfo[] = [
-  { id: 'mock-1', title: 'SSC CGL Tier-I Mock Test 1', description: 'Quick mock · 4 sections · 40 questions · 60 min' },
-  { id: 'mock-2', title: 'SSC CGL Tier-I Mock Test 2', description: 'Quick mock · 4 sections · 40 questions · 60 min' },
-  { id: 'mock-3', title: 'SSC CGL Tier-I Mock Test 3', description: 'Quick mock · 4 sections · 40 questions · 60 min' },
+  { id: 'mock-1', title: 'SSC CGL Tier-I Mock Test 1', description: 'Quick mock · 4 sections · 40 questions · 60 min', examCategory: 'ssc' },
+  { id: 'mock-2', title: 'SSC CGL Tier-I Mock Test 2', description: 'Quick mock · 4 sections · 40 questions · 60 min', examCategory: 'ssc' },
+  { id: 'mock-3', title: 'SSC CGL Tier-I Mock Test 3', description: 'Quick mock · 4 sections · 40 questions · 60 min', examCategory: 'ssc' },
 ];
 
 export const FULL_MOCK_TESTS: MockTestInfo[] = [
@@ -86,11 +77,44 @@ export const FULL_MOCK_TESTS: MockTestInfo[] = [
     id: 'mock-full-1',
     title: 'SSC CGL Tier-I Full Mock 1',
     description: 'Full pattern · 4 sections · 100 questions · 200 marks · 60 min',
+    examCategory: 'ssc',
   },
   {
     id: 'mock-full-2',
     title: 'SSC CGL Tier-I Full Mock 2',
     description: 'Full pattern · 4 sections · 100 questions · 200 marks · 60 min',
+    examCategory: 'ssc',
+  },
+];
+
+export const RRB_MOCK_TESTS: MockTestInfo[] = [
+  {
+    id: 'rrb-cbt1-1',
+    title: 'RRB NTPC CBT-1 Full Mock 1',
+    description: 'CBT-1 · 40 GA + 30 Math + 30 Reasoning · 100 Q · 90 min · +1 / −0.33',
+    examCategory: 'railway',
+    stage: 'cbt1',
+  },
+  {
+    id: 'rrb-cbt1-2',
+    title: 'RRB NTPC CBT-1 Full Mock 2',
+    description: 'CBT-1 · 40 GA + 30 Math + 30 Reasoning · 100 Q · 90 min · +1 / −0.33',
+    examCategory: 'railway',
+    stage: 'cbt1',
+  },
+  {
+    id: 'rrb-cbt2-sm-1',
+    title: 'Station Master CBT-2 Full Mock 1',
+    description: 'Level-6 · 50 GA + 35 Math + 35 Reasoning · 120 Q · 90 min · +1 / −0.33',
+    examCategory: 'railway',
+    stage: 'cbt2',
+  },
+  {
+    id: 'rrb-cbt2-sm-2',
+    title: 'Station Master CBT-2 Full Mock 2',
+    description: 'Level-6 · 50 GA + 35 Math + 35 Reasoning · 120 Q · 90 min · +1 / −0.33',
+    examCategory: 'railway',
+    stage: 'cbt2',
   },
 ];
 
@@ -99,73 +123,11 @@ function variantOf(mockId: string): number {
   return idx >= 0 ? idx : -1;
 }
 
-// ---------------------------------------------------------------------------
-// Cached question pools (built lazily once, reused by quick & full mocks)
-// ---------------------------------------------------------------------------
-
-let gaPoolCache: Question[] | null = null;
-let englishPoolCache: Question[] | null = null;
-const aptitudePoolCache: Record<string, Question[]> = {};
-
-function getGaPool(): Question[] {
-  if (!gaPoolCache) {
-    const pool: Question[] = [];
-    for (const topic of DATA.bank.topics) {
-      if (topic.id === 'english') continue;
-      for (const ch of topic.chapters) {
-        for (const q of ch.questions) pool.push(q);
-      }
-    }
-    gaPoolCache = pool;
-  }
-  return gaPoolCache;
-}
-
-function getEnglishPool(): Question[] {
-  if (!englishPoolCache) {
-    const pool: Question[] = [];
-    const topic = getTopic('english');
-    if (topic) {
-      for (const ch of topic.chapters) {
-        for (const q of ch.questions) pool.push(q);
-      }
-    }
-    englishPoolCache = pool;
-  }
-  return englishPoolCache;
-}
-
-function getAptitudePool(subjectId: string): Question[] {
-  const cached = aptitudePoolCache[subjectId];
-  if (cached) return cached;
-  const pool: Question[] = [];
-  const subject = getAptitudeSubject(subjectId);
-  if (subject) {
-    for (const ch of subject.chapters) {
-      for (const type of ch.types) {
-        for (const set of type.sets) {
-          for (const q of set.questions) pool.push(q);
-        }
-        for (const level of type.levels) {
-          for (const set of level.sets) {
-            for (const q of set.questions) pool.push(q);
-          }
-        }
-      }
-    }
-  }
-  aptitudePoolCache[subjectId] = pool;
-  return pool;
-}
-
 export function buildMockPaper(variant: number): MockPaper {
-  const gaPool = getGaPool();
-  const englishPool = getEnglishPool();
-
-  const ga = strideFrom(gaPool, 10, variant * 10);
+  const ga = pickMockPoolQuestions('ga', 10, variant * 10);
   const reasoning = rotate(FALLBACK_REASONING, variant * 3).map(toQuestion);
   const quant = rotate(FALLBACK_QUANT, variant * 4).map(toQuestion);
-  const english = strideFrom(englishPool, 10, variant * 10);
+  const english = pickMockPoolQuestions('english', 10, variant * 10);
 
   const sections: ExamSection[] = [
     { id: 'ga', name: 'General Awareness', questions: ga },
@@ -183,19 +145,16 @@ export function buildMockPaper(variant: number): MockPaper {
     totalQuestions: sections.reduce((sum, s) => sum + s.questions.length, 0),
     correctMark: 2,
     wrongMark: -0.5,
+    examCategory: 'ssc',
   };
 }
 
-/**
- * Full Tier-I mock: 25 Reasoning + 25 GA + 25 Quant + 25 English = 100 questions,
- * 200 marks, 60 minutes. Deterministic per variant; no duplicate questions inside a section.
- */
 export function buildFullMockPaper(variant: number): MockPaper {
   const v = ((variant % FULL_MOCK_COUNT) + FULL_MOCK_COUNT) % FULL_MOCK_COUNT;
-  const reasoning = strideFrom(getAptitudePool('reasoning'), 25, v * 211 + 5);
-  const ga = strideFrom(getGaPool(), 25, v * 317 + 7);
-  const quant = strideFrom(getAptitudePool('quant'), 25, v * 419 + 11);
-  const english = strideFrom(getEnglishPool(), 25, v * 223 + 13);
+  const reasoning = pickMockPoolQuestions('apt_reasoning', 25, v * 211 + 5);
+  const ga = pickMockPoolQuestions('ga', 25, v * 317 + 7);
+  const quant = pickMockPoolQuestions('apt_quant', 25, v * 419 + 11);
+  const english = pickMockPoolQuestions('english', 25, v * 223 + 13);
 
   const sections: ExamSection[] = [
     { id: 'reasoning', name: 'General Intelligence & Reasoning', questions: reasoning },
@@ -213,10 +172,51 @@ export function buildFullMockPaper(variant: number): MockPaper {
     totalQuestions: sections.reduce((sum, s) => sum + s.questions.length, 0),
     correctMark: 2,
     wrongMark: -0.5,
+    examCategory: 'ssc',
+  };
+}
+
+/**
+ * RRB NTPC CBT-1 (40 GA + 30 Math + 30 Reasoning = 100 Q) or
+ * Station Master CBT-2 (50 GA + 35 Math + 35 Reasoning = 120 Q),
+ * 90 minutes, +1 correct / -0.33 wrong (1/3 negative marking), no English.
+ */
+export function buildRrbMockPaper(mockId: string): MockPaper | null {
+  const info = RRB_MOCK_TESTS.find(m => m.id === mockId);
+  if (!info) return null;
+  const isCbt2 = info.stage === 'cbt2';
+  const variant = RRB_MOCK_TESTS.findIndex(m => m.id === mockId);
+
+  const gaCount = isCbt2 ? 50 : 40;
+  const mathCount = isCbt2 ? 35 : 30;
+  const reasCount = isCbt2 ? 35 : 30;
+
+  const ga = pickMockPoolQuestions('ga', gaCount, variant * 503 + 19);
+  const quant = pickMockPoolQuestions('apt_quant', mathCount, variant * 401 + 29);
+  const reasoning = pickMockPoolQuestions('apt_reasoning', reasCount, variant * 307 + 37);
+
+  const sections: ExamSection[] = [
+    { id: 'ga', name: 'General Awareness', questions: ga },
+    { id: 'math', name: 'Mathematics', questions: quant },
+    { id: 'reasoning', name: 'General Intelligence & Reasoning', questions: reasoning },
+  ];
+
+  const totalQ = sections.reduce((sum, s) => sum + s.questions.length, 0);
+  return {
+    id: info.id,
+    title: info.title,
+    subtitle: `${isCbt2 ? 'Station Master Level-6 CBT-2' : 'RRB NTPC CBT-1'} · ${totalQ} questions · 90 min · +1 correct, −0.33 wrong · no coins`,
+    durationSec: 90 * 60,
+    sections,
+    totalQuestions: totalQ,
+    correctMark: 1,
+    wrongMark: -0.33,
+    examCategory: 'railway',
   };
 }
 
 export function getMockPaper(mockId: string): MockPaper | null {
+  if (mockId.startsWith('rrb-')) return buildRrbMockPaper(mockId);
   const fullVariant = FULL_MOCK_TESTS.findIndex(m => m.id === mockId);
   if (fullVariant >= 0) return buildFullMockPaper(fullVariant);
   const variant = variantOf(mockId);
@@ -252,5 +252,13 @@ export function computeExamScore(
   const total = questions.length;
   const score = correct * correctMark + wrong * wrongMark;
   const accuracy = questions.length > 0 ? Math.round((correct / questions.length) * 100) : 0;
-  return { correct, wrong, unattempted, total, score: Math.round(score * 100) / 100, maxScore: total * correctMark, accuracy };
+  return {
+    correct,
+    wrong,
+    unattempted,
+    total,
+    score: Math.round(score * 100) / 100,
+    maxScore: Math.round(total * correctMark * 100) / 100,
+    accuracy,
+  };
 }

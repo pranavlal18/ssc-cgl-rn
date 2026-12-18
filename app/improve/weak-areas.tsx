@@ -61,16 +61,20 @@ export default function WeakAreasScreen() {
   const chapterStats = useAppStore(s => s.chapterStats);
   const mistakes = useAppStore(s => s.mistakes);
   const examHistory = useAppStore(s => s.examHistory);
+  const activeExam = useAppStore(s => s.examProfile.activeExam);
   const startCustomQuiz = useAppStore(s => s.startCustomQuiz);
   const [showAllChapters, setShowAllChapters] = useState(false);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  const allChapters = useMemo(
-    () => rankWeakChapters({ chapterStats, mistakes }, 30),
-    [chapterStats, mistakes]
-  );
-  const sections = useMemo(() => rankWeakSections(examHistory, 10), [examHistory]);
+  const allChapters = useMemo(() => {
+    const ranked = rankWeakChapters({ chapterStats, mistakes }, 30);
+    return activeExam === 'rrb_ntpc_sm' ? ranked.filter(c => c.topicId !== 'english') : ranked;
+  }, [chapterStats, mistakes, activeExam]);
+  const sections = useMemo(() => {
+    const ranked = rankWeakSections(examHistory, 10);
+    return activeExam === 'rrb_ntpc_sm' ? ranked.filter(s => s.id !== 'english') : ranked;
+  }, [examHistory, activeExam]);
 
   const visibleChapters = showAllChapters ? allChapters : allChapters.slice(0, 5);
   const visibleSections = sections.slice(0, 5);
@@ -142,15 +146,28 @@ export default function WeakAreasScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.secondaryBtn}
-              onPress={() => router.push('/mock/mock-1')}
+              onPress={() =>
+                router.push(activeExam === 'rrb_ntpc_sm' ? '/mock/rrb-cbt1-1' : '/mock/mock-1')
+              }
               activeOpacity={0.85}
             >
               <Ionicons name="timer-outline" size={18} color={theme.primary} />
-              <Text style={styles.secondaryBtnText}>Try a Quick Mock</Text>
+              <Text style={styles.secondaryBtnText}>
+                {activeExam === 'rrb_ntpc_sm' ? 'Try RRB CBT-1 Mock' : 'Try a Quick Mock'}
+              </Text>
             </TouchableOpacity>
           </View>
-          <TouchableOpacity onPress={() => router.push('/mock/mock-full-1')} activeOpacity={0.8}>
-            <Text style={styles.linkText}>or start the 100-question Full Mock →</Text>
+          <TouchableOpacity
+            onPress={() =>
+              router.push(activeExam === 'rrb_ntpc_sm' ? '/mock/rrb-cbt2-sm-1' : '/mock/mock-full-1')
+            }
+            activeOpacity={0.8}
+          >
+            <Text style={styles.linkText}>
+              {activeExam === 'rrb_ntpc_sm'
+                ? 'or start Station Master CBT-2 Mock (120 Q) →'
+                : 'or start the 100-question Full Mock →'}
+            </Text>
           </TouchableOpacity>
           <View style={styles.measureBox}>
             <Text style={styles.measureTitle}>What gets measured</Text>

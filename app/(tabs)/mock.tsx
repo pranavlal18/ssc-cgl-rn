@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -7,74 +7,139 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { ExamModeSwitch } from '../../components/ExamModeSwitch';
 import { DATA, getPyqPaperCount } from '../../lib/data';
-import { FULL_MOCK_TESTS, MOCK_TESTS } from '../../lib/mock';
+import { FULL_MOCK_TESTS, MOCK_TESTS, RRB_MOCK_TESTS } from '../../lib/mock';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
+import { useAppStore } from '../../store/useAppStore';
 
 export default function MockScreen() {
   const router = useRouter();
+  const activeExam = useAppStore(s => s.examProfile.activeExam);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const pyqExams = DATA.pyq.exams.filter(e => getPyqPaperCount(e.id) > 0);
+
+  const pyqExams = useMemo(() => {
+    const list = DATA.pyq.exams.filter(e => getPyqPaperCount(e.id) > 0);
+    if (activeExam === 'ssc_cgl') return list;
+    return [...list].sort((a, b) => {
+      const aR = a.category === 'railway' ? 0 : 1;
+      const bR = b.category === 'railway' ? 0 : 1;
+      return aR - bR;
+    });
+  }, [activeExam]);
+
+  const showSsc = activeExam !== 'rrb_ntpc_sm';
+  const showRrb = activeExam !== 'ssc_cgl';
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <ExamModeSwitch />
+
       <View style={styles.infoCard}>
         <View style={styles.infoHeader}>
           <Ionicons name="information-circle" size={20} color={theme.danger} />
           <Text style={styles.infoTitle}>Mock Test Rules</Text>
         </View>
         <Text style={styles.infoDesc}>
-          • +2 marks for each correct answer{'\n'}
-          • −0.5 marks for each wrong answer{'\n'}
-          • No marks deducted for skipped questions{'\n'}
-          • No coins are awarded for mock tests
+          {showSsc && !showRrb
+            ? '• +2 marks for each correct answer · −0.5 marks for wrong\n• 60 minutes · No marks deducted for skipped questions\n• No coins are awarded for mock tests'
+            : !showSsc && showRrb
+              ? '• +1 mark for each correct answer · −0.33 (1/3) for wrong\n• 90 minutes · No English section in RRB NTPC\n• No coins are awarded for mock tests'
+              : '• SSC CGL: +2 / −0.5 · 60 min | RRB NTPC: +1 / −0.33 · 90 min\n• No marks deducted for skipped questions · No coins awarded'}
         </Text>
       </View>
 
-      <Text style={styles.sectionTitle}>Full Mock Tests · 100 Q</Text>
-      <Text style={styles.sectionHint}>
-        Real Tier-I pattern: 25 Reasoning + 25 GA + 25 Quant + 25 English · 200 marks · 60 min
-      </Text>
-      {FULL_MOCK_TESTS.map(mock => (
-        <TouchableOpacity
-          key={mock.id}
-          style={styles.card}
-          onPress={() => router.push({ pathname: '/mock/[mockId]', params: { mockId: mock.id } })}
-          activeOpacity={0.8}
-        >
-          <View style={[styles.mockIcon, styles.fullMockIcon]}>
-            <Ionicons name="ribbon" size={22} color={theme.purple} />
-          </View>
-          <View style={styles.cardCenter}>
-            <Text style={styles.cardTitle}>{mock.title}</Text>
-            <Text style={styles.cardSub}>{mock.description}</Text>
-          </View>
-          <Ionicons name="play-circle" size={28} color={theme.purple} />
-        </TouchableOpacity>
-      ))}
+      {showRrb && (
+        <>
+          <Text style={styles.sectionTitle}>RRB NTPC & Station Master Mocks</Text>
+          <Text style={styles.sectionHint}>
+            CBT-1 (100 Q · 90m) & Level-6 Station Master CBT-2 (120 Q · 90m) · +1 / −0.33 marking
+          </Text>
+          {RRB_MOCK_TESTS.map(mock => (
+            <TouchableOpacity
+              key={mock.id}
+              style={styles.card}
+              onPress={() => router.push({ pathname: '/mock/[mockId]', params: { mockId: mock.id } })}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.mockIcon, styles.rrbMockIcon]}>
+                <Ionicons name="train" size={22} color={theme.primary} />
+              </View>
+              <View style={styles.cardCenter}>
+                <Text style={styles.cardTitle}>{mock.title}</Text>
+                <Text style={styles.cardSub}>{mock.description}</Text>
+              </View>
+              <Ionicons name="play-circle" size={28} color={theme.primary} />
+            </TouchableOpacity>
+          ))}
 
-      <Text style={[styles.sectionTitle, styles.quickTitle]}>Quick Mocks · 40 Q</Text>
-      <Text style={styles.sectionHint}>
-        Shorter 4-section practice tests to build speed before the full mock
-      </Text>
-      {MOCK_TESTS.map(mock => (
-        <TouchableOpacity
-          key={mock.id}
-          style={styles.card}
-          onPress={() => router.push({ pathname: '/mock/[mockId]', params: { mockId: mock.id } })}
-          activeOpacity={0.8}
-        >
-          <View style={styles.mockIcon}>
-            <Ionicons name="trophy" size={22} color={theme.danger} />
-          </View>
-          <View style={styles.cardCenter}>
-            <Text style={styles.cardTitle}>{mock.title}</Text>
-            <Text style={styles.cardSub}>{mock.description}</Text>
-          </View>
-          <Ionicons name="play-circle" size={28} color={theme.primary} />
-        </TouchableOpacity>
-      ))}
+          <TouchableOpacity
+            style={styles.cbatBanner}
+            onPress={() => router.push('/study/cbat')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.cbatIcon}>
+              <Ionicons name="flash" size={22} color={theme.teal} />
+            </View>
+            <View style={styles.cardCenter}>
+              <Text style={styles.cbatTitle}>Station Master CBAT (Psycho Test)</Text>
+              <Text style={styles.cbatSub}>
+                5 timed batteries · T-Score ≥ 42 required · 30% final merit
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={22} color={theme.teal} />
+          </TouchableOpacity>
+        </>
+      )}
+
+      {showSsc && (
+        <>
+          <Text style={[styles.sectionTitle, showRrb && styles.quickTitle]}>SSC Full Mock Tests · 100 Q</Text>
+          <Text style={styles.sectionHint}>
+            Real Tier-I pattern: 25 Reasoning + 25 GA + 25 Quant + 25 English · 200 marks · 60 min
+          </Text>
+          {FULL_MOCK_TESTS.map(mock => (
+            <TouchableOpacity
+              key={mock.id}
+              style={styles.card}
+              onPress={() => router.push({ pathname: '/mock/[mockId]', params: { mockId: mock.id } })}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.mockIcon, styles.fullMockIcon]}>
+                <Ionicons name="ribbon" size={22} color={theme.purple} />
+              </View>
+              <View style={styles.cardCenter}>
+                <Text style={styles.cardTitle}>{mock.title}</Text>
+                <Text style={styles.cardSub}>{mock.description}</Text>
+              </View>
+              <Ionicons name="play-circle" size={28} color={theme.purple} />
+            </TouchableOpacity>
+          ))}
+
+          <Text style={[styles.sectionTitle, styles.quickTitle]}>Quick Mocks · 40 Q</Text>
+          <Text style={styles.sectionHint}>
+            Shorter 4-section practice tests to build speed before the full mock
+          </Text>
+          {MOCK_TESTS.map(mock => (
+            <TouchableOpacity
+              key={mock.id}
+              style={styles.card}
+              onPress={() => router.push({ pathname: '/mock/[mockId]', params: { mockId: mock.id } })}
+              activeOpacity={0.8}
+            >
+              <View style={styles.mockIcon}>
+                <Ionicons name="trophy" size={22} color={theme.danger} />
+              </View>
+              <View style={styles.cardCenter}>
+                <Text style={styles.cardTitle}>{mock.title}</Text>
+                <Text style={styles.cardSub}>{mock.description}</Text>
+              </View>
+              <Ionicons name="play-circle" size={28} color={theme.primary} />
+            </TouchableOpacity>
+          ))}
+        </>
+      )}
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Previous Year Papers</Text>
@@ -121,6 +186,11 @@ const createStyles = (t: AppTheme) => ({
   card: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, marginBottom: 8 },
   mockIcon: { width: 40, height: 40, borderRadius: 10, backgroundColor: t.dangerSoft, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
   fullMockIcon: { backgroundColor: t.purpleSoft },
+  rrbMockIcon: { backgroundColor: t.primarySoft },
+  cbatBanner: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.tealSoft, borderRadius: 12, borderWidth: 1, borderColor: t.tealBorder, marginTop: 4, marginBottom: 8 },
+  cbatIcon: { width: 40, height: 40, borderRadius: 10, backgroundColor: t.card, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
+  cbatTitle: { fontSize: 15, fontWeight: '700' as const, color: t.teal },
+  cbatSub: { fontSize: 12, color: t.teal, marginTop: 2 },
   emoji: { fontSize: 26, marginRight: 12 },
   cardCenter: { flex: 1 },
   cardTitle: { fontSize: 15, fontWeight: '600' as const, color: t.text },

@@ -26,7 +26,6 @@ interface MistakeRow {
 
 export default function MistakesScreen() {
   const mistakes = useAppStore(s => s.mistakes);
-  const language = useAppStore(s => s.language);
   const removeMistake = useAppStore(s => s.removeMistake);
   const removeMistakes = useAppStore(s => s.removeMistakes);
   const router = useRouter();
@@ -47,15 +46,15 @@ export default function MistakesScreen() {
         count: entry.count,
         lastWrong: entry.lastWrong,
         topicId: topic.id,
-        topicName: language === 'hi' && topic.nameHi ? topic.nameHi : topic.name,
-        chapterName: language === 'hi' && chapter.nameHi ? chapter.nameHi : chapter.name,
+        topicName: topic.name,
+        chapterName: chapter.name,
         questionText: question.q,
         passage: question.passage ?? null,
       });
     }
     out.sort((a, b) => b.lastWrong - a.lastWrong);
     return out;
-  }, [mistakes, language]);
+  }, [mistakes]);
 
   const totalErrors = rows.reduce((sum, r) => sum + r.count, 0);
 

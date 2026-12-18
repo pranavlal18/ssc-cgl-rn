@@ -37,24 +37,29 @@ export default function PYQPaperScreen() {
   }
 
   const title = `${exam.name} · Paper ${paper.index + 1}`;
+  const isRailway = exam.category === 'railway';
+  const correctMark = isRailway ? 1 : 2;
+  const wrongMark = isRailway ? -0.33 : -0.5;
+  const durationMin = isRailway ? 90 : 60;
+  const wrongStr = String(wrongMark).replace('-', '−');
 
   if (!started) {
     return (
       <>
         <Stack.Screen options={{ title }} />
         <ExamIntro
-          icon="trophy"
-          accent="#2563eb"
+          icon={isRailway ? 'train' : 'trophy'}
+          accent={isRailway ? '#0284c7' : '#2563eb'}
           title={title}
           subtitle="Previous year paper with real exam sections. Sections are shown one after another with a question palette."
           meta={[
             { label: 'Questions', value: String(paper.totalQuestions) },
             { label: 'Sections', value: String(paper.sections.length) },
-            { label: 'Time', value: '60 min' },
+            { label: 'Time', value: `${durationMin} min` },
           ]}
           rules={[
-            '+2 marks for each correct answer',
-            '−0.5 marks for each wrong answer',
+            `+${correctMark} mark${correctMark === 1 ? '' : 's'} for each correct answer`,
+            `${wrongStr} marks for each wrong answer`,
             'No marks deducted for unattempted questions',
             'No coins are awarded for previous year papers',
             'The paper auto-submits when the timer reaches zero',
@@ -70,11 +75,11 @@ export default function PYQPaperScreen() {
     <>
       <Stack.Screen options={{ title }} />
       <ExamPlayer
-        durationSec={60 * 60}
+        durationSec={durationMin * 60}
         sections={paper.sections}
-        correctMark={2}
-        wrongMark={-0.5}
-        resultNote={`${title} · +2 correct · −0.5 wrong · no coins awarded`}
+        correctMark={correctMark}
+        wrongMark={wrongMark}
+        resultNote={`${title} · +${correctMark} correct · ${wrongStr} wrong · no coins awarded`}
         examMeta={{
           source: 'pyq',
           examId,

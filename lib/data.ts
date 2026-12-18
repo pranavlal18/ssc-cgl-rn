@@ -1,7 +1,4 @@
-import bank from '../assets/data/bank.json';
-import aptitude from '../assets/data/aptitude.json';
-import oneliners from '../assets/data/oneliners.json';
-import pyq from '../assets/data/pyq.json';
+import type { SQLiteDatabase } from 'expo-sqlite';
 
 export interface Question {
   q: string;
@@ -12,23 +9,38 @@ export interface Question {
   passageGroup?: string | null;
 }
 
-function parseQuestion(raw: any): Question {
-  if (!raw || !Array.isArray(raw)) {
-    return { q: '', options: ['', '', '', ''], answer: 0, explain: '' };
+interface RawQuestionRow {
+  q: string;
+  options_json: string;
+  answer: number;
+  explain: string;
+  passage: string | null;
+  passage_group: string | null;
+}
+
+function rowToQuestion(r: RawQuestionRow): Question {
+  let opts: [string, string, string, string] = ['', '', '', ''];
+  try {
+    const parsed = JSON.parse(r.options_json);
+    if (Array.isArray(parsed)) {
+      opts = [
+        String(parsed[0] ?? ''),
+        String(parsed[1] ?? ''),
+        String(parsed[2] ?? ''),
+        String(parsed[3] ?? ''),
+      ];
+    }
+  } catch {
+    // Keep empty options fallback
   }
-  const ans = raw[2];
+  const ans = r.answer === 1 || r.answer === 2 || r.answer === 3 ? r.answer : 0;
   return {
-    q: typeof raw[0] === 'string' ? raw[0] : String(raw[0] ?? ''),
-    options: [
-      String(raw[1]?.[0] ?? ''),
-      String(raw[1]?.[1] ?? ''),
-      String(raw[1]?.[2] ?? ''),
-      String(raw[1]?.[3] ?? ''),
-    ],
-    answer: ans === 1 || ans === 2 || ans === 3 ? ans : 0,
-    explain: typeof raw[3] === 'string' ? raw[3] : '',
-    passage: raw[4] ?? null,
-    passageGroup: raw[5] ?? null,
+    q: r.q ?? '',
+    options: opts,
+    answer: ans,
+    explain: r.explain ?? '',
+    passage: r.passage ?? null,
+    passageGroup: r.passage_group ?? null,
   };
 }
 
@@ -39,7 +51,7 @@ function parseQuestion(raw: any): Question {
 export interface Chapter {
   id: string;
   name: string;
-  nameHi?: string;
+  questionCount: number;
   questions: Question[];
 }
 
@@ -47,43 +59,16 @@ export interface Topic {
   id: string;
   key: string;
   name: string;
-  nameHi?: string;
   blurb?: string;
-  blurbHi?: string;
   grad?: string[];
   folder?: string;
   chapters: Chapter[];
+  questionCount: number;
 }
 
 export interface BankData {
   meta: { generated?: string; source?: string; exam?: string };
   topics: Topic[];
-}
-
-function parseChapter(ch: any, index: number): Chapter {
-  const rawQuestions = ch.qs ?? ch.questions ?? [];
-  return {
-    // Index-based ids are URL/qid safe (chapter names contain &, /, etc.).
-    id: `ch_${index + 1}`,
-    name: ch.name ?? ch.title ?? `Chapter ${index + 1}`,
-    nameHi: ch.name_hi ?? ch.nameHi,
-    questions: (rawQuestions as any[]).map(parseQuestion),
-  };
-}
-
-function parseTopic(t: any, index: number): Topic {
-  const key = t.key ?? t.id ?? `topic_${index}`;
-  return {
-    id: key,
-    key,
-    name: t.name ?? '',
-    nameHi: t.name_hi ?? t.nameHi,
-    blurb: t.blurb,
-    blurbHi: t.blurb_hi ?? t.blurbHi,
-    grad: t.grad,
-    folder: t.folder,
-    chapters: (t.chapters ?? []).map((ch: any, i: number) => parseChapter(ch, i)),
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -94,6 +79,7 @@ export interface AptitudeSet {
   id: string;
   name: string;
   tier: number;
+  questionCount: number;
   questions: Question[];
 }
 
@@ -106,6 +92,7 @@ export interface AptitudeLevel {
 export interface AptitudeType {
   id: string;
   name: string;
+  questionCount: number;
   sets: AptitudeSet[];
   levels: AptitudeLevel[];
 }
@@ -114,6 +101,7 @@ export interface AptitudeChapter {
   id: string;
   name: string;
   emoji?: string;
+  questionCount: number;
   types: AptitudeType[];
 }
 
@@ -122,28 +110,6 @@ export interface AptitudeSubject {
   name: string;
   icon?: string;
   chapters: AptitudeChapter[];
-}
-
-function parseAptitudeSet(raw: any, fallbackIndex: number): AptitudeSet {
-  return {
-    id: raw?.id ?? `set_${fallbackIndex + 1}`,
-    name: raw?.name ?? `Set ${fallbackIndex + 1}`,
-    tier: typeof raw?.tier === 'number' ? raw.tier : 1,
-    questions: (raw?.qs ?? []).map(parseQuestion),
-  };
-}
-
-function parseAptitudeType(raw: any, index: number): AptitudeType {
-  return {
-    id: raw?.id ?? `type_${index + 1}`,
-    name: raw?.name ?? `Type ${index + 1}`,
-    sets: (raw?.sets ?? []).map(parseAptitudeSet),
-    levels: (raw?.levels ?? []).map((lv: any, li: number) => ({
-      id: lv?.id ?? `level_${li + 1}`,
-      name: lv?.name ?? `Level ${li + 1}`,
-      sets: (lv?.sets ?? []).map(parseAptitudeSet),
-    })),
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -162,6 +128,7 @@ export interface OnelinerSubject {
 export interface OnelinerChapter {
   id: string;
   title: string;
+  itemCount: number;
   items: [string, string][];
 }
 
@@ -195,45 +162,45 @@ export interface PYQSection {
 
 export interface PYQSet {
   file: string;
+  questionCount: number;
   questions: Question[];
 }
 
 // ---------------------------------------------------------------------------
+// SQLite-backed lazy state & caches
+// ---------------------------------------------------------------------------
 
-const rawBank = bank as any;
-const rawAptitude = aptitude as any;
-const rawOneliners = oneliners as any;
-const rawPyq = pyq as any;
+let activeDb: SQLiteDatabase | null = null;
+const bankChapterPkMap = new Map<string, number>();
+const bankChapterCache = new Map<number, Question[]>();
+const aptSetCache = new Map<number, Question[]>();
+const onelinerCache = new Map<number, [string, string][]>();
+const pyqSetCache = new Map<number, Question[]>();
+const poolIdCache = new Map<string, number[]>();
 
-const bankTopics: Topic[] = (rawBank.topics ?? []).map((t: any, i: number) => parseTopic(t, i));
-const aptitudeSubjects: AptitudeSubject[] = (rawAptitude.subjects ?? []).map((s: any) => ({
-  id: s.id,
-  name: s.name,
-  icon: s.icon,
-  chapters: (s.chapters ?? []).map((ch: any) => ({
-    id: ch.id,
-    name: ch.name,
-    emoji: ch.emoji,
-    types: (ch.types ?? []).map(parseAptitudeType),
-  })),
-}));
+const MAX_BANK_CH_CACHE = 40;
+const MAX_APT_SET_CACHE = 60;
+const MAX_ONELINER_CACHE = 40;
+const MAX_PYQ_SET_CACHE = 30;
 
-const pyqSections: PYQSection[] = (rawPyq.sections ?? []).map((sec: any) => ({
-  id: sec.id,
-  name: sec.name,
-  emoji: sec.emoji,
-  topics: (sec.topics ?? []).map((t: any) => ({
-    id: t.id,
-    name: t.name,
-    exams: t.exams ?? [],
-    setIdx: t.set_idx ?? [],
-  })),
-}));
+function getLru<K, V>(map: Map<K, V>, key: K): V | undefined {
+  const val = map.get(key);
+  if (val !== undefined) {
+    map.delete(key);
+    map.set(key, val);
+  }
+  return val;
+}
 
-const pyqSets: PYQSet[] = (rawPyq.sets ?? []).map((s: any) => ({
-  file: s.file ?? '',
-  questions: (s.qs ?? []).map(parseQuestion),
-}));
+function setLru<K, V>(map: Map<K, V>, key: K, val: V, limit: number): void {
+  if (map.has(key)) map.delete(key);
+  map.set(key, val);
+  while (map.size > limit) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
 
 export const DATA: {
   bank: BankData;
@@ -241,35 +208,344 @@ export const DATA: {
   oneliners: { subjects: OnelinerSubject[] };
   pyq: { exams: PYQExam[]; sections: PYQSection[]; sets: PYQSet[] };
 } = {
-  bank: { meta: rawBank.meta ?? {}, topics: bankTopics },
-  aptitude: { subjects: aptitudeSubjects },
-  oneliners: {
-    subjects: (rawOneliners.subjects ?? []).map((s: any) => ({
-      id: s.id,
-      title: s.title,
-      subtitle: s.subtitle,
-      icon: s.icon,
-      grad: s.grad,
-      chapters: (s.chapters ?? []).map((ch: any) => ({
-        id: ch.id,
-        title: ch.title,
-        items: (ch.items ?? []) as [string, string][],
-      })),
-    })),
-  },
-  pyq: {
-    exams: (rawPyq.exams ?? []).map((e: any) => ({
-      id: e.id,
-      name: e.name,
-      emoji: e.emoji,
-      category: e.category,
-      paperType: e.paper_type,
-      sets: e.sets ?? 0,
-    })),
-    sections: pyqSections,
-    sets: pyqSets,
-  },
+  bank: { meta: {}, topics: [] },
+  aptitude: { subjects: [] },
+  oneliners: { subjects: [] },
+  pyq: { exams: [], sections: [], sets: [] },
 };
+
+function requireDb(): SQLiteDatabase {
+  if (!activeDb) {
+    throw new Error('Content database accessed before initialization');
+  }
+  return activeDb;
+}
+
+function loadBankChapterQuestions(chapterPk: number): Question[] {
+  const cached = getLru(bankChapterCache, chapterPk);
+  if (cached) return cached;
+  const rows = requireDb().getAllSync<RawQuestionRow>(
+    'SELECT q, options_json, answer, explain, passage, passage_group FROM bank_questions WHERE chapter_pk = ? ORDER BY q_idx',
+    [chapterPk]
+  );
+  const parsed = rows.map(rowToQuestion);
+  setLru(bankChapterCache, chapterPk, parsed, MAX_BANK_CH_CACHE);
+  return parsed;
+}
+
+function loadAptitudeSetQuestions(setPk: number): Question[] {
+  const cached = getLru(aptSetCache, setPk);
+  if (cached) return cached;
+  const rows = requireDb().getAllSync<RawQuestionRow>(
+    'SELECT q, options_json, answer, explain, passage, passage_group FROM aptitude_questions WHERE set_pk = ? ORDER BY q_idx',
+    [setPk]
+  );
+  const parsed = rows.map(rowToQuestion);
+  setLru(aptSetCache, setPk, parsed, MAX_APT_SET_CACHE);
+  return parsed;
+}
+
+function loadOnelinerItems(chapterPk: number): [string, string][] {
+  const cached = getLru(onelinerCache, chapterPk);
+  if (cached) return cached;
+  const rows = requireDb().getAllSync<{ q: string; a: string }>(
+    'SELECT q, a FROM oneliner_items WHERE chapter_pk = ? ORDER BY item_idx',
+    [chapterPk]
+  );
+  const parsed = rows.map(r => [r.q, r.a] as [string, string]);
+  setLru(onelinerCache, chapterPk, parsed, MAX_ONELINER_CACHE);
+  return parsed;
+}
+
+function loadPyqSetQuestions(setIdx: number): Question[] {
+  const cached = getLru(pyqSetCache, setIdx);
+  if (cached) return cached;
+  const rows = requireDb().getAllSync<RawQuestionRow>(
+    'SELECT q, options_json, answer, explain, passage, passage_group FROM pyq_questions WHERE set_idx = ? ORDER BY q_idx',
+    [setIdx]
+  );
+  const parsed = rows.map(rowToQuestion);
+  setLru(pyqSetCache, setIdx, parsed, MAX_PYQ_SET_CACHE);
+  return parsed;
+}
+
+function parseJsonSafe<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function defineLazyProp<T extends object, K extends keyof T>(obj: T, key: K, loader: () => T[K]) {
+  Object.defineProperty(obj, key, {
+    enumerable: true,
+    configurable: true,
+    get: loader,
+  });
+}
+
+/** Populate lightweight catalog metadata from the prebuilt SQLite database. */
+export function initContentDb(db: SQLiteDatabase): void {
+  activeDb = db;
+  bankChapterPkMap.clear();
+  bankChapterCache.clear();
+  aptSetCache.clear();
+  onelinerCache.clear();
+  pyqSetCache.clear();
+  poolIdCache.clear();
+
+  // Meta
+  const metaRow = db.getFirstSync<{ value: string }>(
+    "SELECT value FROM meta WHERE key = 'bank_meta_json'"
+  );
+  DATA.bank.meta = parseJsonSafe(metaRow?.value, {});
+
+  // 1. Bank topics & chapters
+  const topicRows = db.getAllSync<{
+    id: string;
+    key: string;
+    name: string;
+    blurb: string | null;
+    grad_json: string | null;
+    folder: string | null;
+  }>('SELECT id, key, name, blurb, grad_json, folder FROM bank_topics ORDER BY idx');
+
+  const chRows = db.getAllSync<{
+    rowid: number;
+    topic_id: string;
+    id: string;
+    name: string;
+    question_count: number;
+  }>('SELECT rowid, topic_id, id, name, question_count FROM bank_chapters ORDER BY topic_id, idx');
+
+  const chaptersByTopic = new Map<string, Chapter[]>();
+  for (const r of chRows) {
+    bankChapterPkMap.set(`${r.topic_id}|${r.id}`, r.rowid);
+    const ch: Chapter = {
+      id: r.id,
+      name: r.name,
+      questionCount: r.question_count,
+      questions: [],
+    };
+    defineLazyProp(ch, 'questions', () => loadBankChapterQuestions(r.rowid));
+    const list = chaptersByTopic.get(r.topic_id);
+    if (list) list.push(ch);
+    else chaptersByTopic.set(r.topic_id, [ch]);
+  }
+
+  DATA.bank.topics = topicRows.map(r => {
+    const chapters = chaptersByTopic.get(r.id) ?? [];
+    return {
+      id: r.id,
+      key: r.key,
+      name: r.name,
+      blurb: r.blurb ?? undefined,
+      grad: parseJsonSafe<string[] | undefined>(r.grad_json, undefined),
+      folder: r.folder ?? undefined,
+      chapters,
+      questionCount: chapters.reduce((s, c) => s + c.questionCount, 0),
+    };
+  });
+
+  // 2. Aptitude subjects -> chapters -> types -> sets/levels
+  const aptSubRows = db.getAllSync<{ id: string; name: string; icon: string | null }>(
+    'SELECT id, name, icon FROM aptitude_subjects ORDER BY idx'
+  );
+  const aptChRows = db.getAllSync<{
+    subject_id: string;
+    id: string;
+    name: string;
+    emoji: string | null;
+    question_count: number;
+  }>('SELECT subject_id, id, name, emoji, question_count FROM aptitude_chapters ORDER BY subject_id, idx');
+  const aptTypeRows = db.getAllSync<{
+    pk: number;
+    subject_id: string;
+    chapter_id: string;
+    id: string;
+    name: string;
+    question_count: number;
+  }>('SELECT pk, subject_id, chapter_id, id, name, question_count FROM aptitude_types ORDER BY subject_id, chapter_id, idx');
+  const aptSetRows = db.getAllSync<{
+    pk: number;
+    type_pk: number;
+    level_idx: number;
+    level_id: string;
+    level_name: string;
+    id: string;
+    name: string;
+    tier: number;
+    question_count: number;
+  }>('SELECT pk, type_pk, level_idx, level_id, level_name, id, name, tier, question_count FROM aptitude_sets ORDER BY type_pk, level_idx, idx');
+
+  const setsByType = new Map<number, { direct: AptitudeSet[]; levels: AptitudeLevel[] }>();
+  for (const r of aptSetRows) {
+    let bucket = setsByType.get(r.type_pk);
+    if (!bucket) {
+      bucket = { direct: [], levels: [] };
+      setsByType.set(r.type_pk, bucket);
+    }
+    const setObj: AptitudeSet = {
+      id: r.id,
+      name: r.name,
+      tier: r.tier,
+      questionCount: r.question_count,
+      questions: [],
+    };
+    defineLazyProp(setObj, 'questions', () => loadAptitudeSetQuestions(r.pk));
+
+    if (r.level_idx < 0) {
+      bucket.direct.push(setObj);
+    } else {
+      let lv = bucket.levels.find(l => l.id === r.level_id);
+      if (!lv) {
+        lv = { id: r.level_id, name: r.level_name, sets: [] };
+        bucket.levels.push(lv);
+      }
+      lv.sets.push(setObj);
+    }
+  }
+
+  const typesByChapter = new Map<string, AptitudeType[]>();
+  for (const r of aptTypeRows) {
+    const key = `${r.subject_id}|${r.chapter_id}`;
+    const bucket = setsByType.get(r.pk) ?? { direct: [], levels: [] };
+    const tp: AptitudeType = {
+      id: r.id,
+      name: r.name,
+      questionCount: r.question_count,
+      sets: bucket.direct,
+      levels: bucket.levels,
+    };
+    const list = typesByChapter.get(key);
+    if (list) list.push(tp);
+    else typesByChapter.set(key, [tp]);
+  }
+
+  const chaptersBySub = new Map<string, AptitudeChapter[]>();
+  for (const r of aptChRows) {
+    const ch: AptitudeChapter = {
+      id: r.id,
+      name: r.name,
+      emoji: r.emoji ?? undefined,
+      questionCount: r.question_count,
+      types: typesByChapter.get(`${r.subject_id}|${r.id}`) ?? [],
+    };
+    const list = chaptersBySub.get(r.subject_id);
+    if (list) list.push(ch);
+    else chaptersBySub.set(r.subject_id, [ch]);
+  }
+
+  DATA.aptitude.subjects = aptSubRows.map(r => ({
+    id: r.id,
+    name: r.name,
+    icon: r.icon ?? undefined,
+    chapters: chaptersBySub.get(r.id) ?? [],
+  }));
+
+  // 3. One-liners
+  const olSubRows = db.getAllSync<{
+    id: string;
+    title: string;
+    subtitle: string | null;
+    icon: string | null;
+    grad_json: string | null;
+  }>('SELECT id, title, subtitle, icon, grad_json FROM oneliner_subjects ORDER BY idx');
+  const olChRows = db.getAllSync<{
+    pk: number;
+    subject_id: string;
+    id: string;
+    title: string;
+    item_count: number;
+  }>('SELECT pk, subject_id, id, title, item_count FROM oneliner_chapters ORDER BY subject_id, idx');
+
+  const olChBySub = new Map<string, OnelinerChapter[]>();
+  for (const r of olChRows) {
+    const ch: OnelinerChapter = {
+      id: r.id,
+      title: r.title,
+      itemCount: r.item_count,
+      items: [],
+    };
+    defineLazyProp(ch, 'items', () => loadOnelinerItems(r.pk));
+    const list = olChBySub.get(r.subject_id);
+    if (list) list.push(ch);
+    else olChBySub.set(r.subject_id, [ch]);
+  }
+
+  DATA.oneliners.subjects = olSubRows.map(r => ({
+    id: r.id,
+    title: r.title,
+    subtitle: r.subtitle ?? undefined,
+    icon: r.icon ?? undefined,
+    grad: parseJsonSafe<string[] | undefined>(r.grad_json, undefined),
+    chapters: olChBySub.get(r.id) ?? [],
+  }));
+
+  // 4. PYQ
+  const pyqExamRows = db.getAllSync<{
+    id: string;
+    name: string;
+    emoji: string | null;
+    category: string | null;
+    paper_type: string | null;
+    sets_declared: number;
+  }>('SELECT id, name, emoji, category, paper_type, sets_declared FROM pyq_exams ORDER BY idx');
+  const pyqSecRows = db.getAllSync<{ id: string; name: string; emoji: string | null }>(
+    'SELECT id, name, emoji FROM pyq_sections ORDER BY idx'
+  );
+  const pyqTopicRows = db.getAllSync<{
+    section_id: string;
+    id: string;
+    name: string;
+    exams_json: string;
+    set_idx_json: string;
+  }>('SELECT section_id, id, name, exams_json, set_idx_json FROM pyq_topics ORDER BY section_id, idx');
+  const pyqSetRows = db.getAllSync<{ set_idx: number; file: string; question_count: number }>(
+    'SELECT set_idx, file, question_count FROM pyq_sets ORDER BY set_idx'
+  );
+
+  const topicsBySec = new Map<string, PYQTopic[]>();
+  for (const r of pyqTopicRows) {
+    const tp: PYQTopic = {
+      id: r.id,
+      name: r.name,
+      exams: parseJsonSafe<string[]>(r.exams_json, []),
+      setIdx: parseJsonSafe<number[]>(r.set_idx_json, []),
+    };
+    const list = topicsBySec.get(r.section_id);
+    if (list) list.push(tp);
+    else topicsBySec.set(r.section_id, [tp]);
+  }
+
+  DATA.pyq.exams = pyqExamRows.map(r => ({
+    id: r.id,
+    name: r.name,
+    emoji: r.emoji ?? undefined,
+    category: r.category ?? undefined,
+    paperType: r.paper_type ?? undefined,
+    sets: r.sets_declared,
+  }));
+
+  DATA.pyq.sections = pyqSecRows.map(r => ({
+    id: r.id,
+    name: r.name,
+    emoji: r.emoji ?? undefined,
+    topics: topicsBySec.get(r.id) ?? [],
+  }));
+
+  DATA.pyq.sets = pyqSetRows.map(r => {
+    const setObj: PYQSet = {
+      file: r.file,
+      questionCount: r.question_count,
+      questions: [],
+    };
+    defineLazyProp(setObj, 'questions', () => loadPyqSetQuestions(r.set_idx));
+    return setObj;
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Bank accessors
@@ -287,8 +563,15 @@ export function getQuestions(topicId: string, chapterId: string): Question[] {
   return getChapter(topicId, chapterId)?.questions ?? [];
 }
 
+export function getChapterQuestionCount(chapter: Chapter): number {
+  return chapter.questionCount ?? chapter.questions.length;
+}
+
 export function getTopicQuestionCount(topic: Topic): number {
-  return topic.chapters.reduce((sum, ch) => sum + ch.questions.length, 0);
+  if (typeof topic.questionCount === 'number' && topic.questionCount >= 0) {
+    return topic.questionCount;
+  }
+  return topic.chapters.reduce((sum, ch) => sum + getChapterQuestionCount(ch), 0);
 }
 
 /** Delimiter-safe question id: `topic|chapter|questionIndex`. */
@@ -324,8 +607,25 @@ export function getQuestionByQid(qid: string): ResolvedQuestion | null {
   if (!parsed) return null;
   const topic = getTopic(parsed.topicId);
   const chapter = topic?.chapters.find(c => c.id === parsed.chapterId);
-  const question = chapter?.questions[parsed.qIndex];
-  if (!topic || !chapter || !question) return null;
+  if (!topic || !chapter) return null;
+
+  const chPk = bankChapterPkMap.get(`${parsed.topicId}|${parsed.chapterId}`);
+  if (chPk !== undefined && activeDb) {
+    const cached = bankChapterCache.get(chPk);
+    if (cached) {
+      const q = cached[parsed.qIndex];
+      return q ? { qid, question: q, topic, chapter, qIndex: parsed.qIndex } : null;
+    }
+    const row = activeDb.getFirstSync<RawQuestionRow>(
+      'SELECT q, options_json, answer, explain, passage, passage_group FROM bank_questions WHERE chapter_pk = ? AND q_idx = ? LIMIT 1',
+      [chPk, parsed.qIndex]
+    );
+    if (!row) return null;
+    return { qid, question: rowToQuestion(row), topic, chapter, qIndex: parsed.qIndex };
+  }
+
+  const question = chapter.questions[parsed.qIndex];
+  if (!question) return null;
   return { qid, question, topic, chapter, qIndex: parsed.qIndex };
 }
 
@@ -334,31 +634,191 @@ export interface QuestionEntry {
   qid: string;
 }
 
-let allEntriesCache: QuestionEntry[] | null = null;
-let allQuestionsCache: Question[] | null = null;
-
-/** Every bank question with its qid, built once (38,863 entries). */
-export function getAllQuestionEntries(): QuestionEntry[] {
-  if (!allEntriesCache) {
-    const out: QuestionEntry[] = [];
-    for (const topic of bankTopics) {
-      for (const ch of topic.chapters) {
-        for (let i = 0; i < ch.questions.length; i++) {
-          out.push({ question: ch.questions[i], qid: makeQid(topic.id, ch.id, i) });
-        }
-      }
-    }
-    allEntriesCache = out;
-  }
-  return allEntriesCache;
+interface BankJoinedRow extends RawQuestionRow {
+  topic_id: string;
+  chapter_id: string;
+  q_idx: number;
 }
 
-/** Every question in the bank (38,863), flattened once. Used by the daily quiz. */
+export function getAllQuestionEntries(): QuestionEntry[] {
+  const rows = requireDb().getAllSync<BankJoinedRow>(
+    `SELECT c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+     FROM bank_questions q
+     JOIN bank_chapters c ON c.rowid = q.chapter_pk
+     ORDER BY q.id`
+  );
+  return rows.map(r => ({
+    qid: makeQid(r.topic_id, r.chapter_id, r.q_idx),
+    question: rowToQuestion(r),
+  }));
+}
+
 export function getAllQuestions(): Question[] {
-  if (!allQuestionsCache) {
-    allQuestionsCache = getAllQuestionEntries().map(e => e.question);
+  return getAllQuestionEntries().map(e => e.question);
+}
+
+/** Total bank questions (optionally excluding English for Railway-only prep). */
+export function countBankQuestions(excludeEnglish = false): number {
+  const db = requireDb();
+  const row = excludeEnglish
+    ? db.getFirstSync<{ cnt: number }>(
+        "SELECT COALESCE(SUM(question_count), 0) AS cnt FROM bank_chapters WHERE topic_id != 'english'"
+      )
+    : db.getFirstSync<{ cnt: number }>('SELECT COALESCE(SUM(question_count), 0) AS cnt FROM bank_chapters');
+  return row?.cnt ?? 0;
+}
+
+function getPoolIds(key: string, sql: string): number[] {
+  const cached = poolIdCache.get(key);
+  if (cached) return cached;
+  const rows = requireDb().getAllSync<{ id: number }>(sql);
+  const ids = rows.map(r => r.id);
+  poolIdCache.set(key, ids);
+  return ids;
+}
+
+/** Pick specific questions by 0-based offset via cached PKs + single indexed IN query. */
+export function pickBankEntriesAtOffsets(offsets: number[], excludeEnglish = false): QuestionEntry[] {
+  if (offsets.length === 0) return [];
+  const db = requireDb();
+  const poolKey = excludeEnglish ? 'bank_no_eng' : 'bank_all';
+  const idsSql = excludeEnglish
+    ? `SELECT q.id FROM bank_questions q JOIN bank_chapters c ON c.rowid = q.chapter_pk WHERE c.topic_id != 'english' ORDER BY q.id`
+    : `SELECT id FROM bank_questions ORDER BY id`;
+  const allIds = getPoolIds(poolKey, idsSql);
+  if (allIds.length === 0) return [];
+
+  const targetIds: number[] = [];
+  for (const offset of offsets) {
+    if (offset >= 0 && offset < allIds.length) {
+      targetIds.push(allIds[offset]);
+    }
   }
-  return allQuestionsCache;
+  if (targetIds.length === 0) return [];
+
+  const uniqueIds = Array.from(new Set(targetIds));
+  const placeholders = uniqueIds.map(() => '?').join(',');
+  const rows = db.getAllSync<BankJoinedRow & { id: number }>(
+    `SELECT q.id, c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+     FROM bank_questions q
+     JOIN bank_chapters c ON c.rowid = q.chapter_pk
+     WHERE q.id IN (${placeholders})`,
+    uniqueIds
+  );
+  const byId = new Map<number, QuestionEntry>();
+  for (const r of rows) {
+    byId.set(r.id, {
+      qid: makeQid(r.topic_id, r.chapter_id, r.q_idx),
+      question: rowToQuestion(r),
+    });
+  }
+  const out: QuestionEntry[] = [];
+  for (const id of targetIds) {
+    const entry = byId.get(id);
+    if (entry) out.push(entry);
+  }
+  return out;
+}
+
+/** Pick strided questions for mock generation via cached PKs + single indexed IN query. */
+export function pickMockPoolQuestions(
+  poolKind: 'ga' | 'english' | 'apt_quant' | 'apt_reasoning',
+  count: number,
+  startOffset: number
+): Question[] {
+  if (count <= 0) return [];
+  const db = requireDb();
+
+  let idsSql = '';
+  let table: 'bank_questions' | 'aptitude_questions' = 'bank_questions';
+  if (poolKind === 'ga') {
+    idsSql = `SELECT q.id FROM bank_questions q JOIN bank_chapters c ON c.rowid = q.chapter_pk WHERE c.topic_id != 'english' ORDER BY q.id`;
+  } else if (poolKind === 'english') {
+    idsSql = `SELECT q.id FROM bank_questions q JOIN bank_chapters c ON c.rowid = q.chapter_pk WHERE c.topic_id = 'english' ORDER BY q.id`;
+  } else if (poolKind === 'apt_quant') {
+    table = 'aptitude_questions';
+    idsSql = `SELECT id FROM aptitude_questions WHERE subject_id = 'quant' ORDER BY id`;
+  } else {
+    table = 'aptitude_questions';
+    idsSql = `SELECT id FROM aptitude_questions WHERE subject_id = 'reasoning' ORDER BY id`;
+  }
+
+  const allIds = getPoolIds(`mock_${poolKind}`, idsSql);
+  const total = allIds.length;
+  if (total === 0) return [];
+
+  const step = Math.max(1, Math.floor(total / count));
+  const take = Math.min(count, total);
+  const targetIds: number[] = [];
+  for (let i = 0; i < take; i++) {
+    const off = (((startOffset + i * step) % total) + total) % total;
+    targetIds.push(allIds[off]);
+  }
+  const uniqueIds = Array.from(new Set(targetIds));
+  const placeholders = uniqueIds.map(() => '?').join(',');
+  const rows = db.getAllSync<RawQuestionRow & { id: number }>(
+    `SELECT id, q, options_json, answer, explain, passage, passage_group FROM ${table} WHERE id IN (${placeholders})`,
+    uniqueIds
+  );
+  const byId = new Map<number, Question>();
+  for (const r of rows) {
+    byId.set(r.id, rowToQuestion(r));
+  }
+  const out: Question[] = [];
+  for (const id of targetIds) {
+    const q = byId.get(id);
+    if (q) out.push(q);
+  }
+  return out;
+}
+
+/** Fast SQLite LIKE search for questions (excludes English in Railway mode). */
+export function searchBankQuestions(
+  query: string,
+  options: { excludeEnglish?: boolean; limit?: number } = {}
+): QuestionEntry[] {
+  const { excludeEnglish = false, limit = 25 } = options;
+  const pattern = `%${query.trim()}%`;
+  const rows = requireDb().getAllSync<BankJoinedRow>(
+    excludeEnglish
+      ? `SELECT c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+         FROM bank_questions q
+         JOIN bank_chapters c ON c.rowid = q.chapter_pk
+         WHERE c.topic_id != 'english' AND q.q LIKE ?
+         LIMIT ?`
+      : `SELECT c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+         FROM bank_questions q
+         JOIN bank_chapters c ON c.rowid = q.chapter_pk
+         WHERE q.q LIKE ?
+         LIMIT ?`,
+    [pattern, limit]
+  );
+  return rows.map(r => ({
+    qid: makeQid(r.topic_id, r.chapter_id, r.q_idx),
+    question: rowToQuestion(r),
+  }));
+}
+
+export interface OneLinerSearchHit {
+  subjectId: string;
+  chapterId: string;
+  chapterTitle: string;
+  q: string;
+  a: string;
+  idx: number;
+}
+
+/** Fast SQLite LIKE search across all 38k+ one-liner facts. */
+export function searchOneLinerItems(query: string, limit = 25): OneLinerSearchHit[] {
+  const pattern = `%${query.trim()}%`;
+  return requireDb().getAllSync<OneLinerSearchHit>(
+    `SELECT c.subject_id AS subjectId, c.id AS chapterId, c.title AS chapterTitle, i.q, i.a, i.item_idx AS idx
+     FROM oneliner_items i
+     JOIN oneliner_chapters c ON c.pk = i.chapter_pk
+     WHERE i.q LIKE ? OR i.a LIKE ?
+     LIMIT ?`,
+    [pattern, pattern, limit]
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -378,15 +838,21 @@ export function getAptitudeType(subjectId: string, chapterId: string, typeId: st
 }
 
 export function countAptitudeType(type: AptitudeType): number {
+  if (typeof type.questionCount === 'number' && type.questionCount >= 0) {
+    return type.questionCount;
+  }
   let n = 0;
-  for (const set of type.sets) n += set.questions.length;
+  for (const set of type.sets) n += set.questionCount ?? set.questions.length;
   for (const level of type.levels) {
-    for (const set of level.sets) n += set.questions.length;
+    for (const set of level.sets) n += set.questionCount ?? set.questions.length;
   }
   return n;
 }
 
 export function countAptitudeChapter(chapter: AptitudeChapter): number {
+  if (typeof chapter.questionCount === 'number' && chapter.questionCount >= 0) {
+    return chapter.questionCount;
+  }
   return chapter.types.reduce((sum, t) => sum + countAptitudeType(t), 0);
 }
 
@@ -460,6 +926,12 @@ export interface PYQPaper {
   totalQuestions: number;
 }
 
+function getPyqSetQuestionCount(setIndex: number): number {
+  const s = DATA.pyq.sets[setIndex];
+  if (!s) return 0;
+  return typeof s.questionCount === 'number' ? s.questionCount : s.questions.length;
+}
+
 function getPyqSetQuestions(setIndex: number): Question[] {
   return DATA.pyq.sets[setIndex]?.questions ?? [];
 }
@@ -477,7 +949,7 @@ export function getPyqPaperMetas(examId: string): { index: number; sectionCount:
   const count = sections.length === 0 ? 0 : Math.min(...sections.map(s => s.setIndices.length));
   const out: { index: number; sectionCount: number; questionCount: number }[] = [];
   for (let n = 0; n < count; n++) {
-    const questionCount = sections.reduce((sum, s) => sum + getPyqSetQuestions(s.setIndices[n]).length, 0);
+    const questionCount = sections.reduce((sum, s) => sum + getPyqSetQuestionCount(s.setIndices[n]), 0);
     out.push({ index: n, sectionCount: sections.length, questionCount });
   }
   return out;
@@ -520,7 +992,7 @@ export function getPyqSubjectWise(examId: string): PYQSubjectGroup[] {
       if (!topic.exams.includes(examId)) continue;
       const sets = topic.setIdx
         .filter(i => i >= 0 && i < DATA.pyq.sets.length)
-        .map(i => ({ setIndex: i, questionCount: getPyqSetQuestions(i).length }));
+        .map(i => ({ setIndex: i, questionCount: getPyqSetQuestionCount(i) }));
       if (sets.length > 0) topics.push({ id: topic.id, name: topic.name, sets });
     }
     if (topics.length > 0) groups.push({ id: sec.id, name: sec.name, topics });

@@ -21,7 +21,7 @@ export default function OneLinersScreen() {
       DATA.oneliners.subjects.map(subject => ({
         subject,
         chapters: subject.chapters.length,
-        items: subject.chapters.reduce((sum, ch) => sum + ch.items.length, 0),
+        items: subject.chapters.reduce((sum, ch) => sum + (ch.itemCount ?? ch.items.length), 0),
       })),
     []
   );

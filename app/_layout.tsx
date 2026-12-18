@@ -1,6 +1,9 @@
+import * as SplashScreen from 'expo-splash-screen';
 import { Stack } from 'expo-router';
 import { Providers } from '../components/Providers';
 import { useTheme } from '../lib/theme';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export const unstable_settings = {
   initialRouteName: '(tabs)',
@@ -71,6 +74,9 @@ export default function RootLayout() {
         <Stack.Screen name="study/mistakes/index" options={{ title: 'My Mistakes' }} />
         <Stack.Screen name="study/bookmarks/index" options={{ title: 'Bookmarks' }} />
         <Stack.Screen name="study/current-affairs/index" options={{ title: 'Current Affairs' }} />
+        <Stack.Screen name="study/search" options={{ title: 'Search' }} />
+        <Stack.Screen name="study/cbat/index" options={{ title: 'Station Master CBAT' }} />
+        <Stack.Screen name="study/cbat/play" options={{ title: 'CBAT Drill' }} />
       </Stack>
     </Providers>
   );

@@ -54,6 +54,10 @@ export default function PYQSetScreen() {
   }
 
   const title = `${exam.name} · ${info.topicName}`;
+  const isRailway = exam.category === 'railway';
+  const correctMark = isRailway ? 1 : 2;
+  const wrongMark = isRailway ? -0.33 : -0.5;
+  const wrongStr = String(wrongMark).replace('-', '−');
   const sections = [{ id: `pyq_set:${info.topicName}`, name: info.topicName, questions: info.questions }];
 
   if (!started) {
@@ -61,18 +65,18 @@ export default function PYQSetScreen() {
       <>
         <Stack.Screen options={{ title }} />
         <ExamIntro
-          icon="document-text"
-          accent="#2563eb"
+          icon={isRailway ? 'train' : 'document-text'}
+          accent={isRailway ? '#0284c7' : '#2563eb'}
           title={title}
           subtitle={`${info.sectionName} · subject-wise previous year questions`}
           meta={[
             { label: 'Questions', value: String(info.questions.length) },
             { label: 'Time', value: '15 min' },
-            { label: 'Marking', value: '+2 / −0.5' },
+            { label: 'Marking', value: `+${correctMark} / ${wrongStr}` },
           ]}
           rules={[
-            '+2 marks for each correct answer',
-            '−0.5 marks for each wrong answer',
+            `+${correctMark} mark${correctMark === 1 ? '' : 's'} for each correct answer`,
+            `${wrongStr} marks for each wrong answer`,
             'No marks deducted for unattempted questions',
             'No coins are awarded for previous year questions',
             'The set auto-submits when the timer reaches zero',
@@ -90,9 +94,9 @@ export default function PYQSetScreen() {
       <ExamPlayer
         durationSec={15 * 60}
         sections={sections}
-        correctMark={2}
-        wrongMark={-0.5}
-        resultNote={`${title} · +2 correct · −0.5 wrong · no coins awarded`}
+        correctMark={correctMark}
+        wrongMark={wrongMark}
+        resultNote={`${title} · +${correctMark} correct · ${wrongStr} wrong · no coins awarded`}
         examMeta={{
           source: 'pyq',
           examId,

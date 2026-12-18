@@ -28,11 +28,24 @@ export default function ProfileScreen() {
   const mistakes = useAppStore(s => s.mistakes);
   const darkMode = useAppStore(s => s.darkMode);
   const toggleDarkMode = useAppStore(s => s.toggleDarkMode);
+  const activeExam = useAppStore(s => s.examProfile.activeExam);
   const router = useRouter();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
   const uniqueMistakes = Object.keys(mistakes).length;
+  const examTitle =
+    activeExam === 'rrb_ntpc_sm'
+      ? 'RRB NTPC · Station Master'
+      : activeExam === 'both'
+        ? 'SSC CGL & RRB NTPC SM'
+        : 'SSC CGL Aspirant';
+  const examTagline =
+    activeExam === 'rrb_ntpc_sm'
+      ? 'CBT-1 · CBT-2 Level-6 · CBAT Psycho Prep'
+      : activeExam === 'both'
+        ? 'Dual Track: SSC CGL + RRB Station Master'
+        : 'Preparing for the 2027 exam';
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -40,8 +53,8 @@ export default function ProfileScreen() {
         <View style={styles.avatar}>
           <Ionicons name="person-circle" size={72} color={theme.primary} />
         </View>
-        <Text style={styles.name}>SSC CGL Aspirant</Text>
-        <Text style={styles.tagline}>Preparing for the 2027 exam</Text>
+        <Text style={styles.name}>{examTitle}</Text>
+        <Text style={styles.tagline}>{examTagline}</Text>
       </View>
 
       <View style={styles.statsRow}>

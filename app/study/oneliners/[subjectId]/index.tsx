@@ -28,7 +28,7 @@ export default function OneLinersSubjectScreen() {
     );
   }
 
-  const totalItems = subject.chapters.reduce((sum, ch) => sum + ch.items.length, 0);
+  const totalItems = subject.chapters.reduce((sum, ch) => sum + (ch.itemCount ?? ch.items.length), 0);
 
   return (
     <View style={styles.container}>
@@ -61,7 +61,7 @@ export default function OneLinersSubjectScreen() {
             </View>
             <View style={styles.chapterCenter}>
               <Text style={styles.chapterTitle}>{item.title}</Text>
-              <Text style={styles.chapterSub}>{formatNumber(item.items.length)} One-Liners</Text>
+              <Text style={styles.chapterSub}>{formatNumber(item.itemCount ?? item.items.length)} One-Liners</Text>
             </View>
             <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
           </TouchableOpacity>

@@ -12,10 +12,12 @@ import { AppTheme, useThemedStyles } from '../../lib/theme';
 type IconName = keyof typeof Ionicons.glyphMap;
 
 const MODULES: { name: string; icon: IconName; route: string; color: string; desc: string }[] = [
+  { name: 'Search All', icon: 'search', route: '/study/search', color: '#0284c7', desc: 'Chapters, one-liners & Qs' },
   { name: 'Master Notes', icon: 'book', route: '/study/master-notes', color: '#7c3aed', desc: 'Question-bank study notes' },
   { name: 'One-Liners', icon: 'document-text', route: '/study/oneliners', color: '#059669', desc: 'Quick revision facts' },
   { name: 'Flashcards', icon: 'layers', route: '/study/flashcards', color: '#dc2626', desc: 'Active recall practice' },
-  { name: 'Previous Papers', icon: 'trophy', route: '/study/pyq', color: '#f59e0b', desc: 'Real exam papers' },
+  { name: 'Previous Papers', icon: 'trophy', route: '/study/pyq', color: '#f59e0b', desc: 'SSC & RRB real papers' },
+  { name: 'SM CBAT Psycho', icon: 'train', route: '/study/cbat', color: '#0284c7', desc: 'Station Master 5 batteries' },
   { name: 'Current Affairs', icon: 'newspaper', route: '/study/current-affairs', color: '#2563eb', desc: 'Daily news highlights' },
   { name: 'Aptitude', icon: 'calculator', route: '/study/aptitude', color: '#ec4899', desc: 'Quant + Reasoning sets' },
   { name: 'Improve', icon: 'trending-up', route: '/improve', color: '#0f766e', desc: 'Weak areas & exam plan' },

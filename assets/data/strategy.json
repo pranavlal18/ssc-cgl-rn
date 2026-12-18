@@ -1,8 +1,8 @@
 {
   "meta": {
     "updated": "December 2026",
-    "title": "SSC CGL exam pattern & shortcut guide",
-    "disclaimer": "Reference only. SSC can revise the pattern, dates, sections and marking at any time. Always verify the latest official notification at ssc.gov.in before your exam."
+    "title": "SSC CGL & RRB NTPC / Station Master pattern & shortcut guide",
+    "disclaimer": "Reference only. SSC and RRB can revise patterns, dates, sections and marking at any time. Always verify the latest official notification on ssc.gov.in or your regional RRB portal."
   },
   "patterns": [
     {
@@ -153,6 +153,161 @@
         "Tier-II Paper I is compulsory for all posts; Paper II and Paper III apply only to specific posts.",
         "Computer Knowledge and Data Entry Speed Test are qualifying in nature.",
         "Pattern and cycle details change often — verify with the latest official SSC notification at ssc.gov.in."
+      ]
+    },
+    {
+      "id": "rrb_cbt1",
+      "name": "RRB CBT-1",
+      "title": "RRB NTPC CBT-1 (Common Screening Exam)",
+      "tagline": "100 questions · 100 marks · 90 minutes · No English",
+      "cycle": "RRB NTPC Level 2–6 cycle",
+      "totalQuestions": 100,
+      "totalMarks": 100,
+      "durationMin": 90,
+      "qualifying": true,
+      "markScheme": "+1 correct · −1/3 (−0.33) wrong · 0 unattempted",
+      "sections": [
+        {
+          "id": "ga",
+          "name": "General Awareness & Science",
+          "questions": 40,
+          "marks": 40,
+          "minutes": 25,
+          "focus": "Current events, General Science (up to 10th CBSE), Indian Railways, History, Polity, Geography, Economy, UN/Organizations, Static GK & Computers.",
+          "strategy": "Largest single weight (40%). Target <22 minutes with high confidence; skip wild guesses because −1/3 negative marking hurts accuracy."
+        },
+        {
+          "id": "math",
+          "name": "Mathematics",
+          "questions": 30,
+          "marks": 30,
+          "minutes": 35,
+          "focus": "Number system, decimals, LCM/HCF, ratio, percentage, mensuration, time & work, time & distance, SI/CI, profit & loss, elementary algebra, geometry & trigonometry.",
+          "strategy": "Focus on arithmetic speed and exact calculation. Skip long trap questions on pass 1 and return once easy questions are banked."
+        },
+        {
+          "id": "reasoning",
+          "name": "General Intelligence & Reasoning",
+          "questions": 30,
+          "marks": 30,
+          "minutes": 30,
+          "focus": "Analogies, alphabetical/number series, coding–decoding, mathematical operations, Venn diagrams, puzzles, syllogism, data sufficiency & statement-conclusion.",
+          "strategy": "Bank analogies, coding and Venn diagrams quickly in under 25 minutes so Mathematics keeps enough buffer."
+        }
+      ],
+      "notes": [
+        "CBT-1 is a qualifying screening exam (roughly 15× vacancies shortlisted per pay level for CBT-2).",
+        "Negative marking is steep (−1/3 mark per wrong answer), so keep accuracy above ~80–85%.",
+        "There is NO English Comprehension section in RRB NTPC."
+      ]
+    },
+    {
+      "id": "rrb_cbt2",
+      "name": "CBT-2 (SM)",
+      "title": "RRB NTPC CBT-2 (Pay Level-6 · Station Master Merit)",
+      "tagline": "120 questions · 120 marks · 90 minutes · 70% weightage in Station Master merit",
+      "cycle": "Level-6 Station Master Stage 2",
+      "totalQuestions": 120,
+      "totalMarks": 120,
+      "durationMin": 90,
+      "qualifying": false,
+      "markScheme": "+1 correct · −1/3 (−0.33) wrong · 0 unattempted",
+      "sections": [
+        {
+          "id": "ga",
+          "name": "General Awareness & Science",
+          "questions": 50,
+          "marks": 50,
+          "minutes": 25,
+          "focus": "50 questions covering Current Affairs, Static GK, Polity, History, Geography, General Science & Environment, Computer basics & Indian Railway milestones.",
+          "strategy": "50 questions in ~20–22 minutes leaves nearly 70 minutes for the 70 Math + Reasoning problems."
+        },
+        {
+          "id": "math",
+          "name": "Mathematics",
+          "questions": 35,
+          "marks": 35,
+          "minutes": 35,
+          "focus": "Higher Level-6 difficulty across Ratio, Mixture, Time–Distance/Trains, Mensuration, Trigonometry, Data Interpretation & Algebra.",
+          "strategy": "Only 45 seconds per question on average — mark calculation-heavy DI/mensuration on pass 1."
+        },
+        {
+          "id": "reasoning",
+          "name": "General Intelligence & Reasoning",
+          "questions": 35,
+          "marks": 35,
+          "minutes": 30,
+          "focus": "Seating arrangements, puzzles, statement–course of action, data sufficiency, syllogism & coding.",
+          "strategy": "Solve coding, series and syllogism first; keep multi-variable puzzles for the end of the section."
+        }
+      ],
+      "notes": [
+        "For Station Master, final merit combines 70% normalized CBT-2 score + 30% CBAT score.",
+        "90 minutes for 120 questions (~45s/question) requires stricter skipping than SSC CGL Tier-I."
+      ]
+    },
+    {
+      "id": "rrb_cbat",
+      "name": "SM CBAT",
+      "title": "Station Master CBAT (Computer-Based Aptitude / Psycho Test)",
+      "tagline": "5 test batteries · No negative marking · Must score T-Score ≥ 42 in EVERY battery",
+      "cycle": "RDSO Psycho Battery (Station Master)",
+      "totalQuestions": 5,
+      "totalMarks": 100,
+      "durationMin": 30,
+      "qualifying": false,
+      "markScheme": "T-Score ≥ 42 required in EACH battery individually · 30% weightage in final merit",
+      "sections": [
+        {
+          "id": "intelligence",
+          "name": "1. Intelligence Test (Classification)",
+          "questions": 35,
+          "marks": 20,
+          "minutes": 10,
+          "focus": "Find the odd figure/symbol/pattern out of 5 choices quickly with near-zero errors.",
+          "strategy": "Eliminate obvious pairs mentally; check rotation, count, symmetry and shading systematically."
+        },
+        {
+          "id": "selective_attention",
+          "name": "2. Selective Attention (Add Odd Digits)",
+          "questions": 30,
+          "marks": 20,
+          "minutes": 8,
+          "focus": "Rapidly scan digit strings and sum only the odd digits without losing place.",
+          "strategy": "Track running sum sub-vocally; skip even digits automatically and prioritize clean accuracy."
+        },
+        {
+          "id": "spatial_scanning",
+          "name": "3. Spatial Scanning (Shortest Route)",
+          "questions": 40,
+          "marks": 20,
+          "minutes": 8,
+          "focus": "Find the shortest open track/route between stations avoiding blocked crossings/obstacles.",
+          "strategy": "Trace backward from target or eliminate blocked edges immediately; check numbered junctions carefully."
+        },
+        {
+          "id": "info_ordering",
+          "name": "4. Information Ordering (Table Process)",
+          "questions": 25,
+          "marks": 20,
+          "minutes": 10,
+          "focus": "Apply step-by-step yard/table rules to find final symbol positions.",
+          "strategy": "Read the operation chain left-to-right cleanly and track only the target item across steps."
+        },
+        {
+          "id": "personality",
+          "name": "5. Personality / Situational Test",
+          "questions": 35,
+          "marks": 20,
+          "minutes": 12,
+          "focus": "Safety awareness, rule adherence, calmness under pressure and team coordination.",
+          "strategy": "Answer consistently and honestly aligned with safety-first railway operations; never leave items blank."
+        }
+      ],
+      "notes": [
+        "There is NO negative marking in CBAT, so attempt every question quickly while keeping accuracy high.",
+        "You must score T-Score ≥ 42 in every single battery (no relaxation for any category) to qualify for Station Master.",
+        "Practice the interactive Station Master CBAT trainer inside Study → CBAT Psycho."
       ]
     }
   ],
@@ -596,6 +751,38 @@
       "title": "Follow the marks, not the order",
       "trick": "Tier-II Paper I weights: English 135, Math 90, Reasoning 90, GA 75, plus Computer Knowledge (60, qualifying). Give English the biggest share, keep Math/Reasoning in daily practice, and finish Computer basics in a week.",
       "example": "A daily split like 60 min English, 40 min Math, 30 min Reasoning, 20 min GA keeps all 390 marks in play."
+    },
+    {
+      "id": "strategy-9",
+      "subject": "strategy",
+      "topic": "RRB NTPC Strategy",
+      "title": "Respect −1/3 negative marking",
+      "trick": "In RRB NTPC CBT-1 & CBT-2, a wrong answer loses 0.33 of a mark (versus 0.25 ratio in SSC). Guess only when you have cleanly eliminated at least 2 of 4 options.",
+      "example": "3 random guesses where 1 is right net just 1 − 0.67 = +0.33, while 3 wrong cost a full mark."
+    },
+    {
+      "id": "strategy-10",
+      "subject": "strategy",
+      "topic": "RRB CBT-2 Pace",
+      "title": "Finish 50 GA in 20 minutes",
+      "trick": "CBT-2 gives 90 minutes for 120 questions (only 45s average). Finish all 50 GA questions in ~20 minutes so you get 60+ seconds per Math & Reasoning problem.",
+      "example": "Spend 20m GA + 32m Reasoning + 38m Math rather than getting stuck early."
+    },
+    {
+      "id": "strategy-11",
+      "subject": "strategy",
+      "topic": "Station Master CBAT",
+      "title": "Never bomb a single CBAT battery",
+      "trick": "Station Master CBAT requires T-Score ≥ 42 in EVERY one of the 5 batteries independently, plus contributes 30% to final merit. Practice all 5 batteries evenly—one weak battery disqualifies even a 100/120 CBT-2 score.",
+      "example": "Rotate Shortest Route and Add Odd Digits drills daily in Study → CBAT Psycho."
+    },
+    {
+      "id": "gk-rrb-1",
+      "subject": "gk",
+      "topic": "RRB Science & GK",
+      "title": "NCERT Class 9–10 Science & Railway Static",
+      "trick": "RRB NTPC & Level-6 papers lean noticeably harder on Physics (optics, electricity, SI units), Chemistry (alloys, pH, periodic trends), Biology (vitamins, diseases), and Indian Railway milestones than SSC CGL.",
+      "example": "Pair Physics/Chemistry chapters in Topics with Science One-Liners every third day."
     }
   ]
 }

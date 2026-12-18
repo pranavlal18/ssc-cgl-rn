@@ -30,23 +30,26 @@ export default function MockTestRoute() {
     );
   }
 
+  const durationMin = Math.round(paper.durationSec / 60);
+  const wrongStr = String(paper.wrongMark).replace('-', '−');
+
   if (!started) {
     return (
       <>
         <Stack.Screen options={{ title: paper.title }} />
         <ExamIntro
-          icon="trophy"
-          accent="#dc2626"
+          icon={paper.examCategory === 'railway' ? 'train' : 'trophy'}
+          accent={paper.examCategory === 'railway' ? '#0284c7' : '#dc2626'}
           title={paper.title}
           subtitle={paper.subtitle}
           meta={[
             { label: 'Questions', value: String(paper.totalQuestions) },
             { label: 'Sections', value: String(paper.sections.length) },
-            { label: 'Time', value: '60 min' },
+            { label: 'Time', value: `${durationMin} min` },
           ]}
           rules={[
-            '+2 marks for each correct answer',
-            '−0.5 marks for each wrong answer',
+            `+${paper.correctMark} mark${paper.correctMark === 1 ? '' : 's'} for each correct answer`,
+            `${wrongStr} marks for each wrong answer`,
             'No marks deducted for unattempted questions',
             'No coins are awarded for mock tests',
             'The test auto-submits when the timer reaches zero',
@@ -66,10 +69,10 @@ export default function MockTestRoute() {
         sections={paper.sections}
         correctMark={paper.correctMark}
         wrongMark={paper.wrongMark}
-        resultNote="Mock test · +2 correct · −0.5 wrong · no coins awarded"
+        resultNote={`Mock test · +${paper.correctMark} correct · ${wrongStr} wrong · no coins awarded`}
         examMeta={{
           source: 'mock',
-          examId: 'ssc_cgl_tier1',
+          examId: paper.examCategory === 'railway' ? 'rrb_ntpc' : 'ssc_cgl_tier1',
           sourceId: paper.id,
           title: paper.title,
         }}

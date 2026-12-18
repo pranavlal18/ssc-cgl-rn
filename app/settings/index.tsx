@@ -6,6 +6,9 @@ import {
   TouchableOpacity,
   Switch,
   Alert,
+  Modal,
+  Share,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -23,9 +26,14 @@ export default function SettingsScreen() {
   const bookmarks = useAppStore(s => s.bookmarks);
   const mistakes = useAppStore(s => s.mistakes);
   const resetAllProgress = useAppStore(s => s.resetAllProgress);
+  const exportProgressJson = useAppStore(s => s.exportProgressJson);
+  const importProgressJson = useAppStore(s => s.importProgressJson);
   const router = useRouter();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const [backupText, setBackupText] = useState('');
 
   const appVersion = Constants.expoConfig?.version ?? '1.1.0';
   const updatesEnabled = Updates.isEnabled;
@@ -74,6 +82,45 @@ export default function SettingsScreen() {
         e?.message ?? 'Close the app completely and open it again to apply the update.'
       );
     }
+  };
+
+  const exportBackup = async () => {
+    try {
+      const json = exportProgressJson();
+      await Share.share({
+        title: 'SSC Mock Progress Backup',
+        message: json,
+      });
+    } catch (e: any) {
+      Alert.alert('Export failed', e?.message ?? 'Could not share backup JSON.');
+    }
+  };
+
+  const applyRestore = () => {
+    if (!backupText.trim()) {
+      Alert.alert('Empty input', 'Paste your exported JSON backup first.');
+      return;
+    }
+    Alert.alert(
+      'Restore Backup?',
+      'This replaces your current coins, streak, bookmarks, mistakes, completed sets, and exam history with the pasted backup.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Restore',
+          onPress: () => {
+            const res = importProgressJson(backupText);
+            if (!res.ok) {
+              Alert.alert('Restore failed', res.error);
+              return;
+            }
+            setBackupText('');
+            setRestoreOpen(false);
+            Alert.alert('Backup restored', res.summary);
+          },
+        },
+      ]
+    );
   };
 
   const confirmReset = () => {
@@ -136,12 +183,22 @@ export default function SettingsScreen() {
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Data Management</Text>
+        <View style={styles.backupRow}>
+          <TouchableOpacity style={styles.backupBtn} onPress={exportBackup} activeOpacity={0.8}>
+            <Ionicons name="share-outline" size={18} color={theme.primary} />
+            <Text style={styles.backupBtnText}>Export Backup</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.backupBtn} onPress={() => setRestoreOpen(true)} activeOpacity={0.8}>
+            <Ionicons name="download-outline" size={18} color={theme.primary} />
+            <Text style={styles.backupBtnText}>Restore Backup</Text>
+          </TouchableOpacity>
+        </View>
         <TouchableOpacity style={styles.dangerBtn} onPress={confirmReset} activeOpacity={0.8}>
           <Ionicons name="trash" size={20} color={theme.danger} />
           <Text style={styles.dangerBtnText}>Clear All Progress</Text>
         </TouchableOpacity>
         <Text style={styles.helperText}>
-          Clears bookmarks, mistakes, completed sets, coins, streak and the daily quiz record. Your preferences stay as they are.
+          Export shares a JSON backup of your progress; Restore imports a pasted backup. Clearing removes bookmarks, mistakes, completed sets, coins, streak and daily quiz status.
         </Text>
       </View>
 
@@ -206,6 +263,42 @@ export default function SettingsScreen() {
           <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
         </TouchableOpacity>
       </View>
+
+      <Modal visible={restoreOpen} transparent animationType="fade" onRequestClose={() => setRestoreOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Restore Progress Backup</Text>
+            <Text style={styles.modalSub}>
+              Paste the JSON text created by Export Backup below.
+            </Text>
+            <TextInput
+              style={styles.modalInput}
+              value={backupText}
+              onChangeText={setBackupText}
+              placeholder='{"app":"ssc-mock","version":1,...}'
+              placeholderTextColor={theme.textMuted}
+              multiline
+              textAlignVertical="top"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => {
+                  setRestoreOpen(false);
+                  setBackupText('');
+                }}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.modalApplyBtn} onPress={applyRestore}>
+                <Text style={styles.modalApplyText}>Restore</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -237,4 +330,17 @@ const createStyles = (t: AppTheme) => ({
   updateBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: t.primary, paddingVertical: 12, borderRadius: 10, marginTop: 14 },
   updateBtnDisabled: { backgroundColor: t.primaryBorder, opacity: 0.7 },
   updateBtnText: { fontSize: 14, fontWeight: '700' as const, color: '#fff' },
+  backupRow: { flexDirection: 'row' as const, gap: 10, marginBottom: 10 },
+  backupBtn: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: t.primarySoft, borderWidth: 1, borderColor: t.primaryBorder, paddingVertical: 12, borderRadius: 12 },
+  backupBtnText: { fontSize: 14, fontWeight: '700' as const, color: t.primary },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center' as const, padding: 18 },
+  modalCard: { backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 16 },
+  modalTitle: { fontSize: 17, fontWeight: '700' as const, color: t.text },
+  modalSub: { fontSize: 12, color: t.textSub, marginTop: 4, marginBottom: 12 },
+  modalInput: { height: 150, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border, borderRadius: 10, padding: 10, fontSize: 12, color: t.text },
+  modalActions: { flexDirection: 'row' as const, gap: 10, marginTop: 14 },
+  modalCancelBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: t.elevated, alignItems: 'center' as const },
+  modalCancelText: { fontSize: 14, fontWeight: '600' as const, color: t.text },
+  modalApplyBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: t.primary, alignItems: 'center' as const },
+  modalApplyText: { fontSize: 14, fontWeight: '700' as const, color: '#fff' },
 });

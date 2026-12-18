@@ -7,25 +7,27 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { DATA, getChapterQuestionCount, getTopicQuestionCount } from '../../../lib/data';
 import { useAppStore } from '../../../store/useAppStore';
-import { DATA, getTopicQuestionCount } from '../../../lib/data';
 import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { formatNumber } from '../../../lib/utils';
 
 export default function FlashcardsScreen() {
   const router = useRouter();
-  const language = useAppStore(s => s.language);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
+  const activeExam = useAppStore(s => s.examProfile.activeExam);
   const rows = useMemo(
     () =>
-      DATA.bank.topics.map(topic => ({
-        topic,
-        questionCount: getTopicQuestionCount(topic),
-        chapterCount: topic.chapters.filter(c => c.questions.length > 0).length,
-      })),
-    []
+      DATA.bank.topics
+        .filter(t => activeExam !== 'rrb_ntpc_sm' || t.id !== 'english')
+        .map(topic => ({
+          topic,
+          questionCount: getTopicQuestionCount(topic),
+          chapterCount: topic.chapters.filter(c => getChapterQuestionCount(c) > 0).length,
+        })),
+    [activeExam]
   );
 
   return (
@@ -40,8 +42,7 @@ export default function FlashcardsScreen() {
         </Text>
       }
       renderItem={({ item }) => {
-        const name =
-          language === 'hi' && item.topic.nameHi ? item.topic.nameHi : item.topic.name;
+        const name = item.topic.name;
         const accent = item.topic.grad?.[0] ?? '#dc2626';
         return (
           <TouchableOpacity

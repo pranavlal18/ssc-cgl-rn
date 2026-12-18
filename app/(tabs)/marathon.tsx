@@ -15,30 +15,37 @@ import { formatNumber } from '../../lib/utils';
 
 export default function MarathonScreen() {
   const router = useRouter();
-  const language = useAppStore(s => s.language);
   const startMarathonQuiz = useAppStore(s => s.startMarathonQuiz);
+  const activeExam = useAppStore(s => s.examProfile.activeExam);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  const start = (topicId: string | null) => {
+  const visibleTopics = React.useMemo(
+    () =>
+      activeExam === 'rrb_ntpc_sm'
+        ? DATA.bank.topics.filter(t => t.id !== 'english')
+        : DATA.bank.topics,
+    [activeExam]
+  );
+
+  const start = React.useCallback((topicId: string | null) => {
     const ok = startMarathonQuiz(topicId);
     if (!ok) {
       Alert.alert('Could not start', 'No questions are available for this marathon.');
       return;
     }
     router.push('/quiz/marathon');
-  };
+  }, [startMarathonQuiz, router]);
 
-  const renderTopic = ({ item }: { item: Topic }) => {
+  const renderTopic = React.useCallback(({ item }: { item: Topic }) => {
     const totalQuestions = getTopicQuestionCount(item);
-    const name = language === 'hi' && item.nameHi ? item.nameHi : item.name;
     return (
       <TouchableOpacity style={styles.card} onPress={() => start(item.id)} activeOpacity={0.8}>
         <View style={styles.cardLeft}>
           <Ionicons name="timer" size={24} color={theme.success} />
         </View>
         <View style={styles.cardCenter}>
-          <Text style={styles.cardTitle}>{name}</Text>
+          <Text style={styles.cardTitle}>{item.name}</Text>
           <Text style={styles.cardSub}>
             {formatNumber(totalQuestions)} Questions · 5 min Marathon
           </Text>
@@ -46,12 +53,14 @@ export default function MarathonScreen() {
         <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
       </TouchableOpacity>
     );
-  };
+  }, [styles, theme.success, theme.textMuted, start]);
+
+  const renderSeparator = React.useCallback(() => <View style={styles.separator} />, [styles.separator]);
 
   return (
     <FlatList
       style={styles.list}
-      data={DATA.bank.topics}
+      data={visibleTopics}
       keyExtractor={item => item.id}
       contentContainerStyle={styles.content}
       ListHeaderComponent={
@@ -81,7 +90,7 @@ export default function MarathonScreen() {
         </View>
       }
       renderItem={renderTopic}
-      ItemSeparatorComponent={() => <View style={styles.separator} />}
+      ItemSeparatorComponent={renderSeparator}
       ListEmptyComponent={<Text style={styles.empty}>No topics</Text>}
     />
   );

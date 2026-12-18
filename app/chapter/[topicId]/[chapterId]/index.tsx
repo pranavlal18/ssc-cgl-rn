@@ -19,7 +19,6 @@ export default function ChapterDetailScreen() {
   const topicId = param(params.topicId);
   const chapterId = param(params.chapterId);
   const router = useRouter();
-  const language = useAppStore(s => s.language);
   const completedSets = useAppStore(s => s.completedSets);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -37,7 +36,7 @@ export default function ChapterDetailScreen() {
     );
   }
 
-  const chapterName = language === 'hi' && chapter.nameHi ? chapter.nameHi : chapter.name;
+  const chapterName = chapter.name;
 
   const openSet = (setIndex: number) => {
     const started = useAppStore.getState().startQuiz(topicId, chapterId, setIndex);

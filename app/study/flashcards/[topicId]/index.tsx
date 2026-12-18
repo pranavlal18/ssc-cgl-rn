@@ -7,8 +7,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useAppStore } from '@/store/useAppStore';
-import { getTopic } from '@/lib/data';
+import { getChapterQuestionCount, getTopic } from '@/lib/data';
 import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { formatNumber, param } from '@/lib/utils';
 
@@ -16,18 +15,17 @@ export default function FlashcardsTopicScreen() {
   const params = useLocalSearchParams<{ topicId?: string }>();
   const topicId = param(params.topicId);
   const router = useRouter();
-  const language = useAppStore(s => s.language);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const topic = getTopic(topicId);
 
   const chapters = topic
     ? topic.chapters
-        .filter(ch => ch.questions.length > 0)
+        .filter(ch => getChapterQuestionCount(ch) > 0)
         .map(ch => ({
           id: ch.id,
-          name: language === 'hi' && ch.nameHi ? ch.nameHi : ch.name,
-          questionCount: ch.questions.length,
+          name: ch.name,
+          questionCount: getChapterQuestionCount(ch),
         }))
     : [];
 
@@ -40,7 +38,7 @@ export default function FlashcardsTopicScreen() {
     );
   }
 
-  const topicName = language === 'hi' && topic.nameHi ? topic.nameHi : topic.name;
+  const topicName = topic.name;
 
   return (
     <View style={styles.container}>
