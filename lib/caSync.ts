@@ -1,9 +1,9 @@
 import { mmkv } from './storage';
 import currentAffairsBundled from '../assets/data/current_affairs.json';
 
-// Update this to the GitHub Pages URL once the weekly pipeline is published.
-const REMOTE_URL = 'https://<your-username>.github.io/<repo-name>/current_affairs.json';
-const REMOTE_CONFIGURED = !REMOTE_URL.includes('<');
+// GitHub Pages URL for daily current affairs (auto-deployed by .github/workflows/current-affairs.yml)
+const REMOTE_URL = 'https://pranavlal18.github.io/ssc-cgl-rn/current_affairs.json';
+const REMOTE_CONFIGURED = true;
 const CACHE_KEY = 'ca_cache';
 const CACHE_TS_KEY = 'ca_cache_ts';
 

@@ -2,7 +2,7 @@ name: Update Current Affairs
 
 on:
   schedule:
-    - cron: '0 6 * * 1'  # Every Monday 06:00 UTC
+    - cron: '30 0 * * *'  # Daily at 00:30 UTC = 06:00 IST
   workflow_dispatch:      # Manual trigger
 
 permissions:
@@ -21,20 +21,16 @@ jobs:
           node-version: '20'
 
       - name: Install deps
-        run: |
-          cd ca-pipeline
-          npm ci
+        run: npm ci
 
       - name: Generate current_affairs.json
-        run: |
-          cd ca-pipeline
-          node generate.js
+        run: node scripts/fetch-current-affairs.js
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v3
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./ca-pipeline
+          publish_dir: ./assets/data
           destination_dir: .
           keep_files: false
           force_orphan: true
