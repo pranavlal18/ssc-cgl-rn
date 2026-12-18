@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   ScrollView,
   Alert,
@@ -11,6 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../store/useAppStore';
+import { AppTheme, useTheme, useThemedStyles } from '../lib/theme';
 import { formatTime } from '../lib/utils';
 
 interface QuizPlayerProps {
@@ -30,6 +30,8 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
   const answerQuestion = useAppStore(s => s.answerQuestion);
   const finishQuiz = useAppStore(s => s.finishQuiz);
   const toggleBookmark = useAppStore(s => s.toggleBookmark);
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const bookmarks = useAppStore(s => s.bookmarks);
 
   const [index, setIndex] = useState(0);
@@ -176,7 +178,7 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
             Question {safeIndex + 1} / {total}
           </Text>
           <View style={[styles.timerPill, lowTime && styles.timerPillLow]}>
-            <Ionicons name={countdown ? 'timer-outline' : 'time-outline'} size={14} color={lowTime ? '#dc2626' : '#2563eb'} />
+            <Ionicons name={countdown ? 'timer-outline' : 'time-outline'} size={14} color={lowTime ? theme.danger : theme.primary} />
             <Text style={[styles.timerText, lowTime && styles.timerTextLow]}>
               {countdown && remaining !== null ? formatTime(remaining) : formatTime(elapsed)}
             </Text>
@@ -207,7 +209,7 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
                 <Ionicons
                   name={bookmarked ? 'bookmark' : 'bookmark-outline'}
                   size={16}
-                  color={bookmarked ? '#fff' : '#2563eb'}
+                  color={bookmarked ? '#fff' : theme.primary}
                 />
                 <Text style={[styles.bookmarkText, bookmarked && styles.bookmarkTextActive]}>
                   {bookmarked ? 'Saved' : 'Bookmark'}
@@ -270,7 +272,7 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
               <Ionicons
                 name={isCorrect ? 'checkmark-circle' : 'information-circle'}
                 size={18}
-                color={isCorrect ? '#059669' : '#b45309'}
+                color={isCorrect ? theme.success : theme.warning}
               />
               <Text style={[styles.explanationTitle, isCorrect ? styles.explanationTitleCorrect : styles.explanationTitleWrong]}>
                 {isCorrect ? 'Correct!' : `Incorrect — correct answer: ${String.fromCharCode(65 + question.answer)}`}
@@ -293,7 +295,7 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
           onPress={handlePrev}
           disabled={safeIndex === 0}
         >
-          <Ionicons name="chevron-back" size={20} color={safeIndex === 0 ? '#9ca3af' : '#374151'} />
+          <Ionicons name="chevron-back" size={20} color={safeIndex === 0 ? theme.textMuted : theme.text} />
           <Text style={[styles.prevBtnText, safeIndex === 0 && styles.prevBtnTextDisabled]}>Prev</Text>
         </TouchableOpacity>
 
@@ -313,60 +315,60 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: '#f8fafc' },
-  emptyTitle: { fontSize: 20, fontWeight: '700', color: '#111827', marginTop: 12 },
-  emptySub: { fontSize: 14, color: '#6b7280', textAlign: 'center', marginTop: 6, lineHeight: 20 },
-  primaryBtn: { marginTop: 20, backgroundColor: '#2563eb', paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 },
-  primaryBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
-  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
-  progressTrack: { height: 5, backgroundColor: '#e5e7eb', borderRadius: 3, overflow: 'hidden', marginBottom: 10 },
-  progressFill: { height: '100%', backgroundColor: '#2563eb', borderRadius: 3 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  counter: { fontSize: 15, fontWeight: '700', color: '#111827', flex: 1 },
-  timerPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#eff6ff', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 14 },
-  timerPillLow: { backgroundColor: '#fef2f2' },
-  timerText: { fontSize: 14, fontWeight: '700', color: '#2563eb', fontVariant: ['tabular-nums'] },
-  timerTextLow: { color: '#dc2626' },
-  quizLabel: { fontSize: 12, color: '#6b7280', marginTop: 6 },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
+  center: { flex: 1, alignItems: 'center' as const, justifyContent: 'center' as const, padding: 32, backgroundColor: t.bg },
+  emptyTitle: { fontSize: 20, fontWeight: '700' as const, color: t.text, marginTop: 12 },
+  emptySub: { fontSize: 14, color: t.textSub, textAlign: 'center' as const, marginTop: 6, lineHeight: 20 },
+  primaryBtn: { marginTop: 20, backgroundColor: t.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 },
+  primaryBtnText: { fontSize: 16, fontWeight: '700' as const, color: '#fff' },
+  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, backgroundColor: t.card, borderBottomWidth: 1, borderBottomColor: t.border },
+  progressTrack: { height: 5, backgroundColor: t.border, borderRadius: 3, overflow: 'hidden' as const, marginBottom: 10 },
+  progressFill: { height: '100%' as const, backgroundColor: t.primary, borderRadius: 3 },
+  headerRow: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const },
+  counter: { fontSize: 15, fontWeight: '700' as const, color: t.text, flex: 1 },
+  timerPill: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, backgroundColor: t.primarySoft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 14 },
+  timerPillLow: { backgroundColor: t.dangerSoft },
+  timerText: { fontSize: 14, fontWeight: '700' as const, color: t.primary, fontVariant: ['tabular-nums' as const] },
+  timerTextLow: { color: t.danger },
+  quizLabel: { fontSize: 12, color: t.textSub, marginTop: 6 },
   content: { padding: 16, paddingBottom: 110 },
-  passageBox: { backgroundColor: '#eff6ff', borderRadius: 10, padding: 12, marginBottom: 14, borderLeftWidth: 4, borderLeftColor: '#2563eb' },
-  passageLabel: { fontSize: 12, fontWeight: '700', color: '#2563eb', marginBottom: 4 },
-  passageText: { fontSize: 14, color: '#1e3a8a', lineHeight: 21 },
-  questionMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  questionNumber: { fontSize: 13, fontWeight: '700', color: '#2563eb' },
-  metaRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  bookmarkBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderColor: '#bfdbfe', backgroundColor: '#eff6ff', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16 },
-  bookmarkBtnActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  bookmarkText: { fontSize: 12, fontWeight: '600', color: '#2563eb' },
+  passageBox: { backgroundColor: t.primarySoft, borderRadius: 10, padding: 12, marginBottom: 14, borderLeftWidth: 4, borderLeftColor: t.primary },
+  passageLabel: { fontSize: 12, fontWeight: '700' as const, color: t.primary, marginBottom: 4 },
+  passageText: { fontSize: 14, color: t.primaryText, lineHeight: 21 },
+  questionMeta: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, marginBottom: 8 },
+  questionNumber: { fontSize: 13, fontWeight: '700' as const, color: t.primary },
+  metaRight: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8 },
+  bookmarkBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, borderWidth: 1, borderColor: t.primaryBorder, backgroundColor: t.primarySoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16 },
+  bookmarkBtnActive: { backgroundColor: t.primary, borderColor: t.primary },
+  bookmarkText: { fontSize: 12, fontWeight: '600' as const, color: t.primary },
   bookmarkTextActive: { color: '#fff' },
-  questionText: { fontSize: 16, fontWeight: '600', color: '#111827', marginBottom: 14, lineHeight: 24 },
+  questionText: { fontSize: 16, fontWeight: '600' as const, color: t.text, marginBottom: 14, lineHeight: 24 },
   options: { gap: 10 },
-  option: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#e5e7eb' },
-  optionCorrect: { borderColor: '#059669', backgroundColor: '#f0fdf4' },
-  optionWrong: { borderColor: '#ef4444', backgroundColor: '#fef2f2' },
-  optionMarker: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: '#d1d5db', alignItems: 'center', justifyContent: 'center', marginRight: 12, flexShrink: 0 },
-  optionMarkerText: { fontSize: 12, fontWeight: '700', color: '#6b7280' },
-  markerCorrect: { backgroundColor: '#059669', borderColor: '#059669' },
-  markerWrong: { backgroundColor: '#ef4444', borderColor: '#ef4444' },
-  optionText: { fontSize: 15, color: '#111827', flex: 1, lineHeight: 21 },
-  optionTextCorrect: { color: '#065f46', fontWeight: '600' },
-  optionTextWrong: { color: '#b91c1c' },
+  option: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 10, borderWidth: 1, borderColor: t.border },
+  optionCorrect: { borderColor: t.success, backgroundColor: t.successSoft },
+  optionWrong: { borderColor: t.danger, backgroundColor: t.dangerSoft },
+  optionMarker: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: t.border, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12, flexShrink: 0 },
+  optionMarkerText: { fontSize: 12, fontWeight: '700' as const, color: t.textSub },
+  markerCorrect: { backgroundColor: t.success, borderColor: t.success },
+  markerWrong: { backgroundColor: t.danger, borderColor: t.danger },
+  optionText: { fontSize: 15, color: t.text, flex: 1, lineHeight: 21 },
+  optionTextCorrect: { color: t.success, fontWeight: '600' as const },
+  optionTextWrong: { color: t.danger },
   explanationBox: { marginTop: 16, padding: 14, borderRadius: 10, borderWidth: 1 },
-  explanationCorrect: { backgroundColor: '#f0fdf4', borderColor: '#a7f3d0' },
-  explanationWrong: { backgroundColor: '#fef3c7', borderColor: '#fcd34d' },
-  explanationHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  explanationTitle: { fontSize: 14, fontWeight: '700', flex: 1 },
-  explanationTitleCorrect: { color: '#065f46' },
-  explanationTitleWrong: { color: '#92400e' },
-  explanationText: { fontSize: 14, color: '#374151', lineHeight: 21 },
-  hintText: { fontSize: 13, color: '#9ca3af', marginTop: 16, textAlign: 'center' },
-  bottomBar: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', gap: 10, padding: 12, paddingBottom: 16, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e5e7eb' },
-  prevBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 16, paddingVertical: 13, borderRadius: 10, backgroundColor: '#f3f4f6' },
+  explanationCorrect: { backgroundColor: t.successSoft, borderColor: t.successBorder },
+  explanationWrong: { backgroundColor: t.warningSoft, borderColor: t.warningBorder },
+  explanationHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, marginBottom: 6 },
+  explanationTitle: { fontSize: 14, fontWeight: '700' as const, flex: 1 },
+  explanationTitleCorrect: { color: t.success },
+  explanationTitleWrong: { color: t.warning },
+  explanationText: { fontSize: 14, color: t.textSub, lineHeight: 21 },
+  hintText: { fontSize: 13, color: t.textMuted, marginTop: 16, textAlign: 'center' as const },
+  bottomBar: { position: 'absolute' as const, bottom: 0, left: 0, right: 0, flexDirection: 'row' as const, gap: 10, padding: 12, paddingBottom: 16, backgroundColor: t.card, borderTopWidth: 1, borderTopColor: t.border },
+  prevBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 2, paddingHorizontal: 16, paddingVertical: 13, borderRadius: 10, backgroundColor: t.elevated },
   prevBtnDisabled: { opacity: 0.5 },
-  prevBtnText: { fontSize: 15, fontWeight: '600', color: '#374151' },
-  prevBtnTextDisabled: { color: '#9ca3af' },
-  nextBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#2563eb', paddingVertical: 13, borderRadius: 10 },
-  submitBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#059669', paddingVertical: 13, borderRadius: 10 },
+  prevBtnText: { fontSize: 15, fontWeight: '600' as const, color: t.text },
+  prevBtnTextDisabled: { color: t.textMuted },
+  nextBtn: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: t.primary, paddingVertical: 13, borderRadius: 10 },
+  submitBtn: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: t.success, paddingVertical: 13, borderRadius: 10 },
 });

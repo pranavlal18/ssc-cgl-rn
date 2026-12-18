@@ -2,12 +2,12 @@ import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { AppTheme, useThemedStyles } from '../../lib/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -25,9 +25,10 @@ const MODULES: { name: string; icon: IconName; route: string; color: string; des
 
 export default function MoreScreen() {
   const router = useRouter();
+  const styles = useThemedStyles(createStyles);
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <Text style={styles.title}>Study Modules</Text>
         <Text style={styles.subtitle}>Additional learning resources</Text>
@@ -53,14 +54,15 @@ export default function MoreScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
   header: { marginBottom: 16 },
-  title: { fontSize: 22, fontWeight: '700', color: '#111827' },
-  subtitle: { fontSize: 14, color: '#6b7280', marginTop: 4 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  moduleCard: { width: '47%', flexGrow: 1, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', padding: 16, borderWidth: 1, borderColor: '#e5e7eb' },
-  moduleIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  moduleName: { fontSize: 15, fontWeight: '700', color: '#111827', textAlign: 'center', marginBottom: 4 },
-  moduleDesc: { fontSize: 12, color: '#6b7280', textAlign: 'center' },
+  title: { fontSize: 22, fontWeight: '700' as const, color: t.text },
+  subtitle: { fontSize: 14, color: t.textSub, marginTop: 4 },
+  grid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 12 },
+  moduleCard: { width: '47%' as const, flexGrow: 1, borderRadius: 16, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: t.card, padding: 16, borderWidth: 1, borderColor: t.border },
+  moduleIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center' as const, justifyContent: 'center' as const, marginBottom: 10 },
+  moduleName: { fontSize: 15, fontWeight: '700' as const, color: t.text, textAlign: 'center' as const, marginBottom: 4 },
+  moduleDesc: { fontSize: 12, color: t.textSub, textAlign: 'center' as const },
 });

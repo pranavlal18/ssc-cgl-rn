@@ -2,7 +2,6 @@ import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   Switch,
@@ -10,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../../store/useAppStore';
+import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { formatNumber } from '../../lib/utils';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -29,6 +29,8 @@ export default function ProfileScreen() {
   const darkMode = useAppStore(s => s.darkMode);
   const toggleDarkMode = useAppStore(s => s.toggleDarkMode);
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const uniqueMistakes = Object.keys(mistakes).length;
 
@@ -36,7 +38,7 @@ export default function ProfileScreen() {
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View style={styles.avatar}>
-          <Ionicons name="person-circle" size={72} color="#2563eb" />
+          <Ionicons name="person-circle" size={72} color={theme.primary} />
         </View>
         <Text style={styles.name}>SSC CGL Aspirant</Text>
         <Text style={styles.tagline}>Preparing for the 2027 exam</Text>
@@ -84,45 +86,45 @@ export default function ProfileScreen() {
         <Text style={styles.sectionTitle}>Preferences</Text>
         <View style={styles.settingsRow}>
           <View style={styles.settingsLeft}>
-            <Ionicons name={darkMode ? 'moon' : 'sunny'} size={22} color="#2563eb" />
+            <Ionicons name={darkMode ? 'moon' : 'sunny'} size={22} color={theme.primary} />
             <Text style={styles.settingsLabel}>Dark Mode</Text>
           </View>
           <Switch
             value={darkMode}
             onValueChange={toggleDarkMode}
-            thumbColor="#2563eb"
-            trackColor={{ false: '#e5e7eb', true: '#bfdbfe' }}
+            thumbColor={theme.primary}
+            trackColor={{ false: theme.border, true: theme.primaryBorder }}
           />
         </View>
         <TouchableOpacity style={styles.settingsRow} onPress={() => router.push('/settings')}>
           <View style={styles.settingsLeft}>
-            <Ionicons name="settings" size={22} color="#2563eb" />
+            <Ionicons name="settings" size={22} color={theme.primary} />
             <Text style={styles.settingsLabel}>All Settings</Text>
           </View>
-          <Ionicons name="chevron-forward" size={22} color="#9ca3af" />
+          <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
         </TouchableOpacity>
       </View>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 40 },
-  header: { alignItems: 'center', paddingTop: 8, marginBottom: 20 },
+const createStyles = (t: AppTheme) => ({
+  content: { padding: 16, paddingBottom: 40, backgroundColor: t.bg },
+  header: { alignItems: 'center' as const, paddingTop: 8, marginBottom: 20 },
   avatar: { marginBottom: 6 },
-  name: { fontSize: 22, fontWeight: '700', color: '#111827' },
-  tagline: { fontSize: 14, color: '#6b7280', marginTop: 4 },
-  statsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 20, gap: 10 },
-  statCard: { width: '47%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 14, padding: 16, alignItems: 'center', borderWidth: 1, borderColor: '#e5e7eb' },
-  statLabel: { fontSize: 13, color: '#6b7280' },
-  statValue: { fontSize: 22, fontWeight: '700', color: '#111827', marginTop: 4 },
+  name: { fontSize: 22, fontWeight: '700' as const, color: t.text },
+  tagline: { fontSize: 14, color: t.textSub, marginTop: 4 },
+  statsRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'space-between' as const, marginBottom: 20, gap: 10 },
+  statCard: { width: '47%' as const, flexGrow: 1, backgroundColor: t.card, borderRadius: 14, padding: 16, alignItems: 'center' as const, borderWidth: 1, borderColor: t.border },
+  statLabel: { fontSize: 13, color: t.textSub },
+  statValue: { fontSize: 22, fontWeight: '700' as const, color: t.text, marginTop: 4 },
   section: { marginBottom: 20 },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#111827', marginBottom: 10 },
-  menuGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  menuCard: { width: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', borderRadius: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e5e7eb', padding: 14 },
-  menuIconWrap: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  menuLabel: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  settingsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb', marginBottom: 8 },
-  settingsLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  settingsLabel: { fontSize: 15, fontWeight: '600', color: '#111827' },
+  sectionTitle: { fontSize: 17, fontWeight: '700' as const, color: t.text, marginBottom: 10 },
+  menuGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 10 },
+  menuCard: { width: '47%' as const, flexGrow: 1, flexDirection: 'row' as const, alignItems: 'center' as const, borderRadius: 14, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, padding: 14 },
+  menuIconWrap: { width: 38, height: 38, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 10 },
+  menuLabel: { fontSize: 15, fontWeight: '600' as const, color: t.text },
+  settingsRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, marginBottom: 8 },
+  settingsLeft: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 },
+  settingsLabel: { fontSize: 15, fontWeight: '600' as const, color: t.text },
 });

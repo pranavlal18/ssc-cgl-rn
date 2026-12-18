@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   TextInput,
@@ -13,6 +12,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { isValidISODate, rankWeakChapters, rankWeakSections } from '../../lib/stats';
 import { formatMinutesLabel, getTodayFocus } from '../../lib/strategy';
 import { getTodayISO } from '../../lib/utils';
+import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
@@ -35,6 +35,8 @@ export default function FocusScreen() {
   const dailyQuizDone = useAppStore(s => s.dailyQuizDone);
   const setExamProfile = useAppStore(s => s.setExamProfile);
   const toggleFocusTask = useAppStore(s => s.toggleFocusTask);
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const today = getTodayISO();
   const [dateText, setDateText] = useState(examProfile.examDate ?? '');
@@ -139,7 +141,7 @@ export default function FocusScreen() {
       {/* Plan inputs */}
       <View style={styles.planCard}>
         <View style={styles.planHeader}>
-          <Ionicons name="options-outline" size={18} color="#1e3a8a" />
+          <Ionicons name="options-outline" size={18} color={theme.primaryText} />
           <Text style={styles.planTitle}>Your exam plan</Text>
         </View>
 
@@ -152,7 +154,7 @@ export default function FocusScreen() {
             onBlur={() => applyDate(dateText)}
             onSubmitEditing={() => applyDate(dateText)}
             placeholder={addDaysISO(60)}
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={theme.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="numbers-and-punctuation"
@@ -215,7 +217,7 @@ export default function FocusScreen() {
               <Ionicons
                 name="remove"
                 size={18}
-                color={examProfile.dailyMinutes <= 10 ? '#9ca3af' : '#1d4ed8'}
+                color={examProfile.dailyMinutes <= 10 ? theme.textMuted : theme.primaryText}
               />
             </TouchableOpacity>
             <Text style={styles.stepValue}>{examProfile.dailyMinutes}</Text>
@@ -228,7 +230,7 @@ export default function FocusScreen() {
               <Ionicons
                 name="add"
                 size={18}
-                color={examProfile.dailyMinutes >= 240 ? '#9ca3af' : '#1d4ed8'}
+                color={examProfile.dailyMinutes >= 240 ? theme.textMuted : theme.primaryText}
               />
             </TouchableOpacity>
           </View>
@@ -249,7 +251,7 @@ export default function FocusScreen() {
               <Ionicons
                 name="remove"
                 size={18}
-                color={examProfile.targetScore <= 0 ? '#9ca3af' : '#1d4ed8'}
+                color={examProfile.targetScore <= 0 ? theme.textMuted : theme.primaryText}
               />
             </TouchableOpacity>
             <Text style={styles.stepValue}>{examProfile.targetScore}</Text>
@@ -262,7 +264,7 @@ export default function FocusScreen() {
               <Ionicons
                 name="add"
                 size={18}
-                color={examProfile.targetScore >= 200 ? '#9ca3af' : '#1d4ed8'}
+                color={examProfile.targetScore >= 200 ? theme.textMuted : theme.primaryText}
               />
             </TouchableOpacity>
           </View>
@@ -298,7 +300,7 @@ export default function FocusScreen() {
               <Ionicons
                 name={done ? 'checkmark-circle' : 'ellipse-outline'}
                 size={26}
-                color={done ? '#059669' : '#9ca3af'}
+                color={done ? theme.success : theme.textMuted}
               />
             </TouchableOpacity>
             <TouchableOpacity
@@ -310,14 +312,14 @@ export default function FocusScreen() {
                 <Ionicons
                   name={task.icon as IoniconName}
                   size={15}
-                  color={done ? '#059669' : '#2563eb'}
+                  color={done ? theme.success : theme.primary}
                 />
                 <Text style={[styles.taskTitle, done && styles.taskTitleDone]}>{task.title}</Text>
               </View>
               <Text style={styles.taskSub}>{task.subtitle}</Text>
               <View style={styles.taskMetaRow}>
                 <View style={styles.taskMinutes}>
-                  <Ionicons name="time-outline" size={12} color="#6b7280" />
+                  <Ionicons name="time-outline" size={12} color={theme.textSub} />
                   <Text style={styles.taskMinutesText}>{task.minutes} min</Text>
                 </View>
                 <Text style={styles.taskAction}>{task.actionLabel} →</Text>
@@ -329,7 +331,7 @@ export default function FocusScreen() {
 
       {allDone ? (
         <View style={styles.doneBanner}>
-          <Ionicons name="trophy" size={20} color="#b45309" />
+          <Ionicons name="trophy" size={20} color={theme.warning} />
           <View style={styles.doneBannerText}>
             <Text style={styles.doneBannerTitle}>Today’s plan is complete</Text>
             <Text style={styles.doneBannerSub}>
@@ -339,7 +341,7 @@ export default function FocusScreen() {
         </View>
       ) : (
         <View style={styles.tipBox}>
-          <Ionicons name="bulb-outline" size={16} color="#6b7280" />
+          <Ionicons name="bulb-outline" size={16} color={theme.textSub} />
           <Text style={styles.tipText}>
             Tasks are generated from your own practice data on this device. Tick one off when
             you finish it — checkmarks are saved locally per day.
@@ -350,12 +352,12 @@ export default function FocusScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 48 },
   countdownCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     backgroundColor: '#0f766e',
     borderRadius: 16,
     padding: 16,
@@ -367,150 +369,150 @@ const styles = StyleSheet.create({
     height: 46,
     borderRadius: 12,
     backgroundColor: 'rgba(255,255,255,0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginRight: 12,
   },
   countdownText: { flex: 1 },
-  countdownHeadline: { fontSize: 19, fontWeight: '800', color: '#fff' },
+  countdownHeadline: { fontSize: 19, fontWeight: '800' as const, color: '#fff' },
   countdownSub: { fontSize: 12, color: 'rgba(255,255,255,0.9)', marginTop: 3, lineHeight: 17 },
   planCard: {
-    backgroundColor: '#fff',
+    backgroundColor: t.card,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: t.border,
     padding: 16,
     marginBottom: 18,
   },
-  planHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
-  planTitle: { fontSize: 15, fontWeight: '700', color: '#1e3a8a' },
-  fieldLabel: { fontSize: 12, fontWeight: '700', color: '#374151', marginBottom: 6 },
-  fieldLabelInline: { fontSize: 13, fontWeight: '600', color: '#374151' },
-  dateRow: { flexDirection: 'row', gap: 8 },
+  planHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, marginBottom: 12 },
+  planTitle: { fontSize: 15, fontWeight: '700' as const, color: t.primaryText },
+  fieldLabel: { fontSize: 12, fontWeight: '700' as const, color: t.textSub, marginBottom: 6 },
+  fieldLabelInline: { fontSize: 13, fontWeight: '600' as const, color: t.text },
+  dateRow: { flexDirection: 'row' as const, gap: 8 },
   dateInput: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#d1d5db',
+    borderColor: t.border,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 15,
-    color: '#111827',
-    backgroundColor: '#f9fafb',
+    color: t.text,
+    backgroundColor: t.bg,
   },
-  dateInputError: { borderColor: '#dc2626' },
+  dateInputError: { borderColor: t.danger },
   saveBtn: {
-    backgroundColor: '#2563eb',
+    backgroundColor: t.primary,
     borderRadius: 10,
     paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
-  saveBtnDisabled: { backgroundColor: '#9ca3af' },
-  saveBtnText: { fontSize: 13, fontWeight: '700', color: '#fff' },
-  helperText: { fontSize: 11, color: '#6b7280', marginTop: 5 },
-  errorText: { fontSize: 11, color: '#dc2626', marginTop: 5 },
-  quickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  saveBtnDisabled: { backgroundColor: t.textMuted },
+  saveBtnText: { fontSize: 13, fontWeight: '700' as const, color: '#fff' },
+  helperText: { fontSize: 11, color: t.textSub, marginTop: 5 },
+  errorText: { fontSize: 11, color: t.danger, marginTop: 5 },
+  quickRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 6, marginTop: 10 },
   quickChip: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: t.primarySoft,
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
+    borderColor: t.primaryBorder,
   },
-  quickChipText: { fontSize: 11, fontWeight: '600', color: '#1d4ed8' },
-  quickChipClear: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
-  quickChipClearText: { fontSize: 11, fontWeight: '600', color: '#b91c1c' },
-  divider: { height: 1, backgroundColor: '#f3f4f6', marginVertical: 14 },
+  quickChipText: { fontSize: 11, fontWeight: '600' as const, color: t.primaryText },
+  quickChipClear: { backgroundColor: t.dangerSoft, borderColor: t.dangerBorder },
+  quickChipClearText: { fontSize: 11, fontWeight: '600' as const, color: t.danger },
+  divider: { height: 1, backgroundColor: t.borderSubtle, marginVertical: 14 },
   stepperRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginBottom: 10,
   },
   stepperLabelWrap: { flex: 1, marginRight: 8 },
-  stepperHint: { fontSize: 11, color: '#6b7280', marginTop: 2 },
+  stepperHint: { fontSize: 11, color: t.textSub, marginTop: 2 },
   stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#eff6ff',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    backgroundColor: t.primarySoft,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
+    borderColor: t.primaryBorder,
   },
   stepBtn: { paddingHorizontal: 11, paddingVertical: 8 },
   stepValue: {
     minWidth: 44,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     fontSize: 15,
-    fontWeight: '800',
-    color: '#1e3a8a',
+    fontWeight: '800' as const,
+    color: t.primaryText,
   },
   tasksHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'baseline' as const,
+    justifyContent: 'space-between' as const,
     marginBottom: 8,
   },
-  tasksTitle: { fontSize: 17, fontWeight: '700', color: '#111827' },
-  tasksProgress: { fontSize: 12, color: '#6b7280', fontWeight: '600' },
+  tasksTitle: { fontSize: 17, fontWeight: '700' as const, color: t.text },
+  tasksProgress: { fontSize: 12, color: t.textSub, fontWeight: '600' as const },
   progressTrack: {
     height: 6,
-    backgroundColor: '#e5e7eb',
+    backgroundColor: t.border,
     borderRadius: 3,
-    overflow: 'hidden',
+    overflow: 'hidden' as const,
     marginBottom: 12,
   },
-  progressFill: { height: '100%', backgroundColor: '#059669', borderRadius: 3 },
+  progressFill: { height: '100%' as const, backgroundColor: t.success, borderRadius: 3 },
   taskCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#fff',
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    backgroundColor: t.card,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: t.border,
     padding: 12,
     marginBottom: 10,
   },
-  taskCardDone: { backgroundColor: '#f0fdf4', borderColor: '#bbf7d0' },
+  taskCardDone: { backgroundColor: t.successSoft, borderColor: t.successBorder },
   checkBtn: { marginRight: 10, marginTop: 1 },
   taskBody: { flex: 1 },
-  taskTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  taskTitle: { flex: 1, fontSize: 14, fontWeight: '700', color: '#111827', lineHeight: 19 },
-  taskTitleDone: { color: '#4b5563', textDecorationLine: 'line-through' },
-  taskSub: { fontSize: 12, color: '#6b7280', lineHeight: 17, marginTop: 3 },
+  taskTitleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
+  taskTitle: { flex: 1, fontSize: 14, fontWeight: '700' as const, color: t.text, lineHeight: 19 },
+  taskTitleDone: { color: t.textSub, textDecorationLine: 'line-through' as const },
+  taskSub: { fontSize: 12, color: t.textSub, lineHeight: 17, marginTop: 3 },
   taskMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginTop: 8,
   },
   taskMinutes: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 4,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: t.elevated,
     borderRadius: 8,
     paddingHorizontal: 7,
     paddingVertical: 3,
   },
-  taskMinutesText: { fontSize: 11, fontWeight: '600', color: '#4b5563' },
-  taskAction: { fontSize: 12, fontWeight: '700', color: '#2563eb' },
+  taskMinutesText: { fontSize: 11, fontWeight: '600' as const, color: t.textSub },
+  taskAction: { fontSize: 12, fontWeight: '700' as const, color: t.primary },
   doneBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 10,
-    backgroundColor: '#fffbeb',
+    backgroundColor: t.warningSoft,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#fde68a',
+    borderColor: t.warningBorder,
     padding: 14,
     marginTop: 4,
   },
   doneBannerText: { flex: 1 },
-  doneBannerTitle: { fontSize: 14, fontWeight: '700', color: '#92400e' },
-  doneBannerSub: { fontSize: 12, color: '#b45309', marginTop: 2, lineHeight: 17 },
-  tipBox: { flexDirection: 'row', gap: 8, marginTop: 6, paddingHorizontal: 4 },
-  tipText: { flex: 1, fontSize: 11, color: '#6b7280', lineHeight: 17 },
+  doneBannerTitle: { fontSize: 14, fontWeight: '700' as const, color: t.warning },
+  doneBannerSub: { fontSize: 12, color: t.textSub, marginTop: 2, lineHeight: 17 },
+  tipBox: { flexDirection: 'row' as const, gap: 8, marginTop: 6, paddingHorizontal: 4 },
+  tipText: { flex: 1, fontSize: 11, color: t.textSub, lineHeight: 17 },
 });

@@ -2,13 +2,13 @@ import React, { useMemo } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   FlatList,
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../../store/useAppStore';
+import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { DATA, getTopicQuestionCount, Topic } from '../../lib/data';
 import { buildSets } from '../../lib/mechanics';
 import { formatNumber } from '../../lib/utils';
@@ -22,6 +22,8 @@ function topicSetCount(topic: Topic): number {
 export default function TopicsScreen() {
   const language = useAppStore(s => s.language);
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const totals = useMemo(() => {
     let chapters = 0;
@@ -35,6 +37,7 @@ export default function TopicsScreen() {
 
   return (
     <FlatList
+      style={styles.list}
       data={DATA.bank.topics}
       keyExtractor={item => item.id}
       contentContainerStyle={styles.content}
@@ -63,7 +66,7 @@ export default function TopicsScreen() {
                 {item.chapters.length} Chapters · {formatNumber(questionCount)} Questions · {formatNumber(setCount)} Sets
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={22} color="#9ca3af" />
+            <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
           </TouchableOpacity>
         );
       }}
@@ -73,14 +76,15 @@ export default function TopicsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (t: AppTheme) => ({
+  list: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
-  summary: { fontSize: 13, color: '#6b7280', marginBottom: 12, fontWeight: '500' },
-  card: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  cardIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+  summary: { fontSize: 13, color: t.textSub, marginBottom: 12, fontWeight: '500' as const },
+  card: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border },
+  cardIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 14 },
   cardCenter: { flex: 1 },
-  cardTitle: { fontSize: 16, fontWeight: '600', color: '#111827' },
-  cardSub: { fontSize: 12, color: '#6b7280', marginTop: 3, lineHeight: 17 },
+  cardTitle: { fontSize: 16, fontWeight: '600' as const, color: t.text },
+  cardSub: { fontSize: 12, color: t.textSub, marginTop: 3, lineHeight: 17 },
   separator: { height: 8 },
-  empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af' },
+  empty: { textAlign: 'center' as const, marginTop: 40, color: t.textMuted },
 });

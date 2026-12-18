@@ -28,11 +28,16 @@ jobs:
         env:
           NODE_OPTIONS: "--no-warnings"
 
+      - name: Stage only current_affairs.json for GitHub Pages
+        run: |
+          mkdir -p ./ca-gh-pages
+          cp ./assets/data/current_affairs.json ./ca-gh-pages/current_affairs.json
+
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v3
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./assets/data
+          publish_dir: ./ca-gh-pages
           destination_dir: .
           keep_files: false
           force_orphan: true

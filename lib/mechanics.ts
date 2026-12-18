@@ -147,10 +147,8 @@ export function calculateSessionCoins(
     }
   }
 
-  let accuracy = 1;
-  if (answers.length > 1) {
-    accuracy = Math.round((correct / answers.length) * 100);
-  }
+  const accuracy =
+    answers.length > 0 ? Math.round((correct / answers.length) * 100) : 0;
 
   if (!gated) {
     coins += 20;

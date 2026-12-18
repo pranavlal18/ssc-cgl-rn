@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
@@ -17,12 +16,15 @@ import {
   trickSubjectLabel,
 } from '../../lib/strategy';
 import { getTodayISO } from '../../lib/utils';
+import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 
 type Filter = TrickSubject | 'all';
 
 export default function TricksScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const [openId, setOpenId] = useState<string | null>(null);
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const today = getTodayISO();
   const trickOfDay = useMemo(() => getTrickOfDay(today), [today]);
@@ -46,7 +48,7 @@ export default function TricksScreen() {
         <View style={styles.todayCard}>
           <View style={styles.todayHeader}>
             <View style={styles.todayBadge}>
-              <Ionicons name="flash" size={13} color="#b45309" />
+              <Ionicons name="flash" size={13} color={theme.warning} />
               <Text style={styles.todayBadgeText}>TRICK OF THE DAY</Text>
             </View>
             <Text style={styles.todaySubject}>
@@ -125,7 +127,7 @@ export default function TricksScreen() {
                 <Ionicons
                   name={open ? 'chevron-up' : 'chevron-down'}
                   size={18}
-                  color="#9ca3af"
+                  color={theme.textMuted}
                 />
               </View>
               <Text style={styles.cardTitle}>{trick.title}</Text>
@@ -150,7 +152,7 @@ export default function TricksScreen() {
       )}
 
       <View style={styles.footerNote}>
-        <Ionicons name="bulb-outline" size={16} color="#6b7280" />
+        <Ionicons name="bulb-outline" size={16} color={theme.textSub} />
         <Text style={styles.footerText}>
           Shortcuts supplement understanding — practise each one on actual questions in the
           question bank and aptitude sets.
@@ -160,88 +162,88 @@ export default function TricksScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 44 },
   todayCard: {
-    backgroundColor: '#fffbeb',
+    backgroundColor: t.warningSoft,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#fde68a',
+    borderColor: t.warningBorder,
     padding: 16,
     marginBottom: 18,
   },
   todayHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     marginBottom: 8,
     gap: 8,
   },
   todayBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 4,
-    backgroundColor: '#fef3c7',
+    backgroundColor: t.card,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
-  todayBadgeText: { fontSize: 10, fontWeight: '800', color: '#b45309', letterSpacing: 0.5 },
-  todaySubject: { fontSize: 11, fontWeight: '600', color: '#92400e', flexShrink: 1 },
-  todayTitle: { fontSize: 17, fontWeight: '800', color: '#78350f' },
-  todayTrick: { fontSize: 13, color: '#78350f', lineHeight: 20, marginTop: 6 },
+  todayBadgeText: { fontSize: 10, fontWeight: '800' as const, color: t.warning, letterSpacing: 0.5 },
+  todaySubject: { fontSize: 11, fontWeight: '600' as const, color: t.warning, flexShrink: 1 },
+  todayTitle: { fontSize: 17, fontWeight: '800' as const, color: t.text },
+  todayTrick: { fontSize: 13, color: t.textSub, lineHeight: 20, marginTop: 6 },
   todayExampleBox: {
-    backgroundColor: '#fff',
+    backgroundColor: t.card,
     borderRadius: 10,
     padding: 10,
     marginTop: 10,
     borderWidth: 1,
-    borderColor: '#fde68a',
+    borderColor: t.warningBorder,
   },
   todayExampleLabel: {
     fontSize: 10,
-    fontWeight: '800',
-    color: '#b45309',
-    textTransform: 'uppercase',
+    fontWeight: '800' as const,
+    color: t.warning,
+    textTransform: 'uppercase' as const,
     letterSpacing: 0.5,
     marginBottom: 3,
   },
-  todayExample: { fontSize: 12, color: '#451a03', lineHeight: 18 },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#111827' },
-  sectionHint: { fontSize: 12, color: '#6b7280', lineHeight: 18, marginTop: 3, marginBottom: 10 },
+  todayExample: { fontSize: 12, color: t.text, lineHeight: 18 },
+  sectionTitle: { fontSize: 17, fontWeight: '700' as const, color: t.text },
+  sectionHint: { fontSize: 12, color: t.textSub, lineHeight: 18, marginTop: 3, marginBottom: 10 },
   chipScroll: { marginBottom: 12, marginHorizontal: -16 },
   chipRow: { paddingHorizontal: 16, gap: 8 },
   filterChip: {
-    backgroundColor: '#fff',
+    backgroundColor: t.card,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: t.border,
     paddingHorizontal: 13,
     paddingVertical: 7,
   },
-  filterText: { fontSize: 12, fontWeight: '600', color: '#4b5563' },
-  filterTextActive: { color: '#fff', fontWeight: '700' },
-  emptyBox: { backgroundColor: '#fff', borderRadius: 14, padding: 20, alignItems: 'center' },
-  emptyText: { fontSize: 13, color: '#6b7280' },
+  filterText: { fontSize: 12, fontWeight: '600' as const, color: t.textSub },
+  filterTextActive: { color: '#fff', fontWeight: '700' as const },
+  emptyBox: { backgroundColor: t.card, borderRadius: 14, padding: 20, alignItems: 'center' as const },
+  emptyText: { fontSize: 13, color: t.textSub },
   card: {
-    backgroundColor: '#fff',
+    backgroundColor: t.card,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: t.border,
     padding: 14,
     marginBottom: 10,
   },
-  cardTop: { flexDirection: 'row', alignItems: 'center', marginBottom: 6, gap: 8 },
+  cardTop: { flexDirection: 'row' as const, alignItems: 'center' as const, marginBottom: 6, gap: 8 },
   subjectDot: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
-  subjectDotText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.3 },
-  topicText: { flex: 1, fontSize: 11, color: '#6b7280', fontWeight: '600' },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: '#111827', lineHeight: 20 },
-  previewText: { fontSize: 12, color: '#9ca3af', marginTop: 4 },
+  subjectDotText: { fontSize: 10, fontWeight: '800' as const, letterSpacing: 0.3 },
+  topicText: { flex: 1, fontSize: 11, color: t.textSub, fontWeight: '600' as const },
+  cardTitle: { fontSize: 15, fontWeight: '700' as const, color: t.text, lineHeight: 20 },
+  previewText: { fontSize: 12, color: t.textMuted, marginTop: 4 },
   cardBody: { marginTop: 8 },
-  trickText: { fontSize: 13, color: '#374151', lineHeight: 20 },
+  trickText: { fontSize: 13, color: t.textSub, lineHeight: 20 },
   exampleBox: {
-    backgroundColor: '#f8fafc',
+    backgroundColor: t.bg,
     borderRadius: 8,
     borderLeftWidth: 3,
     padding: 10,
@@ -249,13 +251,13 @@ const styles = StyleSheet.create({
   },
   exampleLabel: {
     fontSize: 10,
-    fontWeight: '800',
-    color: '#6b7280',
-    textTransform: 'uppercase',
+    fontWeight: '800' as const,
+    color: t.textSub,
+    textTransform: 'uppercase' as const,
     letterSpacing: 0.5,
     marginBottom: 3,
   },
-  exampleText: { fontSize: 12, color: '#1f2937', lineHeight: 18 },
-  footerNote: { flexDirection: 'row', gap: 8, marginTop: 10, paddingHorizontal: 4 },
-  footerText: { flex: 1, fontSize: 11, color: '#6b7280', lineHeight: 17 },
+  exampleText: { fontSize: 12, color: t.text, lineHeight: 18 },
+  footerNote: { flexDirection: 'row' as const, gap: 8, marginTop: 10, paddingHorizontal: 4 },
+  footerText: { flex: 1, fontSize: 11, color: t.textSub, lineHeight: 17 },
 });

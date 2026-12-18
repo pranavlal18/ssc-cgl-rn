@@ -2,13 +2,13 @@ import React, { useMemo } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   FlatList,
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../../../store/useAppStore';
+import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { getQuestionByQid } from '../../../lib/data';
 
 interface BookmarkRow {
@@ -23,6 +23,8 @@ export default function BookmarksScreen() {
   const bookmarks = useAppStore(s => s.bookmarks);
   const removeBookmark = useAppStore(s => s.removeBookmark);
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const rows = useMemo<BookmarkRow[]>(() => {
     const out: BookmarkRow[] = [];
@@ -105,14 +107,14 @@ export default function BookmarksScreen() {
               accessibilityLabel="Remove bookmark"
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Ionicons name="trash-outline" size={20} color="#dc2626" />
+              <Ionicons name="trash-outline" size={20} color={theme.danger} />
             </TouchableOpacity>
           </View>
         )}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Ionicons name="bookmark-outline" size={48} color="#9ca3af" />
+            <Ionicons name="bookmark-outline" size={48} color={theme.textMuted} />
             <Text style={styles.emptyText}>No bookmarks yet</Text>
             <Text style={styles.emptySub}>
               Tap the Bookmark button on any practice question to save it here for later revision.
@@ -124,25 +126,25 @@ export default function BookmarksScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   header: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
-  title: { fontSize: 22, fontWeight: '700', color: '#111827' },
-  subtitle: { fontSize: 13, color: '#6b7280', marginTop: 4 },
-  practiceAllBtn: { marginHorizontal: 16, marginBottom: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#2563eb', paddingVertical: 13, borderRadius: 12 },
-  practiceAllText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  title: { fontSize: 22, fontWeight: '700' as const, color: t.text },
+  subtitle: { fontSize: 13, color: t.textSub, marginTop: 4 },
+  practiceAllBtn: { marginHorizontal: 16, marginBottom: 6, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: t.primary, paddingVertical: 13, borderRadius: 12 },
+  practiceAllText: { fontSize: 15, fontWeight: '700' as const, color: '#fff' },
   listContent: { padding: 16, paddingBottom: 40 },
-  card: { flexDirection: 'row', alignItems: 'stretch', backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb', overflow: 'hidden' },
+  card: { flexDirection: 'row' as const, alignItems: 'stretch' as const, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, overflow: 'hidden' as const },
   cardMain: { flex: 1, padding: 14 },
   metaRow: { marginBottom: 6 },
-  topic: { fontSize: 13, fontWeight: '700', color: '#2563eb' },
-  chapter: { fontSize: 12, color: '#6b7280', marginTop: 1 },
-  question: { fontSize: 14, color: '#1f2937', lineHeight: 20 },
-  answer: { fontSize: 12, color: '#065f46', marginTop: 6, fontWeight: '600' },
-  practiceHint: { fontSize: 11, fontWeight: '600', color: '#2563eb', marginTop: 8 },
-  removeBtn: { width: 46, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderLeftColor: '#f3f4f6', backgroundColor: '#fffafa' },
+  topic: { fontSize: 13, fontWeight: '700' as const, color: t.primary },
+  chapter: { fontSize: 12, color: t.textSub, marginTop: 1 },
+  question: { fontSize: 14, color: t.text, lineHeight: 20 },
+  answer: { fontSize: 12, color: t.success, marginTop: 6, fontWeight: '600' as const },
+  practiceHint: { fontSize: 11, fontWeight: '600' as const, color: t.primary, marginTop: 8 },
+  removeBtn: { width: 46, alignItems: 'center' as const, justifyContent: 'center' as const, borderLeftWidth: 1, borderLeftColor: t.borderSubtle, backgroundColor: t.dangerSoft },
   separator: { height: 10 },
-  emptyState: { alignItems: 'center', padding: 40 },
-  emptyText: { fontSize: 18, fontWeight: '600', color: '#111827', marginTop: 12 },
-  emptySub: { fontSize: 13, color: '#6b7280', marginTop: 4, textAlign: 'center', lineHeight: 19 },
+  emptyState: { alignItems: 'center' as const, padding: 40 },
+  emptyText: { fontSize: 18, fontWeight: '600' as const, color: t.text, marginTop: 12 },
+  emptySub: { fontSize: 13, color: t.textSub, marginTop: 4, textAlign: 'center' as const, lineHeight: 19 },
 });

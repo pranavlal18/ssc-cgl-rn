@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
@@ -15,12 +14,15 @@ import {
   NoteBlock,
 } from '@/lib/notes';
 import { param } from '@/lib/utils';
+import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 
 export default function MasterNoteReaderScreen() {
   const params = useLocalSearchParams<{ subjectId?: string; chapterId?: string }>();
   const subjectId = param(params.subjectId);
   const chapterId = param(params.chapterId);
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const note = useMemo(() => getMasterNote(subjectId, chapterId), [subjectId, chapterId]);
 
@@ -49,7 +51,7 @@ export default function MasterNoteReaderScreen() {
               </Text>
             </View>
             <View style={styles.badgeNeutral}>
-              <Ionicons name="time-outline" size={13} color="#4b5563" />
+              <Ionicons name="time-outline" size={13} color={theme.textSub} />
               <Text style={styles.badgeNeutralText}>{note.readTimeMin} min read</Text>
             </View>
           </View>
@@ -78,6 +80,8 @@ export default function MasterNoteReaderScreen() {
 }
 
 function NoteBlockView({ block }: { block: NoteBlock }) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   if (block.type === 'section') {
     return (
       <View style={styles.block}>
@@ -129,52 +133,52 @@ function NoteBlockView({ block }: { block: NoteBlock }) {
         <Ionicons
           name={isTip ? 'bulb' : 'sparkles'}
           size={18}
-          color={isTip ? '#b45309' : '#047857'}
+          color={isTip ? theme.warning : theme.success}
         />
-        <Text style={[styles.calloutTitle, { color: isTip ? '#92400e' : '#065f46' }]}>
+        <Text style={[styles.calloutTitle, { color: isTip ? theme.warning : theme.success }]}>
           {block.title}
         </Text>
       </View>
-      <Text style={[styles.calloutBody, { color: isTip ? '#78350f' : '#064e3b' }]}>
+      <Text style={[styles.calloutBody, { color: theme.text }]}>
         {block.body}
       </Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 48 },
   hero: { marginBottom: 16 },
-  title: { fontSize: 22, fontWeight: '700', color: '#111827', lineHeight: 29 },
-  subtitle: { fontSize: 13, color: '#6b7280', marginTop: 4 },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+  title: { fontSize: 22, fontWeight: '700' as const, color: t.text, lineHeight: 29 },
+  subtitle: { fontSize: 13, color: t.textSub, marginTop: 4 },
+  badgeRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, marginTop: 10 },
   badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  badgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
-  badgeNeutral: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#f3f4f6', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  badgeNeutralText: { fontSize: 11, fontWeight: '600', color: '#4b5563' },
-  block: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e5e7eb', padding: 16, marginBottom: 12 },
-  heading: { fontSize: 16, fontWeight: '700', color: '#111827', marginBottom: 10 },
-  paragraph: { fontSize: 14, color: '#374151', lineHeight: 21 },
-  factRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginBottom: 8 },
-  bulletDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#7c3aed', marginTop: 7 },
-  factText: { flex: 1, fontSize: 14, color: '#374151', lineHeight: 21 },
-  table: { borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: '#e5e7eb' },
-  tableHeaderRow: { flexDirection: 'row', backgroundColor: '#f3f4f6', paddingVertical: 9, paddingHorizontal: 10 },
-  tableHeaderCell: { fontSize: 12, fontWeight: '700', color: '#374151' },
-  tableRow: { flexDirection: 'row', paddingVertical: 9, paddingHorizontal: 10, borderTopWidth: 1, borderTopColor: '#f3f4f6' },
-  tableRowAlt: { backgroundColor: '#fafafa' },
-  tableCell: { fontSize: 13, color: '#374151', lineHeight: 18 },
-  tableCellAnswer: { fontSize: 13, color: '#065f46', fontWeight: '600', lineHeight: 18 },
+  badgeText: { fontSize: 10, fontWeight: '800' as const, letterSpacing: 0.4 },
+  badgeNeutral: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, backgroundColor: t.elevated, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  badgeNeutralText: { fontSize: 11, fontWeight: '600' as const, color: t.textSub },
+  block: { backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.border, padding: 16, marginBottom: 12 },
+  heading: { fontSize: 16, fontWeight: '700' as const, color: t.text, marginBottom: 10 },
+  paragraph: { fontSize: 14, color: t.textSub, lineHeight: 21 },
+  factRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: 9, marginBottom: 8 },
+  bulletDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: t.purple, marginTop: 7 },
+  factText: { flex: 1, fontSize: 14, color: t.textSub, lineHeight: 21 },
+  table: { borderRadius: 10, overflow: 'hidden' as const, borderWidth: 1, borderColor: t.border },
+  tableHeaderRow: { flexDirection: 'row' as const, backgroundColor: t.elevated, paddingVertical: 9, paddingHorizontal: 10 },
+  tableHeaderCell: { fontSize: 12, fontWeight: '700' as const, color: t.text },
+  tableRow: { flexDirection: 'row' as const, paddingVertical: 9, paddingHorizontal: 10, borderTopWidth: 1, borderTopColor: t.borderSubtle },
+  tableRowAlt: { backgroundColor: t.cardAlt },
+  tableCell: { fontSize: 13, color: t.textSub, lineHeight: 18 },
+  tableCellAnswer: { fontSize: 13, color: t.success, fontWeight: '600' as const, lineHeight: 18 },
   cellLeft: { flex: 3, paddingRight: 8 },
   cellRight: { flex: 2 },
   callout: { borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: 1 },
-  calloutTip: { backgroundColor: '#fffbeb', borderColor: '#fde68a' },
-  calloutSuccess: { backgroundColor: '#ecfdf5', borderColor: '#a7f3d0' },
-  calloutHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
-  calloutTitle: { fontSize: 14, fontWeight: '700' },
+  calloutTip: { backgroundColor: t.warningSoft, borderColor: t.warningBorder },
+  calloutSuccess: { backgroundColor: t.successSoft, borderColor: t.successBorder },
+  calloutHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, marginBottom: 6 },
+  calloutTitle: { fontSize: 14, fontWeight: '700' as const },
   calloutBody: { fontSize: 13, lineHeight: 20 },
-  practiceBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#2563eb', borderRadius: 12, paddingVertical: 14, marginTop: 4 },
-  practiceBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
-  error: { textAlign: 'center', marginTop: 40, color: '#ef4444' },
+  practiceBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: t.primary, borderRadius: 12, paddingVertical: 14, marginTop: 4 },
+  practiceBtnText: { fontSize: 15, fontWeight: '700' as const, color: '#fff' },
+  error: { textAlign: 'center' as const, marginTop: 40, color: t.danger },
 });

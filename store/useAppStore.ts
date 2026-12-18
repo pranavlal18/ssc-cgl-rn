@@ -549,7 +549,7 @@ export const useAppStore = create<AppState>()(
         return {
           ...current,
           darkMode: typeof p.darkMode === 'boolean' ? p.darkMode : current.darkMode,
-          language: p.language === 'hi' ? 'hi' : 'en',
+          language: 'en',
           bookmarks,
           mistakes,
           completedSets,

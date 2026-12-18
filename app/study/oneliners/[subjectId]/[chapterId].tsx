@@ -2,17 +2,18 @@ import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   FlatList,
 } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { getOnelinerChapter, getOnelinerSubject } from '@/lib/data';
+import { AppTheme, useThemedStyles } from '@/lib/theme';
 import { formatNumber, param } from '@/lib/utils';
 
 export default function OneLinerReaderScreen() {
   const params = useLocalSearchParams<{ subjectId?: string; chapterId?: string }>();
   const subjectId = param(params.subjectId);
   const chapterId = param(params.chapterId);
+  const styles = useThemedStyles(createStyles);
   const subject = getOnelinerSubject(subjectId);
   const chapter = getOnelinerChapter(subjectId, chapterId);
 
@@ -61,21 +62,21 @@ export default function OneLinerReaderScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
   header: { paddingBottom: 14 },
-  chapterTitle: { fontSize: 20, fontWeight: '700', color: '#111827' },
-  chapterSub: { fontSize: 13, color: '#6b7280', marginTop: 4 },
-  itemRow: { flexDirection: 'row', alignItems: 'flex-start', backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb', padding: 12 },
-  numBadge: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#ecfdf5', alignItems: 'center', justifyContent: 'center', marginRight: 10, marginTop: 1 },
-  numText: { fontSize: 11, fontWeight: '700', color: '#059669' },
+  chapterTitle: { fontSize: 20, fontWeight: '700' as const, color: t.text },
+  chapterSub: { fontSize: 13, color: t.textSub, marginTop: 4 },
+  itemRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 12 },
+  numBadge: { width: 26, height: 26, borderRadius: 13, backgroundColor: t.successSoft, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 10, marginTop: 1 },
+  numText: { fontSize: 11, fontWeight: '700' as const, color: t.success },
   itemBody: { flex: 1 },
-  question: { fontSize: 14, fontWeight: '600', color: '#111827', lineHeight: 20 },
-  answerRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 6 },
-  answerBar: { width: 3, borderRadius: 2, backgroundColor: '#059669', marginRight: 8, alignSelf: 'stretch' },
-  answer: { flex: 1, fontSize: 13, color: '#065f46', lineHeight: 19 },
+  question: { fontSize: 14, fontWeight: '600' as const, color: t.text, lineHeight: 20 },
+  answerRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, marginTop: 6 },
+  answerBar: { width: 3, borderRadius: 2, backgroundColor: t.success, marginRight: 8, alignSelf: 'stretch' as const },
+  answer: { flex: 1, fontSize: 13, color: t.success, lineHeight: 19 },
   separator: { height: 8 },
-  empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af' },
-  error: { textAlign: 'center', marginTop: 40, color: '#ef4444' },
+  empty: { textAlign: 'center' as const, marginTop: 40, color: t.textMuted },
+  error: { textAlign: 'center' as const, marginTop: 40, color: t.danger },
 });

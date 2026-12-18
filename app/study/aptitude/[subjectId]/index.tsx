@@ -2,7 +2,6 @@ import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
@@ -13,12 +12,15 @@ import {
   countAptitudeSubject,
   getAptitudeSubject,
 } from '@/lib/data';
+import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { formatNumber, param } from '@/lib/utils';
 
 export default function AptitudeSubjectScreen() {
   const params = useLocalSearchParams<{ subjectId?: string }>();
   const subjectId = param(params.subjectId);
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const subject = getAptitudeSubject(subjectId);
 
   if (!subject) {
@@ -39,7 +41,7 @@ export default function AptitudeSubjectScreen() {
             <Ionicons
               name={subject.id === 'quant' ? 'calculator' : 'git-network'}
               size={28}
-              color="#d97706"
+              color={theme.warning}
             />
           </View>
           <View style={styles.subjectInfo}>
@@ -72,7 +74,7 @@ export default function AptitudeSubjectScreen() {
                   {ch.types.length} Types · {formatNumber(countAptitudeChapter(ch))} Questions
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={22} color="#9ca3af" />
+              <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
             </TouchableOpacity>
           ))}
           {subject.chapters.length === 0 && <Text style={styles.empty}>No chapters</Text>}
@@ -82,21 +84,21 @@ export default function AptitudeSubjectScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingBottom: 16 },
-  subjectIcon: { width: 52, height: 52, borderRadius: 14, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  header: { flexDirection: 'row' as const, alignItems: 'center' as const, paddingBottom: 16 },
+  subjectIcon: { width: 52, height: 52, borderRadius: 14, backgroundColor: t.warningSoft, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
   subjectInfo: { flex: 1 },
-  subjectTitle: { fontSize: 20, fontWeight: '700', color: '#111827' },
-  subjectSub: { fontSize: 13, color: '#6b7280', marginTop: 3 },
+  subjectTitle: { fontSize: 20, fontWeight: '700' as const, color: t.text },
+  subjectSub: { fontSize: 13, color: t.textSub, marginTop: 3 },
   chaptersList: { gap: 8 },
-  chapterCard: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  chapterLeft: { width: 38, height: 38, borderRadius: 10, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  chapterCard: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border },
+  chapterLeft: { width: 38, height: 38, borderRadius: 10, backgroundColor: t.warningSoft, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
   chapterEmoji: { fontSize: 18 },
   chapterCenter: { flex: 1 },
-  chapterTitle: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  chapterSub: { fontSize: 12, color: '#6b7280', marginTop: 3 },
-  empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af' },
-  error: { textAlign: 'center', marginTop: 40, color: '#ef4444' },
+  chapterTitle: { fontSize: 15, fontWeight: '600' as const, color: t.text },
+  chapterSub: { fontSize: 12, color: t.textSub, marginTop: 3 },
+  empty: { textAlign: 'center' as const, marginTop: 40, color: t.textMuted },
+  error: { textAlign: 'center' as const, marginTop: 40, color: t.danger },
 });

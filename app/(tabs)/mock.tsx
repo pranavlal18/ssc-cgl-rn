@@ -2,7 +2,6 @@ import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
@@ -10,16 +9,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { DATA, getPyqPaperCount } from '../../lib/data';
 import { FULL_MOCK_TESTS, MOCK_TESTS } from '../../lib/mock';
+import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 
 export default function MockScreen() {
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const pyqExams = DATA.pyq.exams.filter(e => getPyqPaperCount(e.id) > 0);
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.infoCard}>
         <View style={styles.infoHeader}>
-          <Ionicons name="information-circle" size={20} color="#b91c1c" />
+          <Ionicons name="information-circle" size={20} color={theme.danger} />
           <Text style={styles.infoTitle}>Mock Test Rules</Text>
         </View>
         <Text style={styles.infoDesc}>
@@ -42,13 +44,13 @@ export default function MockScreen() {
           activeOpacity={0.8}
         >
           <View style={[styles.mockIcon, styles.fullMockIcon]}>
-            <Ionicons name="ribbon" size={22} color="#7c3aed" />
+            <Ionicons name="ribbon" size={22} color={theme.purple} />
           </View>
           <View style={styles.cardCenter}>
             <Text style={styles.cardTitle}>{mock.title}</Text>
             <Text style={styles.cardSub}>{mock.description}</Text>
           </View>
-          <Ionicons name="play-circle" size={28} color="#7c3aed" />
+          <Ionicons name="play-circle" size={28} color={theme.purple} />
         </TouchableOpacity>
       ))}
 
@@ -64,13 +66,13 @@ export default function MockScreen() {
           activeOpacity={0.8}
         >
           <View style={styles.mockIcon}>
-            <Ionicons name="trophy" size={22} color="#dc2626" />
+            <Ionicons name="trophy" size={22} color={theme.danger} />
           </View>
           <View style={styles.cardCenter}>
             <Text style={styles.cardTitle}>{mock.title}</Text>
             <Text style={styles.cardSub}>{mock.description}</Text>
           </View>
-          <Ionicons name="play-circle" size={28} color="#2563eb" />
+          <Ionicons name="play-circle" size={28} color={theme.primary} />
         </TouchableOpacity>
       ))}
 
@@ -94,7 +96,7 @@ export default function MockScreen() {
               {exam.category ? `${exam.category} · ` : ''}{getPyqPaperCount(exam.id)} full papers available
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={22} color="#9ca3af" />
+          <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
         </TouchableOpacity>
       ))}
       {pyqExams.length === 0 && (
@@ -104,24 +106,24 @@ export default function MockScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
-  infoCard: { padding: 14, backgroundColor: '#fef2f2', borderRadius: 12, borderWidth: 1, borderColor: '#fecaca', marginBottom: 20 },
-  infoHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
-  infoTitle: { fontSize: 14, fontWeight: '700', color: '#991b1b' },
-  infoDesc: { fontSize: 13, color: '#7f1d1d', lineHeight: 20 },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#111827', marginBottom: 6 },
-  sectionHint: { fontSize: 12, color: '#6b7280', lineHeight: 18, marginBottom: 10 },
+  infoCard: { padding: 14, backgroundColor: t.dangerSoft, borderRadius: 12, borderWidth: 1, borderColor: t.dangerBorder, marginBottom: 20 },
+  infoHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, marginBottom: 6 },
+  infoTitle: { fontSize: 14, fontWeight: '700' as const, color: t.danger },
+  infoDesc: { fontSize: 13, color: t.danger, lineHeight: 20 },
+  sectionTitle: { fontSize: 17, fontWeight: '700' as const, color: t.text, marginBottom: 6 },
+  sectionHint: { fontSize: 12, color: t.textSub, lineHeight: 18, marginBottom: 10 },
   quickTitle: { marginTop: 14 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 20, marginBottom: 10 },
-  viewAll: { fontSize: 14, fontWeight: '600', color: '#2563eb' },
-  card: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb', marginBottom: 8 },
-  mockIcon: { width: 40, height: 40, borderRadius: 10, backgroundColor: '#fef2f2', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  fullMockIcon: { backgroundColor: '#f5f3ff' },
+  sectionHeader: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, marginTop: 20, marginBottom: 10 },
+  viewAll: { fontSize: 14, fontWeight: '600' as const, color: t.primary },
+  card: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, marginBottom: 8 },
+  mockIcon: { width: 40, height: 40, borderRadius: 10, backgroundColor: t.dangerSoft, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
+  fullMockIcon: { backgroundColor: t.purpleSoft },
   emoji: { fontSize: 26, marginRight: 12 },
   cardCenter: { flex: 1 },
-  cardTitle: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  cardSub: { fontSize: 12, color: '#6b7280', marginTop: 2 },
-  empty: { textAlign: 'center', marginTop: 20, color: '#9ca3af' },
+  cardTitle: { fontSize: 15, fontWeight: '600' as const, color: t.text },
+  cardSub: { fontSize: 12, color: t.textSub, marginTop: 2 },
+  empty: { textAlign: 'center' as const, marginTop: 20, color: t.textMuted },
 });

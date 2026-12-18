@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   Alert,
@@ -10,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../../store/useAppStore';
+import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { rankWeakChapters, rankWeakSections, WeakChapter } from '../../lib/stats';
 import {
   getAptitudeChapter,
@@ -63,6 +63,8 @@ export default function WeakAreasScreen() {
   const examHistory = useAppStore(s => s.examHistory);
   const startCustomQuiz = useAppStore(s => s.startCustomQuiz);
   const [showAllChapters, setShowAllChapters] = useState(false);
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const allChapters = useMemo(
     () => rankWeakChapters({ chapterStats, mistakes }, 30),
@@ -112,7 +114,7 @@ export default function WeakAreasScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.noteBox}>
-        <Ionicons name="information-circle-outline" size={18} color="#1e40af" />
+        <Ionicons name="information-circle-outline" size={18} color={theme.primaryText} />
         <Text style={styles.noteText}>
           Ranked from your own answers using accuracy, saved mistakes, recency and chapter coverage.
           Removed mistakes stop counting immediately.
@@ -122,7 +124,7 @@ export default function WeakAreasScreen() {
       {!hasData ? (
         <View style={styles.emptyCard}>
           <View style={styles.emptyIcon}>
-            <Ionicons name="bar-chart-outline" size={34} color="#2563eb" />
+            <Ionicons name="bar-chart-outline" size={34} color={theme.primary} />
           </View>
           <Text style={styles.emptyTitle}>Not enough practice data yet</Text>
           <Text style={styles.emptyText}>
@@ -143,7 +145,7 @@ export default function WeakAreasScreen() {
               onPress={() => router.push('/mock/mock-1')}
               activeOpacity={0.85}
             >
-              <Ionicons name="timer-outline" size={18} color="#2563eb" />
+              <Ionicons name="timer-outline" size={18} color={theme.primary} />
               <Text style={styles.secondaryBtnText}>Try a Quick Mock</Text>
             </TouchableOpacity>
           </View>
@@ -196,7 +198,7 @@ export default function WeakAreasScreen() {
 
           {allChapters.length === 0 ? (
             <View style={styles.hintCard}>
-              <Ionicons name="book-outline" size={22} color="#2563eb" />
+              <Ionicons name="book-outline" size={22} color={theme.primary} />
               <Text style={styles.hintTitle}>No chapter-wise data yet</Text>
               <Text style={styles.hintText}>
                 Answer a few practice or aptitude questions and chapter-wise weak areas will appear
@@ -259,7 +261,7 @@ export default function WeakAreasScreen() {
                   activeOpacity={0.8}
                 >
                   <Text style={styles.practiceBtnText}>Practice this chapter</Text>
-                  <Ionicons name="arrow-forward" size={15} color="#2563eb" />
+                  <Ionicons name="arrow-forward" size={15} color={theme.primary} />
                 </TouchableOpacity>
               </View>
             ))
@@ -277,7 +279,7 @@ export default function WeakAreasScreen() {
               <Ionicons
                 name={showAllChapters ? 'chevron-up' : 'chevron-down'}
                 size={16}
-                color="#2563eb"
+                color={theme.primary}
               />
             </TouchableOpacity>
           )}
@@ -289,7 +291,7 @@ export default function WeakAreasScreen() {
 
           {sections.length === 0 ? (
             <View style={styles.hintCard}>
-              <Ionicons name="reader-outline" size={22} color="#2563eb" />
+              <Ionicons name="reader-outline" size={22} color={theme.primary} />
               <Text style={styles.hintTitle}>No mock or PYQ attempts yet</Text>
               <Text style={styles.hintText}>
                 Take the 100-question Full Mock or a PYQ paper once — section-wise accuracy and
@@ -384,233 +386,233 @@ export default function WeakAreasScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
   noteBox: {
-    flexDirection: 'row',
+    flexDirection: 'row' as const,
     gap: 8,
-    backgroundColor: '#eff6ff',
+    backgroundColor: t.primarySoft,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
+    borderColor: t.primaryBorder,
     padding: 12,
     marginBottom: 14,
   },
-  noteText: { flex: 1, fontSize: 12, color: '#1e40af', lineHeight: 18 },
+  noteText: { flex: 1, fontSize: 12, color: t.primaryText, lineHeight: 18 },
   emptyCard: {
-    backgroundColor: '#fff',
+    backgroundColor: t.card,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: t.border,
     padding: 20,
-    alignItems: 'center',
+    alignItems: 'center' as const,
   },
   emptyIcon: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#eff6ff',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: t.primarySoft,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginBottom: 12,
   },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: '#111827', textAlign: 'center' },
+  emptyTitle: { fontSize: 18, fontWeight: '700' as const, color: t.text, textAlign: 'center' as const },
   emptyText: {
     fontSize: 13,
-    color: '#4b5563',
+    color: t.textSub,
     lineHeight: 20,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     marginTop: 6,
     marginBottom: 16,
   },
-  emptyActions: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
+  emptyActions: { flexDirection: 'row' as const, gap: 10, alignSelf: 'stretch' as const },
   primaryBtn: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 6,
-    backgroundColor: '#2563eb',
+    backgroundColor: t.primary,
     borderRadius: 10,
     paddingVertical: 12,
   },
-  primaryBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  primaryBtnText: { fontSize: 14, fontWeight: '700' as const, color: '#fff' },
   secondaryBtn: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 6,
-    backgroundColor: '#eff6ff',
+    backgroundColor: t.primarySoft,
     borderRadius: 10,
     paddingVertical: 12,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
+    borderColor: t.primaryBorder,
   },
-  secondaryBtnText: { fontSize: 14, fontWeight: '700', color: '#2563eb' },
-  linkText: { fontSize: 13, fontWeight: '600', color: '#2563eb', marginTop: 14 },
+  secondaryBtnText: { fontSize: 14, fontWeight: '700' as const, color: t.primary },
+  linkText: { fontSize: 13, fontWeight: '600' as const, color: t.primary, marginTop: 14 },
   measureBox: {
-    alignSelf: 'stretch',
-    backgroundColor: '#f8fafc',
+    alignSelf: 'stretch' as const,
+    backgroundColor: t.bg,
     borderRadius: 12,
     padding: 12,
     marginTop: 18,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: t.border,
   },
-  measureTitle: { fontSize: 13, fontWeight: '700', color: '#111827', marginBottom: 6 },
-  measureText: { fontSize: 12, color: '#4b5563', lineHeight: 19 },
+  measureTitle: { fontSize: 13, fontWeight: '700' as const, color: t.text, marginBottom: 6 },
+  measureText: { fontSize: 12, color: t.textSub, lineHeight: 19 },
   drillCard: { backgroundColor: '#0f766e', borderRadius: 16, padding: 16, marginBottom: 16 },
-  drillHeader: { flexDirection: 'row', alignItems: 'center' },
+  drillHeader: { flexDirection: 'row' as const, alignItems: 'center' as const },
   drillIcon: {
     width: 42,
     height: 42,
     borderRadius: 12,
     backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginRight: 12,
   },
   drillHeaderText: { flex: 1 },
-  drillTitle: { fontSize: 17, fontWeight: '700', color: '#fff' },
+  drillTitle: { fontSize: 17, fontWeight: '700' as const, color: '#fff' },
   drillSub: { fontSize: 12, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
   drillList: { fontSize: 13, color: '#ccfbf1', marginTop: 10, lineHeight: 19 },
   drillBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 6,
     backgroundColor: '#fff',
     borderRadius: 10,
     paddingVertical: 11,
     marginTop: 12,
   },
-  drillBtnText: { fontSize: 15, fontWeight: '700', color: '#0f766e' },
+  drillBtnText: { fontSize: 15, fontWeight: '700' as const, color: '#0f766e' },
   sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
+    flexDirection: 'row' as const,
+    alignItems: 'baseline' as const,
+    justifyContent: 'space-between' as const,
     marginBottom: 10,
   },
   sectionHeaderSpaced: { marginTop: 20 },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#111827' },
-  sectionCount: { fontSize: 12, color: '#6b7280', fontWeight: '600' },
+  sectionTitle: { fontSize: 17, fontWeight: '700' as const, color: t.text },
+  sectionCount: { fontSize: 12, color: t.textSub, fontWeight: '600' as const },
   chapterCard: {
-    backgroundColor: '#fff',
+    backgroundColor: t.card,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: t.border,
     padding: 14,
     marginBottom: 10,
   },
   sectionCard: {
-    backgroundColor: '#fff',
+    backgroundColor: t.card,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: t.border,
     padding: 14,
     marginBottom: 10,
   },
-  chapterTop: { flexDirection: 'row', alignItems: 'center' },
+  chapterTop: { flexDirection: 'row' as const, alignItems: 'center' as const },
   rankBadge: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#fee2e2',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: t.dangerSoft,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginRight: 10,
   },
-  rankText: { fontSize: 13, fontWeight: '800', color: '#b91c1c' },
+  rankText: { fontSize: 13, fontWeight: '800' as const, color: t.danger },
   sectionIcon: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#ede9fe',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: t.purpleSoft,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginRight: 10,
   },
   chapterTitleWrap: { flex: 1, marginRight: 8 },
-  chapterName: { fontSize: 15, fontWeight: '700', color: '#111827', lineHeight: 20 },
-  chapterTopic: { fontSize: 12, color: '#6b7280', marginTop: 2 },
-  accuracyBox: { alignItems: 'flex-end', minWidth: 62 },
-  accuracyValue: { fontSize: 18, fontWeight: '800' },
-  accuracyLabel: { fontSize: 10, color: '#6b7280', marginTop: 1 },
-  chapterMeta: { fontSize: 12, color: '#6b7280', marginTop: 10, lineHeight: 17 },
+  chapterName: { fontSize: 15, fontWeight: '700' as const, color: t.text, lineHeight: 20 },
+  chapterTopic: { fontSize: 12, color: t.textSub, marginTop: 2 },
+  accuracyBox: { alignItems: 'flex-end' as const, minWidth: 62 },
+  accuracyValue: { fontSize: 18, fontWeight: '800' as const },
+  accuracyLabel: { fontSize: 10, color: t.textSub, marginTop: 1 },
+  chapterMeta: { fontSize: 12, color: t.textSub, marginTop: 10, lineHeight: 17 },
   coverageTrack: {
     height: 6,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: t.elevated,
     borderRadius: 3,
-    overflow: 'hidden',
+    overflow: 'hidden' as const,
     marginTop: 6,
   },
-  coverageFill: { height: '100%', backgroundColor: '#f97316', borderRadius: 3 },
-  sectionFill: { backgroundColor: '#7c3aed' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  coverageFill: { height: '100%' as const, backgroundColor: '#f97316', borderRadius: 3 },
+  sectionFill: { backgroundColor: t.purple },
+  chipRow: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 6, marginTop: 10 },
   chip: {
-    backgroundColor: '#fef3c7',
+    backgroundColor: t.warningSoft,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
-  chipText: { fontSize: 11, fontWeight: '600', color: '#92400e' },
+  chipText: { fontSize: 11, fontWeight: '600' as const, color: t.warning },
   practiceBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 6,
-    backgroundColor: '#eff6ff',
+    backgroundColor: t.primarySoft,
     borderRadius: 10,
     paddingVertical: 10,
     marginTop: 12,
   },
-  practiceBtnText: { fontSize: 13, fontWeight: '700', color: '#2563eb' },
+  practiceBtnText: { fontSize: 13, fontWeight: '700' as const, color: t.primary },
   showAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     gap: 4,
     paddingVertical: 8,
     marginBottom: 4,
   },
-  showAllText: { fontSize: 13, fontWeight: '600', color: '#2563eb' },
+  showAllText: { fontSize: 13, fontWeight: '600' as const, color: t.primary },
   hintCard: {
-    backgroundColor: '#fff',
+    backgroundColor: t.card,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: t.border,
     padding: 16,
-    alignItems: 'center',
+    alignItems: 'center' as const,
     marginBottom: 10,
   },
-  hintTitle: { fontSize: 15, fontWeight: '700', color: '#111827', marginTop: 8 },
+  hintTitle: { fontSize: 15, fontWeight: '700' as const, color: t.text, marginTop: 8 },
   hintText: {
     fontSize: 13,
-    color: '#6b7280',
+    color: t.textSub,
     lineHeight: 19,
-    textAlign: 'center',
+    textAlign: 'center' as const,
     marginTop: 4,
   },
-  hintActions: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  hintActions: { flexDirection: 'row' as const, gap: 10, marginTop: 12 },
   smallPrimary: {
-    backgroundColor: '#2563eb',
+    backgroundColor: t.primary,
     borderRadius: 10,
     paddingHorizontal: 16,
     paddingVertical: 10,
     marginTop: 12,
   },
-  smallPrimaryText: { fontSize: 13, fontWeight: '700', color: '#fff' },
+  smallPrimaryText: { fontSize: 13, fontWeight: '700' as const, color: '#fff' },
   smallSecondary: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: t.primarySoft,
     borderRadius: 10,
     paddingHorizontal: 16,
     paddingVertical: 10,
     marginTop: 12,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
+    borderColor: t.primaryBorder,
   },
-  smallSecondaryText: { fontSize: 13, fontWeight: '700', color: '#2563eb' },
-  moreNote: { fontSize: 12, color: '#9ca3af', textAlign: 'center', marginTop: 2 },
+  smallSecondaryText: { fontSize: 13, fontWeight: '700' as const, color: t.primary },
+  moreNote: { fontSize: 12, color: t.textMuted, textAlign: 'center' as const, marginTop: 2 },
 });

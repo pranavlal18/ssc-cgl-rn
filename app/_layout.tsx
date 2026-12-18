@@ -1,21 +1,23 @@
 import { Stack } from 'expo-router';
 import { Providers } from '../components/Providers';
+import { useTheme } from '../lib/theme';
 
 export const unstable_settings = {
   initialRouteName: '(tabs)',
 };
 
 export default function RootLayout() {
+  const theme = useTheme();
   return (
     <Providers>
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: '#2563eb' },
-          headerTintColor: '#fff',
+          headerStyle: { backgroundColor: theme.headerBg },
+          headerTintColor: theme.headerText,
           headerTitleStyle: { fontWeight: '700', fontSize: 18 },
           headerBackButtonDisplayMode: 'minimal',
           headerShadowVisible: false,
-          contentStyle: { backgroundColor: '#f8fafc' },
+          contentStyle: { backgroundColor: theme.bg },
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />

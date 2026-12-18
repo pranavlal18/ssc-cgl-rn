@@ -2,13 +2,13 @@ import React, { useMemo } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../../store/useAppStore';
+import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { rankWeakChapters, rankWeakSections } from '../../lib/stats';
 import { TRICKS, getTodayFocus } from '../../lib/strategy';
 import { getTodayISO } from '../../lib/utils';
@@ -32,6 +32,8 @@ export default function ImproveScreen() {
   const examProfile = useAppStore(s => s.examProfile);
   const focusDone = useAppStore(s => s.focusDone);
   const dailyQuizDone = useAppStore(s => s.dailyQuizDone);
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const today = getTodayISO();
 
   const weakChapters = useMemo(
@@ -135,14 +137,14 @@ export default function ImproveScreen() {
               <Text style={styles.cardTitle}>{card.title}</Text>
               <Text style={styles.cardSub}>{card.subtitle}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={22} color="#9ca3af" />
+            <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
           </TouchableOpacity>
         ))}
       </View>
 
       <View style={styles.infoCard}>
         <View style={styles.infoHeader}>
-          <Ionicons name="shield-checkmark-outline" size={18} color="#1e40af" />
+          <Ionicons name="shield-checkmark-outline" size={18} color={theme.primaryText} />
           <Text style={styles.infoTitle}>Private by design</Text>
         </View>
         <Text style={styles.infoText}>
@@ -155,22 +157,22 @@ export default function ImproveScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
-  hero: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0f766e', borderRadius: 16, padding: 16, marginBottom: 16 },
-  heroIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  hero: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: '#0f766e', borderRadius: 16, padding: 16, marginBottom: 16 },
+  heroIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
   heroText: { flex: 1 },
-  heroTitle: { fontSize: 18, fontWeight: '700', color: '#fff' },
+  heroTitle: { fontSize: 18, fontWeight: '700' as const, color: '#fff' },
   heroSub: { fontSize: 13, color: 'rgba(255,255,255,0.88)', marginTop: 3, lineHeight: 18 },
   cards: { gap: 10, marginBottom: 16 },
-  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#e5e7eb' },
-  cardIcon: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  card: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: t.card, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: t.border },
+  cardIcon: { width: 46, height: 46, borderRadius: 12, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
   cardBody: { flex: 1, marginRight: 8 },
-  cardTitle: { fontSize: 16, fontWeight: '700', color: '#111827' },
-  cardSub: { fontSize: 12, color: '#6b7280', marginTop: 3, lineHeight: 17 },
-  infoCard: { backgroundColor: '#eff6ff', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#bfdbfe' },
-  infoHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
-  infoTitle: { fontSize: 13, fontWeight: '700', color: '#1e3a8a' },
-  infoText: { fontSize: 12, color: '#1e40af', lineHeight: 18 },
+  cardTitle: { fontSize: 16, fontWeight: '700' as const, color: t.text },
+  cardSub: { fontSize: 12, color: t.textSub, marginTop: 3, lineHeight: 17 },
+  infoCard: { backgroundColor: t.primarySoft, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: t.primaryBorder },
+  infoHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, marginBottom: 6 },
+  infoTitle: { fontSize: 13, fontWeight: '700' as const, color: t.primaryText },
+  infoText: { fontSize: 12, color: t.primaryText, lineHeight: 18 },
 });

@@ -2,7 +2,6 @@ import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
@@ -10,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import { DATA, getTopicQuestionCount } from '../lib/data';
+import { AppTheme, useTheme, useThemedStyles } from '../lib/theme';
 import { formatNumber } from '../lib/utils';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -32,6 +32,8 @@ const MODES: { icon: IconName; color: string; title: string; body: string }[] = 
 
 export default function AboutScreen() {
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const totalQuestions = DATA.bank.topics.reduce((sum, t) => sum + getTopicQuestionCount(t), 0);
   const totalChapters = DATA.bank.topics.reduce((sum, t) => sum + t.chapters.length, 0);
@@ -100,7 +102,7 @@ export default function AboutScreen() {
       </View>
 
       <TouchableOpacity style={styles.linkBtn} onPress={() => router.push('/settings')}>
-        <Ionicons name="settings-outline" size={18} color="#2563eb" />
+        <Ionicons name="settings-outline" size={18} color={theme.primary} />
         <Text style={styles.linkBtnText}>Open Settings</Text>
       </TouchableOpacity>
 
@@ -109,24 +111,24 @@ export default function AboutScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 48 },
-  hero: { alignItems: 'center', marginBottom: 20, marginTop: 8 },
-  logoCircle: { width: 84, height: 84, borderRadius: 24, backgroundColor: '#2563eb', alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  appName: { fontSize: 26, fontWeight: '800', color: '#111827' },
-  version: { fontSize: 13, fontWeight: '600', color: '#2563eb', marginTop: 2 },
-  tagline: { fontSize: 14, color: '#6b7280', textAlign: 'center', marginTop: 8, lineHeight: 20, paddingHorizontal: 12 },
-  card: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#e5e7eb', padding: 16, marginBottom: 14 },
-  cardTitle: { fontSize: 16, fontWeight: '700', color: '#111827', marginBottom: 10 },
-  bullet: { fontSize: 13, color: '#374151', lineHeight: 21 },
-  ruleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 7 },
+  hero: { alignItems: 'center' as const, marginBottom: 20, marginTop: 8 },
+  logoCircle: { width: 84, height: 84, borderRadius: 24, backgroundColor: t.primary, alignItems: 'center' as const, justifyContent: 'center' as const, marginBottom: 12 },
+  appName: { fontSize: 26, fontWeight: '800' as const, color: t.text },
+  version: { fontSize: 13, fontWeight: '600' as const, color: t.primary, marginTop: 2 },
+  tagline: { fontSize: 14, color: t.textSub, textAlign: 'center' as const, marginTop: 8, lineHeight: 20, paddingHorizontal: 12 },
+  card: { backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 16, marginBottom: 14 },
+  cardTitle: { fontSize: 16, fontWeight: '700' as const, color: t.text, marginBottom: 10 },
+  bullet: { fontSize: 13, color: t.textSub, lineHeight: 21 },
+  ruleRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: 10, paddingVertical: 7 },
   ruleTextWrap: { flex: 1 },
-  ruleTitle: { fontSize: 14, fontWeight: '600', color: '#111827' },
-  ruleBody: { fontSize: 13, color: '#6b7280', lineHeight: 19, marginTop: 1 },
-  footnote: { fontSize: 12, color: '#6b7280', lineHeight: 18, marginTop: 10, backgroundColor: '#f8fafc', padding: 10, borderRadius: 8 },
-  paragraph: { fontSize: 13, color: '#374151', lineHeight: 20, marginBottom: 8 },
-  linkBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#eff6ff', borderRadius: 12, paddingVertical: 13, borderWidth: 1, borderColor: '#bfdbfe' },
-  linkBtnText: { fontSize: 15, fontWeight: '700', color: '#2563eb' },
-  copyright: { fontSize: 12, color: '#9ca3af', textAlign: 'center', marginTop: 18, lineHeight: 18 },
+  ruleTitle: { fontSize: 14, fontWeight: '600' as const, color: t.text },
+  ruleBody: { fontSize: 13, color: t.textSub, lineHeight: 19, marginTop: 1 },
+  footnote: { fontSize: 12, color: t.textSub, lineHeight: 18, marginTop: 10, backgroundColor: t.bg, padding: 10, borderRadius: 8 },
+  paragraph: { fontSize: 13, color: t.textSub, lineHeight: 20, marginBottom: 8 },
+  linkBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: t.primarySoft, borderRadius: 12, paddingVertical: 13, borderWidth: 1, borderColor: t.primaryBorder },
+  linkBtnText: { fontSize: 15, fontWeight: '700' as const, color: t.primary },
+  copyright: { fontSize: 12, color: t.textMuted, textAlign: 'center' as const, marginTop: 18, lineHeight: 18 },
 });

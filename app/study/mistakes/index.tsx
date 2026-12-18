@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   FlatList,
   TouchableOpacity,
   ScrollView,
@@ -11,6 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../../../store/useAppStore';
+import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { getQuestionByQid } from '../../../lib/data';
 
 interface MistakeRow {
@@ -33,6 +33,8 @@ export default function MistakesScreen() {
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Record<string, true>>({});
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const rows = useMemo<MistakeRow[]>(() => {
     const out: MistakeRow[] = [];
@@ -237,7 +239,7 @@ export default function MistakesScreen() {
             disabled={filtered.length === 0}
             activeOpacity={0.8}
           >
-            <Ionicons name="checkbox-outline" size={16} color="#2563eb" />
+            <Ionicons name="checkbox-outline" size={16} color={theme.primary} />
             <Text style={styles.selectionActionText}>Select all shown ({filtered.length})</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -246,7 +248,7 @@ export default function MistakesScreen() {
             disabled={selectedCount === 0}
             activeOpacity={0.8}
           >
-            <Ionicons name="square-outline" size={16} color="#6b7280" />
+            <Ionicons name="square-outline" size={16} color={theme.textSub} />
             <Text style={[styles.selectionActionText, styles.selectionClearText]}>Clear</Text>
           </TouchableOpacity>
         </View>
@@ -287,11 +289,11 @@ export default function MistakesScreen() {
                     <Ionicons
                       name={isSelected ? 'checkbox' : 'square-outline'}
                       size={24}
-                      color={isSelected ? '#2563eb' : '#9ca3af'}
+                      color={isSelected ? theme.primary : theme.textMuted}
                     />
                   ) : null}
                   <View style={styles.mistakeCount}>
-                    <Ionicons name="alert-circle" size={14} color="#dc2626" />
+                    <Ionicons name="alert-circle" size={14} color={theme.danger} />
                     <Text style={styles.mistakeCountText}>{item.count}x wrong</Text>
                   </View>
                 </View>
@@ -307,7 +309,7 @@ export default function MistakesScreen() {
         }}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Ionicons name="checkmark-circle" size={48} color="#059669" />
+            <Ionicons name="checkmark-circle" size={48} color={theme.success} />
             <Text style={styles.emptyText}>
               {rows.length > 0 && !selecting && activeTopic ? 'No mistakes in this topic' : 'No mistakes yet!'}
             </Text>
@@ -337,48 +339,48 @@ export default function MistakesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   header: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
-  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  headerTop: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, gap: 12 },
   headerText: { flex: 1 },
-  title: { fontSize: 22, fontWeight: '700', color: '#111827' },
-  subtitle: { fontSize: 13, color: '#6b7280', marginTop: 4 },
-  selectBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: '#bfdbfe', backgroundColor: '#eff6ff' },
-  selectBtnActive: { backgroundColor: '#f3f4f6', borderColor: '#d1d5db' },
-  selectBtnText: { fontSize: 13, fontWeight: '700', color: '#2563eb' },
-  selectBtnTextActive: { color: '#374151' },
+  title: { fontSize: 22, fontWeight: '700' as const, color: t.text },
+  subtitle: { fontSize: 13, color: t.textSub, marginTop: 4 },
+  selectBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: t.primaryBorder, backgroundColor: t.primarySoft },
+  selectBtnActive: { backgroundColor: t.elevated, borderColor: t.border },
+  selectBtnText: { fontSize: 13, fontWeight: '700' as const, color: t.primary },
+  selectBtnTextActive: { color: t.text },
   filterSection: { paddingBottom: 8 },
-  filterTitle: { fontSize: 12, fontWeight: '700', color: '#6b7280', paddingHorizontal: 16, marginBottom: 6 },
+  filterTitle: { fontSize: 12, fontWeight: '700' as const, color: t.textSub, paddingHorizontal: 16, marginBottom: 6 },
   filterScroll: { gap: 8, paddingHorizontal: 16 },
-  filterChip: { paddingHorizontal: 14, paddingVertical: 7, backgroundColor: '#fff', borderRadius: 18, borderWidth: 1, borderColor: '#e5e7eb' },
-  filterChipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  filterChipText: { fontSize: 13, fontWeight: '600', color: '#374151' },
+  filterChip: { paddingHorizontal: 14, paddingVertical: 7, backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.border },
+  filterChipActive: { backgroundColor: t.primary, borderColor: t.primary },
+  filterChipText: { fontSize: 13, fontWeight: '600' as const, color: t.textSub },
   filterChipTextActive: { color: '#fff' },
-  selectionBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4 },
-  selectionAction: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e5e7eb' },
-  selectionActionText: { fontSize: 12, fontWeight: '700', color: '#2563eb' },
-  selectionClearText: { color: '#6b7280' },
-  retestBtn: { marginHorizontal: 16, marginTop: 8, marginBottom: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#dc2626', paddingVertical: 13, borderRadius: 12 },
-  retestBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  selectionBar: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4 },
+  selectionAction: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: t.card, borderWidth: 1, borderColor: t.border },
+  selectionActionText: { fontSize: 12, fontWeight: '700' as const, color: t.primary },
+  selectionClearText: { color: t.textSub },
+  retestBtn: { marginHorizontal: 16, marginTop: 8, marginBottom: 4, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: t.danger, paddingVertical: 13, borderRadius: 12 },
+  retestBtnText: { fontSize: 15, fontWeight: '700' as const, color: '#fff' },
   listContent: { padding: 16, paddingBottom: 40 },
   listContentSelecting: { paddingBottom: 104 },
-  mistakeCard: { backgroundColor: '#fff', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#e5e7eb', marginBottom: 10 },
-  mistakeCardSelected: { borderColor: '#2563eb', backgroundColor: '#eff6ff' },
-  mistakeInfo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
+  mistakeCard: { backgroundColor: t.card, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: t.border, marginBottom: 10 },
+  mistakeCardSelected: { borderColor: t.primary, backgroundColor: t.primarySoft },
+  mistakeInfo: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'flex-start' as const, marginBottom: 8 },
   mistakeMeta: { flex: 1, marginRight: 8 },
-  mistakeRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  mistakeTopic: { fontSize: 13, fontWeight: '700', color: '#2563eb' },
-  mistakeChapter: { fontSize: 12, color: '#6b7280', marginTop: 2 },
-  mistakeCount: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fef2f2', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
-  mistakeCountText: { fontSize: 11, fontWeight: '700', color: '#dc2626' },
-  mistakeQuestion: { fontSize: 14, color: '#1f2937', lineHeight: 20 },
-  retestHint: { fontSize: 11, fontWeight: '600', color: '#2563eb', marginTop: 8 },
-  emptyState: { alignItems: 'center', padding: 40 },
-  emptyText: { fontSize: 18, fontWeight: '600', color: '#111827', marginTop: 12 },
-  emptySub: { fontSize: 13, color: '#6b7280', marginTop: 4, textAlign: 'center', lineHeight: 19 },
-  bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 12, paddingBottom: 16, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e5e7eb' },
-  removeSelectedBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#dc2626', paddingVertical: 14, borderRadius: 12 },
-  removeSelectedBtnDisabled: { backgroundColor: '#fca5a5' },
-  removeSelectedText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+  mistakeRight: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8 },
+  mistakeTopic: { fontSize: 13, fontWeight: '700' as const, color: t.primary },
+  mistakeChapter: { fontSize: 12, color: t.textSub, marginTop: 2 },
+  mistakeCount: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, backgroundColor: t.dangerSoft, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
+  mistakeCountText: { fontSize: 11, fontWeight: '700' as const, color: t.danger },
+  mistakeQuestion: { fontSize: 14, color: t.text, lineHeight: 20 },
+  retestHint: { fontSize: 11, fontWeight: '600' as const, color: t.primary, marginTop: 8 },
+  emptyState: { alignItems: 'center' as const, padding: 40 },
+  emptyText: { fontSize: 18, fontWeight: '600' as const, color: t.text, marginTop: 12 },
+  emptySub: { fontSize: 13, color: t.textSub, marginTop: 4, textAlign: 'center' as const, lineHeight: 19 },
+  bottomBar: { position: 'absolute' as const, left: 0, right: 0, bottom: 0, padding: 12, paddingBottom: 16, backgroundColor: t.card, borderTopWidth: 1, borderTopColor: t.border },
+  removeSelectedBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: t.danger, paddingVertical: 14, borderRadius: 12 },
+  removeSelectedBtnDisabled: { backgroundColor: t.dangerBorder, opacity: 0.6 },
+  removeSelectedText: { fontSize: 15, fontWeight: '700' as const, color: '#fff' },
 });

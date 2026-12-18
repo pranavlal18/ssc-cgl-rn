@@ -2,13 +2,13 @@ import React, { useMemo } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../../store/useAppStore';
+import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { flattenCA, getCAData } from '../../lib/caSync';
 import { formatDateISO, formatNumber, getTodayISO } from '../../lib/utils';
 
@@ -37,6 +37,8 @@ export default function HomeScreen() {
   const coins = useAppStore(s => s.coins);
   const dailyQuizDone = useAppStore(s => s.dailyQuizDone);
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const today = getTodayISO();
   const isDailyDone = dailyQuizDone === today;
 
@@ -78,7 +80,7 @@ export default function HomeScreen() {
         activeOpacity={0.85}
       >
         <View style={styles.improveIcon}>
-          <Ionicons name="trending-up" size={26} color="#0f766e" />
+          <Ionicons name="trending-up" size={26} color={theme.teal} />
         </View>
         <View style={styles.dailyText}>
           <Text style={styles.improveTitle}>Improve</Text>
@@ -86,7 +88,7 @@ export default function HomeScreen() {
             Weak areas · Exam pattern · Shortcuts · Today’s focus
           </Text>
         </View>
-        <Ionicons name="chevron-forward" size={24} color="#0f766e" />
+        <Ionicons name="chevron-forward" size={24} color={theme.teal} />
       </TouchableOpacity>
 
       <View style={styles.section}>
@@ -139,35 +141,35 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
-  statRow: { flexDirection: 'row', gap: 12, marginBottom: 16 },
-  statCard: { flex: 1, padding: 16, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  statLabel: { fontSize: 12, color: '#6b7280', marginBottom: 4 },
-  statValue: { fontSize: 20, fontWeight: '700', color: '#111827' },
-  dailyCard: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: '#2563eb', borderRadius: 14, marginBottom: 24 },
-  dailyCardDone: { backgroundColor: '#059669' },
+  statRow: { flexDirection: 'row' as const, gap: 12, marginBottom: 16 },
+  statCard: { flex: 1, padding: 16, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border },
+  statLabel: { fontSize: 12, color: t.textSub, marginBottom: 4 },
+  statValue: { fontSize: 20, fontWeight: '700' as const, color: t.text },
+  dailyCard: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 16, backgroundColor: t.primary, borderRadius: 14, marginBottom: 24 },
+  dailyCardDone: { backgroundColor: t.success },
   dailyIcon: { marginRight: 12 },
   dailyText: { flex: 1 },
-  dailyTitle: { fontSize: 16, fontWeight: '700', color: '#fff' },
+  dailyTitle: { fontSize: 16, fontWeight: '700' as const, color: '#fff' },
   dailySub: { fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
-  improveCard: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#ecfdf5', borderRadius: 14, borderWidth: 1, borderColor: '#a7f3d0', marginTop: -12, marginBottom: 24 },
-  improveIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: 12, backgroundColor: '#d1fae5' },
-  improveTitle: { fontSize: 16, fontWeight: '700', color: '#0f766e' },
-  improveSub: { fontSize: 12, color: '#115e59', marginTop: 2 },
+  improveCard: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.tealSoft, borderRadius: 14, borderWidth: 1, borderColor: t.tealBorder, marginTop: -12, marginBottom: 24 },
+  improveIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12, backgroundColor: t.card },
+  improveTitle: { fontSize: 16, fontWeight: '700' as const, color: t.teal },
+  improveSub: { fontSize: 12, color: t.teal, marginTop: 2 },
   section: { marginBottom: 24 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 12 },
-  viewAll: { fontSize: 14, fontWeight: '600', color: '#2563eb', marginBottom: 12 },
-  actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  actionCard: { width: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e5e7eb' },
-  actionIconWrap: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  actionLabel: { flex: 1, fontSize: 14, fontWeight: '600', color: '#111827' },
+  sectionHeader: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, marginBottom: 12 },
+  sectionTitle: { fontSize: 18, fontWeight: '700' as const, color: t.text, marginBottom: 12 },
+  viewAll: { fontSize: 14, fontWeight: '600' as const, color: t.primary, marginBottom: 12 },
+  actionGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 12 },
+  actionCard: { width: '47%' as const, flexGrow: 1, flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.border },
+  actionIconWrap: { width: 40, height: 40, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 10 },
+  actionLabel: { flex: 1, fontSize: 14, fontWeight: '600' as const, color: t.text },
   caList: { gap: 10 },
-  caCard: { backgroundColor: '#fff', padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  caDate: { fontSize: 11, fontWeight: '700', color: '#2563eb', marginBottom: 4 },
-  caTitle: { fontSize: 14, fontWeight: '600', color: '#111827', marginBottom: 4, lineHeight: 20 },
-  caBody: { fontSize: 13, color: '#4b5563', marginBottom: 4, lineHeight: 19 },
-  caMeta: { fontSize: 11, color: '#9ca3af', textTransform: 'capitalize' },
+  caCard: { backgroundColor: t.card, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: t.border },
+  caDate: { fontSize: 11, fontWeight: '700' as const, color: t.primary, marginBottom: 4 },
+  caTitle: { fontSize: 14, fontWeight: '600' as const, color: t.text, marginBottom: 4, lineHeight: 20 },
+  caBody: { fontSize: 13, color: t.textSub, marginBottom: 4, lineHeight: 19 },
+  caMeta: { fontSize: 11, color: t.textMuted, textTransform: 'capitalize' as const },
 });

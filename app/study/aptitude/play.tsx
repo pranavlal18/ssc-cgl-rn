@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
@@ -13,6 +12,7 @@ import {
   getAptitudeSubject,
   getAptitudeType,
 } from '@/lib/data';
+import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { param } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -30,6 +30,8 @@ export default function AptitudePlayScreen() {
   const levelId = param(params.levelId);
   const setIdxNum = Number(param(params.setIndex));
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const recordAptitudeResult = useAppStore(s => s.recordAptitudeResult);
 
   const resolved = useMemo(() => {
@@ -59,7 +61,7 @@ export default function AptitudePlayScreen() {
       <View style={styles.container}>
         <Stack.Screen options={{ title: 'Aptitude Practice' }} />
         <View style={styles.center}>
-          <Ionicons name="help-circle-outline" size={56} color="#9ca3af" />
+          <Ionicons name="help-circle-outline" size={56} color={theme.textMuted} />
           <Text style={styles.error}>Practice set not found</Text>
           <TouchableOpacity style={styles.primaryBtn} onPress={() => router.back()}>
             <Text style={styles.primaryBtnText}>Go Back</Text>
@@ -109,7 +111,7 @@ export default function AptitudePlayScreen() {
 
           <View style={styles.actionsRow}>
             <TouchableOpacity style={styles.retryBtn} onPress={restart}>
-              <Ionicons name="refresh" size={18} color="#d97706" />
+              <Ionicons name="refresh" size={18} color={theme.warning} />
               <Text style={styles.retryBtnText}>Try Again</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.primaryBtnFlex} onPress={() => router.back()}>
@@ -254,9 +256,9 @@ export default function AptitudePlayScreen() {
               <Ionicons
                 name={isCorrect ? 'checkmark-circle' : 'information-circle'}
                 size={18}
-                color={isCorrect ? '#059669' : '#b45309'}
+                color={isCorrect ? theme.success : theme.warning}
               />
-              <Text style={[styles.explainTitle, { color: isCorrect ? '#065f46' : '#92400e' }]}>
+              <Text style={[styles.explainTitle, { color: isCorrect ? theme.success : theme.warning }]}>
                 {isCorrect
                   ? 'Correct!'
                   : `Incorrect — correct answer: ${String.fromCharCode(65 + question.answer)}`}
@@ -275,7 +277,7 @@ export default function AptitudePlayScreen() {
           onPress={() => setIndex(Math.max(0, safeIdx - 1))}
           disabled={safeIdx === 0}
         >
-          <Ionicons name="chevron-back" size={20} color={safeIdx === 0 ? '#9ca3af' : '#374151'} />
+          <Ionicons name="chevron-back" size={20} color={safeIdx === 0 ? theme.textMuted : theme.textSub} />
           <Text style={[styles.prevBtnText, safeIdx === 0 && styles.disabledText]}>Prev</Text>
         </TouchableOpacity>
 
@@ -295,67 +297,67 @@ export default function AptitudePlayScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
-  error: { fontSize: 17, fontWeight: '600', color: '#374151', marginTop: 12, marginBottom: 8 },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
+  center: { flex: 1, alignItems: 'center' as const, justifyContent: 'center' as const, padding: 32 },
+  error: { fontSize: 17, fontWeight: '600' as const, color: t.text, marginTop: 12, marginBottom: 8 },
   content: { padding: 16, paddingBottom: 110 },
-  progressHeader: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
-  progressTrack: { height: 5, backgroundColor: '#e5e7eb', borderRadius: 3, overflow: 'hidden', marginBottom: 8 },
-  progressFill: { height: '100%', backgroundColor: '#d97706', borderRadius: 3 },
-  progressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  progressText: { fontSize: 14, fontWeight: '700', color: '#111827' },
-  progressCount: { fontSize: 12, fontWeight: '600', color: '#059669' },
-  setTitle: { fontSize: 12, color: '#6b7280', marginTop: 4 },
-  passageBox: { backgroundColor: '#eff6ff', borderRadius: 10, padding: 12, marginBottom: 14, borderLeftWidth: 4, borderLeftColor: '#2563eb' },
-  passageLabel: { fontSize: 12, fontWeight: '700', color: '#2563eb', marginBottom: 4 },
-  passageText: { fontSize: 14, color: '#1e3a8a', lineHeight: 21 },
-  questionNumber: { fontSize: 12, fontWeight: '700', color: '#d97706', marginBottom: 6 },
-  questionText: { fontSize: 16, fontWeight: '600', color: '#111827', marginBottom: 14, lineHeight: 24 },
+  progressHeader: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, backgroundColor: t.card, borderBottomWidth: 1, borderBottomColor: t.border },
+  progressTrack: { height: 5, backgroundColor: t.border, borderRadius: 3, overflow: 'hidden' as const, marginBottom: 8 },
+  progressFill: { height: '100%' as const, backgroundColor: t.warning, borderRadius: 3 },
+  progressRow: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const },
+  progressText: { fontSize: 14, fontWeight: '700' as const, color: t.text },
+  progressCount: { fontSize: 12, fontWeight: '600' as const, color: t.success },
+  setTitle: { fontSize: 12, color: t.textSub, marginTop: 4 },
+  passageBox: { backgroundColor: t.primarySoft, borderRadius: 10, padding: 12, marginBottom: 14, borderLeftWidth: 4, borderLeftColor: t.primary },
+  passageLabel: { fontSize: 12, fontWeight: '700' as const, color: t.primary, marginBottom: 4 },
+  passageText: { fontSize: 14, color: t.primaryText, lineHeight: 21 },
+  questionNumber: { fontSize: 12, fontWeight: '700' as const, color: t.warning, marginBottom: 6 },
+  questionText: { fontSize: 16, fontWeight: '600' as const, color: t.text, marginBottom: 14, lineHeight: 24 },
   options: { gap: 10 },
-  option: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#e5e7eb' },
-  optionCorrect: { borderColor: '#059669', backgroundColor: '#f0fdf4' },
-  optionWrong: { borderColor: '#ef4444', backgroundColor: '#fef2f2' },
-  optionMarker: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: '#d1d5db', alignItems: 'center', justifyContent: 'center', marginRight: 12, flexShrink: 0 },
-  optionMarkerText: { fontSize: 12, fontWeight: '700', color: '#6b7280' },
-  markerCorrect: { backgroundColor: '#059669', borderColor: '#059669' },
-  markerWrong: { backgroundColor: '#ef4444', borderColor: '#ef4444' },
-  optionText: { fontSize: 15, color: '#111827', flex: 1, lineHeight: 21 },
-  optionTextCorrect: { color: '#065f46', fontWeight: '600' },
-  optionTextWrong: { color: '#b91c1c' },
+  option: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 10, borderWidth: 1, borderColor: t.border },
+  optionCorrect: { borderColor: t.success, backgroundColor: t.successSoft },
+  optionWrong: { borderColor: t.danger, backgroundColor: t.dangerSoft },
+  optionMarker: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: t.border, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12, flexShrink: 0 },
+  optionMarkerText: { fontSize: 12, fontWeight: '700' as const, color: t.textSub },
+  markerCorrect: { backgroundColor: t.success, borderColor: t.success },
+  markerWrong: { backgroundColor: t.danger, borderColor: t.danger },
+  optionText: { fontSize: 15, color: t.text, flex: 1, lineHeight: 21 },
+  optionTextCorrect: { color: t.success, fontWeight: '600' as const },
+  optionTextWrong: { color: t.danger },
   explainBox: { marginTop: 16, padding: 14, borderRadius: 10, borderWidth: 1 },
-  explainCorrect: { backgroundColor: '#f0fdf4', borderColor: '#a7f3d0' },
-  explainWrong: { backgroundColor: '#fef3c7', borderColor: '#fcd34d' },
-  explainHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  explainTitle: { fontSize: 14, fontWeight: '700', flex: 1 },
-  explainText: { fontSize: 14, color: '#374151', lineHeight: 21 },
-  hint: { fontSize: 13, color: '#9ca3af', marginTop: 16, textAlign: 'center' },
-  bottomBar: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', gap: 10, padding: 12, paddingBottom: 16, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e5e7eb' },
-  prevBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 16, paddingVertical: 13, borderRadius: 10, backgroundColor: '#f3f4f6' },
-  prevBtnText: { fontSize: 15, fontWeight: '600', color: '#374151' },
+  explainCorrect: { backgroundColor: t.successSoft, borderColor: t.successBorder },
+  explainWrong: { backgroundColor: t.warningSoft, borderColor: t.warningBorder },
+  explainHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, marginBottom: 6 },
+  explainTitle: { fontSize: 14, fontWeight: '700' as const, flex: 1 },
+  explainText: { fontSize: 14, color: t.text, lineHeight: 21 },
+  hint: { fontSize: 13, color: t.textMuted, marginTop: 16, textAlign: 'center' as const },
+  bottomBar: { position: 'absolute' as const, bottom: 0, left: 0, right: 0, flexDirection: 'row' as const, gap: 10, padding: 12, paddingBottom: 16, backgroundColor: t.card, borderTopWidth: 1, borderTopColor: t.border },
+  prevBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 2, paddingHorizontal: 16, paddingVertical: 13, borderRadius: 10, backgroundColor: t.elevated },
+  prevBtnText: { fontSize: 15, fontWeight: '600' as const, color: t.text },
   disabledBtn: { opacity: 0.5 },
-  disabledText: { color: '#9ca3af' },
-  nextBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#2563eb', paddingVertical: 13, borderRadius: 10 },
-  finishBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#059669', paddingVertical: 13, borderRadius: 10 },
-  primaryBtn: { marginTop: 16, backgroundColor: '#2563eb', paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 },
-  primaryBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
-  primaryBtnFlex: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#2563eb', paddingVertical: 14, borderRadius: 12 },
+  disabledText: { color: t.textMuted },
+  nextBtn: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: t.primary, paddingVertical: 13, borderRadius: 10 },
+  finishBtn: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: t.success, paddingVertical: 13, borderRadius: 10 },
+  primaryBtn: { marginTop: 16, backgroundColor: t.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 },
+  primaryBtnText: { fontSize: 16, fontWeight: '700' as const, color: '#fff' },
+  primaryBtnFlex: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: t.primary, paddingVertical: 14, borderRadius: 12 },
   // Summary
-  summaryCard: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#e5e7eb', padding: 20, alignItems: 'center', marginBottom: 14 },
-  summaryLabel: { fontSize: 11, fontWeight: '700', color: '#d97706', textTransform: 'uppercase', letterSpacing: 0.5 },
-  summaryTitle: { fontSize: 18, fontWeight: '700', color: '#111827', marginTop: 4, textAlign: 'center' },
-  summaryScore: { fontSize: 38, fontWeight: '800', color: '#111827', marginTop: 8 },
-  summarySub: { fontSize: 13, color: '#6b7280', marginTop: 2 },
-  actionsRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-  retryBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#fef3c7', borderRadius: 12, paddingVertical: 14, borderWidth: 1, borderColor: '#fde68a' },
-  retryBtnText: { fontSize: 15, fontWeight: '700', color: '#b45309' },
-  reviewCard: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb', padding: 14, marginBottom: 10 },
-  reviewMeta: { fontSize: 11, fontWeight: '700', color: '#d97706', marginBottom: 6 },
-  reviewPassage: { fontSize: 12, color: '#4b5563', lineHeight: 18, marginBottom: 6, fontStyle: 'italic' },
-  reviewQuestion: { fontSize: 14, fontWeight: '600', color: '#111827', lineHeight: 21, marginBottom: 8 },
-  reviewOption: { fontSize: 13, color: '#4b5563', lineHeight: 20, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 6 },
-  reviewOptionCorrect: { backgroundColor: '#f0fdf4', color: '#065f46', fontWeight: '600' },
-  reviewOptionWrong: { backgroundColor: '#fef2f2', color: '#b91c1c' },
-  reviewSkipped: { fontSize: 12, color: '#9ca3af', fontStyle: 'italic', marginTop: 4 },
-  reviewExplain: { fontSize: 12, color: '#4b5563', lineHeight: 18, marginTop: 8 },
+  summaryCard: { backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 20, alignItems: 'center' as const, marginBottom: 14 },
+  summaryLabel: { fontSize: 11, fontWeight: '700' as const, color: t.warning, textTransform: 'uppercase' as const, letterSpacing: 0.5 },
+  summaryTitle: { fontSize: 18, fontWeight: '700' as const, color: t.text, marginTop: 4, textAlign: 'center' as const },
+  summaryScore: { fontSize: 38, fontWeight: '800' as const, color: t.text, marginTop: 8 },
+  summarySub: { fontSize: 13, color: t.textSub, marginTop: 2 },
+  actionsRow: { flexDirection: 'row' as const, gap: 10, marginBottom: 16 },
+  retryBtn: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: t.warningSoft, borderRadius: 12, paddingVertical: 14, borderWidth: 1, borderColor: t.warningBorder },
+  retryBtnText: { fontSize: 15, fontWeight: '700' as const, color: t.warning },
+  reviewCard: { backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 14, marginBottom: 10 },
+  reviewMeta: { fontSize: 11, fontWeight: '700' as const, color: t.warning, marginBottom: 6 },
+  reviewPassage: { fontSize: 12, color: t.textSub, lineHeight: 18, marginBottom: 6, fontStyle: 'italic' as const },
+  reviewQuestion: { fontSize: 14, fontWeight: '600' as const, color: t.text, lineHeight: 21, marginBottom: 8 },
+  reviewOption: { fontSize: 13, color: t.textSub, lineHeight: 20, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 6 },
+  reviewOptionCorrect: { backgroundColor: t.successSoft, color: t.success, fontWeight: '600' as const },
+  reviewOptionWrong: { backgroundColor: t.dangerSoft, color: t.danger },
+  reviewSkipped: { fontSize: 12, color: t.textMuted, fontStyle: 'italic' as const, marginTop: 4 },
+  reviewExplain: { fontSize: 12, color: t.textSub, lineHeight: 18, marginTop: 8 },
 });

@@ -2,7 +2,6 @@ import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
@@ -10,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAppStore } from '@/store/useAppStore';
 import { getTopic } from '@/lib/data';
+import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { formatNumber, param } from '@/lib/utils';
 
 export default function FlashcardsTopicScreen() {
@@ -17,6 +17,8 @@ export default function FlashcardsTopicScreen() {
   const topicId = param(params.topicId);
   const router = useRouter();
   const language = useAppStore(s => s.language);
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const topic = getTopic(topicId);
 
   const chapters = topic
@@ -65,13 +67,13 @@ export default function FlashcardsTopicScreen() {
               activeOpacity={0.8}
             >
               <View style={styles.chapterLeft}>
-                <Ionicons name="layers" size={22} color="#dc2626" />
+                <Ionicons name="layers" size={22} color={theme.danger} />
               </View>
               <View style={styles.chapterCenter}>
                 <Text style={styles.chapterTitle}>{ch.name}</Text>
                 <Text style={styles.chapterSub}>{formatNumber(ch.questionCount)} Cards</Text>
               </View>
-              <Ionicons name="chevron-forward" size={22} color="#9ca3af" />
+              <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
             </TouchableOpacity>
           ))}
           {chapters.length === 0 && <Text style={styles.empty}>No cards in this topic</Text>}
@@ -81,18 +83,18 @@ export default function FlashcardsTopicScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
   header: { paddingBottom: 14 },
-  topicTitle: { fontSize: 20, fontWeight: '700', color: '#111827' },
-  topicSub: { fontSize: 13, color: '#6b7280', marginTop: 4 },
+  topicTitle: { fontSize: 20, fontWeight: '700' as const, color: t.text },
+  topicSub: { fontSize: 13, color: t.textSub, marginTop: 4 },
   chaptersList: { gap: 8 },
-  chapterCard: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  chapterLeft: { width: 38, height: 38, borderRadius: 10, backgroundColor: '#fef2f2', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  chapterCard: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border },
+  chapterLeft: { width: 38, height: 38, borderRadius: 10, backgroundColor: t.dangerSoft, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
   chapterCenter: { flex: 1 },
-  chapterTitle: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  chapterSub: { fontSize: 12, color: '#6b7280', marginTop: 3 },
-  empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af' },
-  error: { textAlign: 'center', marginTop: 40, color: '#ef4444' },
+  chapterTitle: { fontSize: 15, fontWeight: '600' as const, color: t.text },
+  chapterSub: { fontSize: 12, color: t.textSub, marginTop: 3 },
+  empty: { textAlign: 'center' as const, marginTop: 40, color: t.textMuted },
+  error: { textAlign: 'center' as const, marginTop: 40, color: t.danger },
 });

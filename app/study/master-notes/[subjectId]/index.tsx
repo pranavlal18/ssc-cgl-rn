@@ -2,13 +2,13 @@ import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   FlatList,
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAppStore } from '@/store/useAppStore';
+import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { getTopicQuestionCount, getTopic } from '@/lib/data';
 import {
   examWeightColor,
@@ -22,6 +22,8 @@ export default function MasterNotesSubjectScreen() {
   const subjectId = param(params.subjectId);
   const router = useRouter();
   const language = useAppStore(s => s.language);
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const topic = getTopic(subjectId);
   const rows = getMasterChapters(subjectId);
@@ -77,7 +79,7 @@ export default function MasterNotesSubjectScreen() {
                   {examWeightLabel(item.examWeight)}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#9ca3af" style={{ marginLeft: 6 }} />
+              <Ionicons name="chevron-forward" size={20} color={theme.textMuted} style={{ marginLeft: 6 }} />
             </TouchableOpacity>
           );
         }}
@@ -88,19 +90,19 @@ export default function MasterNotesSubjectScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
   header: { paddingBottom: 14 },
-  subjectTitle: { fontSize: 20, fontWeight: '700', color: '#111827' },
-  subjectSub: { fontSize: 13, color: '#6b7280', marginTop: 4 },
-  chapterCard: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
+  subjectTitle: { fontSize: 20, fontWeight: '700' as const, color: t.text },
+  subjectSub: { fontSize: 13, color: t.textSub, marginTop: 4 },
+  chapterCard: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border },
   chapterCenter: { flex: 1, marginRight: 8 },
-  chapterTitle: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  chapterSub: { fontSize: 12, color: '#6b7280', marginTop: 3 },
+  chapterTitle: { fontSize: 15, fontWeight: '600' as const, color: t.text },
+  chapterSub: { fontSize: 12, color: t.textSub, marginTop: 3 },
   weightBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  weightText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
+  weightText: { fontSize: 10, fontWeight: '800' as const, letterSpacing: 0.4 },
   separator: { height: 8 },
-  empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af' },
-  error: { textAlign: 'center', marginTop: 40, color: '#ef4444' },
+  empty: { textAlign: 'center' as const, marginTop: 40, color: t.textMuted },
+  error: { textAlign: 'center' as const, marginTop: 40, color: t.danger },
 });

@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
@@ -14,6 +13,7 @@ import {
   getPyqPaperMetas,
   getPyqSubjectWise,
 } from '@/lib/data';
+import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { param } from '@/lib/utils';
 
 function setLabel(setIndex: number): string {
@@ -28,6 +28,8 @@ export default function PYQExamScreen() {
   const params = useLocalSearchParams<{ examId?: string }>();
   const examId = param(params.examId);
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [tab, setTab] = useState<'papers' | 'subjects'>('papers');
 
   const exam = getPYQExam(examId);
@@ -102,7 +104,7 @@ export default function PYQExamScreen() {
                     {paper.sectionCount} sections · {paper.questionCount} questions · 60 min
                   </Text>
                 </View>
-                <Ionicons name="play-circle" size={28} color="#2563eb" />
+                <Ionicons name="play-circle" size={28} color={theme.primary} />
               </TouchableOpacity>
             ))
           )
@@ -140,7 +142,7 @@ export default function PYQExamScreen() {
         )}
 
         <View style={styles.noteBox}>
-          <Ionicons name="information-circle" size={16} color="#1e3a8a" />
+          <Ionicons name="information-circle" size={16} color={theme.primaryText} />
           <Text style={styles.noteText}>
             Full papers mix one set from every section. Subject-wise sets are timed at 15 minutes per 20 questions. No coins are awarded for papers.
           </Text>
@@ -150,36 +152,36 @@ export default function PYQExamScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 48 },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  examIcon: { width: 52, height: 52, borderRadius: 14, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  header: { flexDirection: 'row' as const, alignItems: 'center' as const, marginBottom: 16 },
+  examIcon: { width: 52, height: 52, borderRadius: 14, backgroundColor: t.warningSoft, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
   emoji: { fontSize: 26 },
   examInfo: { flex: 1 },
-  examTitle: { fontSize: 20, fontWeight: '700', color: '#111827' },
-  examSub: { fontSize: 12, color: '#6b7280', marginTop: 3, lineHeight: 17 },
-  tabs: { flexDirection: 'row', backgroundColor: '#e5e7eb', borderRadius: 12, padding: 4, marginBottom: 16 },
-  tab: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: 'center' },
-  tabActive: { backgroundColor: '#fff' },
-  tabText: { fontSize: 14, fontWeight: '600', color: '#6b7280' },
-  tabTextActive: { color: '#2563eb', fontWeight: '700' },
-  paperCard: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb', marginBottom: 8 },
-  paperLeft: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#eff6ff', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  paperNumber: { fontSize: 15, fontWeight: '800', color: '#2563eb' },
+  examTitle: { fontSize: 20, fontWeight: '700' as const, color: t.text },
+  examSub: { fontSize: 12, color: t.textSub, marginTop: 3, lineHeight: 17 },
+  tabs: { flexDirection: 'row' as const, backgroundColor: t.elevated, borderRadius: 12, padding: 4, marginBottom: 16 },
+  tab: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: 'center' as const },
+  tabActive: { backgroundColor: t.card },
+  tabText: { fontSize: 14, fontWeight: '600' as const, color: t.textSub },
+  tabTextActive: { color: t.primary, fontWeight: '700' as const },
+  paperCard: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, marginBottom: 8 },
+  paperLeft: { width: 40, height: 40, borderRadius: 12, backgroundColor: t.primarySoft, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
+  paperNumber: { fontSize: 15, fontWeight: '800' as const, color: t.primary },
   paperCenter: { flex: 1, marginRight: 8 },
-  paperTitle: { fontSize: 15, fontWeight: '700', color: '#111827' },
-  paperSub: { fontSize: 12, color: '#6b7280', marginTop: 2 },
-  groupCard: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e5e7eb', padding: 14, marginBottom: 12 },
-  groupTitle: { fontSize: 15, fontWeight: '700', color: '#111827', marginBottom: 10 },
+  paperTitle: { fontSize: 15, fontWeight: '700' as const, color: t.text },
+  paperSub: { fontSize: 12, color: t.textSub, marginTop: 2 },
+  groupCard: { backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.border, padding: 14, marginBottom: 12 },
+  groupTitle: { fontSize: 15, fontWeight: '700' as const, color: t.text, marginBottom: 10 },
   topicBlock: { marginBottom: 10 },
-  topicName: { fontSize: 13, fontWeight: '600', color: '#374151', marginBottom: 8 },
-  setGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  setChip: { width: '30%', flexGrow: 1, backgroundColor: '#f8fafc', borderRadius: 10, borderWidth: 1, borderColor: '#e5e7eb', paddingVertical: 10, alignItems: 'center' },
-  setChipTitle: { fontSize: 13, fontWeight: '700', color: '#2563eb' },
-  setChipSub: { fontSize: 11, color: '#6b7280', marginTop: 1 },
-  noteBox: { flexDirection: 'row', gap: 8, backgroundColor: '#eff6ff', borderRadius: 10, padding: 12, marginTop: 4, alignItems: 'flex-start' },
-  noteText: { flex: 1, fontSize: 12, color: '#1e3a8a', lineHeight: 17 },
-  empty: { textAlign: 'center', marginTop: 24, color: '#9ca3af', marginBottom: 12 },
-  error: { textAlign: 'center', marginTop: 40, color: '#ef4444' },
+  topicName: { fontSize: 13, fontWeight: '600' as const, color: t.textSub, marginBottom: 8 },
+  setGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 },
+  setChip: { width: '30%' as const, flexGrow: 1, backgroundColor: t.cardAlt, borderRadius: 10, borderWidth: 1, borderColor: t.border, paddingVertical: 10, alignItems: 'center' as const },
+  setChipTitle: { fontSize: 13, fontWeight: '700' as const, color: t.primary },
+  setChipSub: { fontSize: 11, color: t.textSub, marginTop: 1 },
+  noteBox: { flexDirection: 'row' as const, gap: 8, backgroundColor: t.primarySoft, borderRadius: 10, padding: 12, marginTop: 4, alignItems: 'flex-start' as const, borderWidth: 1, borderColor: t.primaryBorder },
+  noteText: { flex: 1, fontSize: 12, color: t.primaryText, lineHeight: 17 },
+  empty: { textAlign: 'center' as const, marginTop: 24, color: t.textMuted, marginBottom: 12 },
+  error: { textAlign: 'center' as const, marginTop: 40, color: t.danger },
 });

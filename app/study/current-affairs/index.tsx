@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   FlatList,
   TouchableOpacity,
   RefreshControl,
@@ -11,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CACard, flattenCA, syncCurrentAffairs } from '../../../lib/caSync';
+import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { formatDateISO } from '../../../lib/utils';
 
 export default function CurrentAffairsScreen() {
@@ -18,6 +18,8 @@ export default function CurrentAffairsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastSync, setLastSync] = useState<string | null>(null);
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -56,7 +58,7 @@ export default function CurrentAffairsScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#2563eb" />
+        <ActivityIndicator size="large" color={theme.primary} />
         <Text style={styles.loadingText}>Loading current affairs…</Text>
       </View>
     );
@@ -66,13 +68,13 @@ export default function CurrentAffairsScreen() {
     <View style={styles.container}>
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <Ionicons name="newspaper-outline" size={18} color="#2563eb" />
+          <Ionicons name="newspaper-outline" size={18} color={theme.primary} />
           <Text style={styles.headerText}>
             {cards.length} {cards.length === 1 ? 'update' : 'updates'}
             {cards[0]?.date ? ` · Latest ${formatDateISO(cards[0].date)}` : ''}
           </Text>
         </View>
-        {refreshing && <ActivityIndicator size="small" color="#2563eb" />}
+        {refreshing && <ActivityIndicator size="small" color={theme.primary} />}
       </View>
       {lastSync ? <Text style={styles.syncText}>Checked at {lastSync}</Text> : null}
 
@@ -81,7 +83,7 @@ export default function CurrentAffairsScreen() {
         keyExtractor={(item, i) => `${item.date}-${i}`}
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.primary]} />
         }
         renderItem={({ item }) => (
           <View style={styles.card}>
@@ -97,7 +99,7 @@ export default function CurrentAffairsScreen() {
             <Text style={styles.cardBody}>{item.body}</Text>
             {item.sourceUrl ? (
               <TouchableOpacity style={styles.sourceBtn} onPress={() => openSource(item.sourceUrl)}>
-                <Ionicons name="open-outline" size={14} color="#2563eb" />
+                <Ionicons name="open-outline" size={14} color={theme.primary} />
                 <Text style={styles.sourceText}>Read source</Text>
               </TouchableOpacity>
             ) : null}
@@ -106,7 +108,7 @@ export default function CurrentAffairsScreen() {
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Ionicons name="newspaper-outline" size={48} color="#9ca3af" />
+            <Ionicons name="newspaper-outline" size={48} color={theme.textMuted} />
             <Text style={styles.emptyText}>No current affairs available</Text>
             <Text style={styles.emptySub}>Pull down to refresh the bundled daily news highlights.</Text>
           </View>
@@ -116,26 +118,26 @@ export default function CurrentAffairsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8fafc' },
-  loadingText: { fontSize: 13, color: '#6b7280', marginTop: 10 },
-  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
-  headerText: { fontSize: 13, fontWeight: '600', color: '#374151' },
-  syncText: { fontSize: 11, color: '#9ca3af', paddingHorizontal: 16, paddingBottom: 6 },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
+  center: { flex: 1, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: t.bg },
+  loadingText: { fontSize: 13, color: t.textSub, marginTop: 10 },
+  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 2, flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const },
+  headerLeft: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, flex: 1 },
+  headerText: { fontSize: 13, fontWeight: '600' as const, color: t.textSub },
+  syncText: { fontSize: 11, color: t.textMuted, paddingHorizontal: 16, paddingBottom: 6 },
   content: { padding: 16, paddingTop: 8, paddingBottom: 40 },
-  card: { backgroundColor: '#fff', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#e5e7eb' },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  cardDate: { fontSize: 12, fontWeight: '700', color: '#2563eb' },
-  cardTags: { flexDirection: 'row', gap: 6, flexShrink: 1, flexWrap: 'wrap', justifyContent: 'flex-end' },
-  tag: { fontSize: 10, fontWeight: '600', color: '#2563eb', backgroundColor: '#eff6ff', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden' },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: '#111827', marginBottom: 6, lineHeight: 21 },
-  cardBody: { fontSize: 13, color: '#4b5563', lineHeight: 20 },
-  sourceBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 10, backgroundColor: '#eff6ff', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
-  sourceText: { fontSize: 12, fontWeight: '600', color: '#2563eb' },
+  card: { backgroundColor: t.card, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: t.border },
+  cardHeader: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, marginBottom: 8 },
+  cardDate: { fontSize: 12, fontWeight: '700' as const, color: t.primary },
+  cardTags: { flexDirection: 'row' as const, gap: 6, flexShrink: 1, flexWrap: 'wrap' as const, justifyContent: 'flex-end' as const },
+  tag: { fontSize: 10, fontWeight: '600' as const, color: t.primary, backgroundColor: t.primarySoft, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden' as const },
+  cardTitle: { fontSize: 15, fontWeight: '700' as const, color: t.text, marginBottom: 6, lineHeight: 21 },
+  cardBody: { fontSize: 13, color: t.textSub, lineHeight: 20 },
+  sourceBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, alignSelf: 'flex-start' as const, marginTop: 10, backgroundColor: t.primarySoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
+  sourceText: { fontSize: 12, fontWeight: '600' as const, color: t.primary },
   separator: { height: 10 },
-  emptyState: { alignItems: 'center', padding: 40 },
-  emptyText: { fontSize: 18, fontWeight: '600', color: '#111827', marginTop: 12 },
-  emptySub: { fontSize: 13, color: '#6b7280', marginTop: 4, textAlign: 'center' },
+  emptyState: { alignItems: 'center' as const, padding: 40 },
+  emptyText: { fontSize: 18, fontWeight: '600' as const, color: t.text, marginTop: 12 },
+  emptySub: { fontSize: 13, color: t.textSub, marginTop: 4, textAlign: 'center' as const },
 });

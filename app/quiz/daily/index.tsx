@@ -2,7 +2,6 @@ import React from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   ScrollView,
   Alert,
@@ -10,12 +9,15 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../../../store/useAppStore';
+import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { getTodayISO } from '../../../lib/utils';
 
 export default function DailyQuizScreen() {
   const router = useRouter();
   const dailyQuizDone = useAppStore(s => s.dailyQuizDone);
   const streak = useAppStore(s => s.streak);
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const today = getTodayISO();
   const isDone = dailyQuizDone === today;
 
@@ -36,7 +38,7 @@ export default function DailyQuizScreen() {
           <Ionicons
             name={isDone ? 'checkmark-circle' : 'calendar'}
             size={52}
-            color={isDone ? '#059669' : '#2563eb'}
+            color={isDone ? theme.success : theme.primary}
           />
         </View>
         <Text style={styles.title}>Daily Quiz</Text>
@@ -82,21 +84,21 @@ export default function DailyQuizScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
-  card: { backgroundColor: '#fff', borderRadius: 16, padding: 22, borderWidth: 1, borderColor: '#e5e7eb' },
-  iconWrapper: { alignItems: 'center', marginBottom: 12 },
-  title: { fontSize: 24, fontWeight: '700', color: '#111827', textAlign: 'center', marginBottom: 8 },
-  subtitle: { fontSize: 14, color: '#6b7280', textAlign: 'center', marginBottom: 20, lineHeight: 20 },
-  stats: { flexDirection: 'row', justifyContent: 'space-around', marginBottom: 20, paddingVertical: 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#f3f4f6' },
-  stat: { alignItems: 'center' },
-  statValue: { fontSize: 20, fontWeight: '700', color: '#111827' },
-  statLabel: { fontSize: 12, color: '#6b7280', marginTop: 2 },
-  rules: { backgroundColor: '#eff6ff', borderRadius: 12, padding: 14, marginBottom: 22 },
-  rulesTitle: { fontSize: 13, fontWeight: '700', color: '#1e3a8a', marginBottom: 8 },
-  rule: { fontSize: 13, color: '#1e3a8a', lineHeight: 20 },
-  startBtn: { backgroundColor: '#2563eb', paddingVertical: 16, borderRadius: 12, alignItems: 'center' },
-  startBtnDisabled: { backgroundColor: '#059669' },
-  startBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+  card: { backgroundColor: t.card, borderRadius: 16, padding: 22, borderWidth: 1, borderColor: t.border },
+  iconWrapper: { alignItems: 'center' as const, marginBottom: 12 },
+  title: { fontSize: 24, fontWeight: '700' as const, color: t.text, textAlign: 'center' as const, marginBottom: 8 },
+  subtitle: { fontSize: 14, color: t.textSub, textAlign: 'center' as const, marginBottom: 20, lineHeight: 20 },
+  stats: { flexDirection: 'row' as const, justifyContent: 'space-around' as const, marginBottom: 20, paddingVertical: 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.borderSubtle },
+  stat: { alignItems: 'center' as const },
+  statValue: { fontSize: 20, fontWeight: '700' as const, color: t.text },
+  statLabel: { fontSize: 12, color: t.textSub, marginTop: 2 },
+  rules: { backgroundColor: t.primarySoft, borderRadius: 12, padding: 14, marginBottom: 22 },
+  rulesTitle: { fontSize: 13, fontWeight: '700' as const, color: t.primaryText, marginBottom: 8 },
+  rule: { fontSize: 13, color: t.primaryText, lineHeight: 20 },
+  startBtn: { backgroundColor: t.primary, paddingVertical: 16, borderRadius: 12, alignItems: 'center' as const },
+  startBtnDisabled: { backgroundColor: t.success },
+  startBtnText: { fontSize: 16, fontWeight: '700' as const, color: '#fff' },
 });

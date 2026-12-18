@@ -2,17 +2,19 @@ import React, { useMemo } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   FlatList,
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { DATA, getPyqPaperCount } from '../../../lib/data';
+import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { formatNumber } from '../../../lib/utils';
 
 export default function PYQScreen() {
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const rows = useMemo(
     () =>
@@ -59,7 +61,7 @@ export default function PYQScreen() {
               {item.papers} full {item.papers === 1 ? 'paper' : 'papers'} · Subject-wise sets
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={22} color="#9ca3af" />
+          <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
         </TouchableOpacity>
       )}
       ItemSeparatorComponent={() => <View style={styles.separator} />}
@@ -73,18 +75,18 @@ export default function PYQScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
   header: { marginBottom: 12 },
-  summary: { fontSize: 13, color: '#6b7280', lineHeight: 19 },
-  card: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  cardLeft: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  summary: { fontSize: 13, color: t.textSub, lineHeight: 19 },
+  card: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border },
+  cardLeft: { width: 44, height: 44, borderRadius: 12, backgroundColor: t.warningSoft, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
   emoji: { fontSize: 22 },
   cardCenter: { flex: 1 },
-  cardTitle: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  cardSub: { fontSize: 12, color: '#6b7280', marginTop: 3 },
+  cardTitle: { fontSize: 15, fontWeight: '600' as const, color: t.text },
+  cardSub: { fontSize: 12, color: t.textSub, marginTop: 3 },
   separator: { height: 8 },
-  footer: { fontSize: 12, color: '#9ca3af', lineHeight: 18, marginTop: 16, textAlign: 'center' },
-  empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af' },
+  footer: { fontSize: 12, color: t.textMuted, lineHeight: 18, marginTop: 16, textAlign: 'center' as const },
+  empty: { textAlign: 'center' as const, marginTop: 40, color: t.textMuted },
 });

@@ -2,17 +2,19 @@ import React, { useMemo } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   FlatList,
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { DATA } from '../../../lib/data';
+import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { formatNumber } from '../../../lib/utils';
 
 export default function OneLinersScreen() {
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const rows = useMemo(
     () =>
@@ -58,7 +60,7 @@ export default function OneLinersScreen() {
                 {item.chapters} Chapters · {formatNumber(item.items)} One-Liners
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={22} color="#9ca3af" />
+            <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
           </TouchableOpacity>
         );
       }}
@@ -68,16 +70,16 @@ export default function OneLinersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
-  summary: { fontSize: 13, color: '#6b7280', lineHeight: 19, marginBottom: 14 },
-  card: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  cardLeft: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  summary: { fontSize: 13, color: t.textSub, lineHeight: 19, marginBottom: 14 },
+  card: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border },
+  cardLeft: { width: 42, height: 42, borderRadius: 12, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
   emoji: { fontSize: 22 },
   cardCenter: { flex: 1 },
-  cardTitle: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  cardSub: { fontSize: 12, color: '#6b7280', marginTop: 3, lineHeight: 17 },
+  cardTitle: { fontSize: 15, fontWeight: '600' as const, color: t.text },
+  cardSub: { fontSize: 12, color: t.textSub, marginTop: 3, lineHeight: 17 },
   separator: { height: 8 },
-  empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af' },
+  empty: { textAlign: 'center' as const, marginTop: 40, color: t.textMuted },
 });

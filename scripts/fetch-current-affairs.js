@@ -11,6 +11,8 @@ import fetch from 'node-fetch';
 
 const DATA_DIR = 'assets/data';
 const OUTPUT_FILE = `${DATA_DIR}/current_affairs.json`;
+const REMOTE_CA_URL = 'https://pranavlal18.github.io/ssc-cgl-rn/current_affairs.json';
+const MAX_DAYS = 30;
 
 // The Hindu RSS feeds (national news)
 const HINDU_FEEDS = [
@@ -92,19 +94,21 @@ function isSscRelevant(title, body, tags) {
 
 // Fetch and parse RSS feed
 async function fetchFeed(feed) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
   try {
     const res = await fetch(feed.url, {
       headers: {
         'User-Agent': 'SSC-Mock-CA-Bot/1.0 (+https://github.com/pranavlal18/ssc-cgl-rn)',
         'Accept': 'application/rss+xml, application/xml, text/xml, */*',
       },
-      timeout: 15000,
+      signal: controller.signal,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const xml = await res.text();
     const parsed = await parseStringPromise(xml, { explicitArray: false, trim: true });
 
-    const items = parsed.rss?.channel?.item || parsed.feed?.entry || parsed.rss?.channel?.item || [];
+    const items = parsed.rss?.channel?.item || parsed.feed?.entry || [];
     const arr = Array.isArray(items) ? items : [items];
 
     return arr.map(item => {
@@ -124,7 +128,55 @@ async function fetchFeed(feed) {
   } catch (e) {
     console.warn(`[CA] Feed ${feed.url} failed:`, e.message);
     return [];
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+function readExistingDaysLocal() {
+  if (!existsSync(OUTPUT_FILE)) return [];
+  try {
+    const raw = JSON.parse(readFileSync(OUTPUT_FILE, 'utf8'));
+    return Array.isArray(raw?.days) ? raw.days : [];
+  } catch (e) {
+    console.warn('[CA] Could not parse existing local CA file:', e.message);
+    return [];
+  }
+}
+
+async function fetchExistingDaysRemote() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(REMOTE_CA_URL, { signal: controller.signal });
+    if (!res.ok) return [];
+    const raw = await res.json();
+    return Array.isArray(raw?.days) ? raw.days : [];
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function mergeDaysHistory(dayLists, today, todayCards) {
+  const byDate = new Map();
+  for (const list of dayLists) {
+    for (const day of list) {
+      const date = typeof day?.date === 'string' ? day.date.trim() : '';
+      const cards = Array.isArray(day?.cards) ? day.cards : [];
+      if (!date || cards.length === 0) continue;
+      if (!byDate.has(date)) {
+        byDate.set(date, { date, cards });
+      }
+    }
+  }
+  if (todayCards.length > 0) {
+    byDate.set(today, { date: today, cards: todayCards });
+  }
+  return [...byDate.values()]
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+    .slice(0, MAX_DAYS);
 }
 
 // Main fetch function
@@ -182,20 +234,21 @@ async function fetchAll() {
     category: item.category,
   }));
 
-  // Build output structure matching existing format
+  // Preserve multi-day CA history from local file and live gh-pages feed
+  const localDays = readExistingDaysLocal();
+  const remoteDays = await fetchExistingDaysRemote();
+  const mergedDays = mergeDaysHistory([remoteDays, localDays], today, cards);
+
   const output = {
     generated: new Date().toISOString(),
-    days: [{
-      date: today,
-      cards,
-    }],
+    days: mergedDays,
   };
 
   // Ensure data dir exists
   if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
 
   writeFileSync(OUTPUT_FILE, JSON.stringify(output, null, 2));
-  console.log(`[CA] Wrote ${cards.length} cards to ${OUTPUT_FILE}`);
+  console.log(`[CA] Wrote ${cards.length} cards for ${today} (${mergedDays.length} total days) to ${OUTPUT_FILE}`);
   console.log(`[CA] Generated: ${output.generated}`);
 }
 

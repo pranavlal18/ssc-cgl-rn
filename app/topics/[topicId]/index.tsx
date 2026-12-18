@@ -2,13 +2,13 @@ import React, { useMemo } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   FlatList,
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAppStore } from '../../../store/useAppStore';
+import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { getTopic } from '../../../lib/data';
 import { buildSets } from '../../../lib/mechanics';
 import { formatNumber, param } from '../../../lib/utils';
@@ -18,6 +18,8 @@ export default function TopicDetailScreen() {
   const topicId = param(params.topicId);
   const language = useAppStore(s => s.language);
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const topic = getTopic(topicId);
   const rows = useMemo(() => {
@@ -72,7 +74,7 @@ export default function TopicDetailScreen() {
               activeOpacity={0.8}
             >
               <View style={styles.cardLeft}>
-                <Ionicons name="document-text" size={24} color="#059669" />
+                <Ionicons name="document-text" size={24} color={theme.success} />
               </View>
               <View style={styles.cardCenter}>
                 <Text style={styles.cardTitle}>{name}</Text>
@@ -80,7 +82,7 @@ export default function TopicDetailScreen() {
                   {formatNumber(item.questionCount)} Questions · {formatNumber(item.setCount)} Sets
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={22} color="#9ca3af" />
+              <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
             </TouchableOpacity>
           );
         }}
@@ -91,18 +93,18 @@ export default function TopicDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
   summary: { marginBottom: 14 },
-  summaryTitle: { fontSize: 20, fontWeight: '700', color: '#111827' },
-  summarySub: { fontSize: 13, color: '#6b7280', marginTop: 4 },
-  card: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
-  cardLeft: { width: 40, height: 40, borderRadius: 10, backgroundColor: '#ecfdf5', alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  summaryTitle: { fontSize: 20, fontWeight: '700' as const, color: t.text },
+  summarySub: { fontSize: 13, color: t.textSub, marginTop: 4 },
+  card: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border },
+  cardLeft: { width: 40, height: 40, borderRadius: 10, backgroundColor: t.successSoft, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },
   cardCenter: { flex: 1 },
-  cardTitle: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  cardSub: { fontSize: 12, color: '#6b7280', marginTop: 3 },
+  cardTitle: { fontSize: 15, fontWeight: '600' as const, color: t.text },
+  cardSub: { fontSize: 12, color: t.textSub, marginTop: 3 },
   separator: { height: 8 },
-  empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af' },
-  error: { textAlign: 'center', marginTop: 40, color: '#ef4444' },
+  empty: { textAlign: 'center' as const, marginTop: 40, color: t.textMuted },
+  error: { textAlign: 'center' as const, marginTop: 40, color: t.danger },
 });

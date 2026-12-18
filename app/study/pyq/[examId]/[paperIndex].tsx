@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ExamPlayer } from '../../../../components/ExamPlayer';
 import { ExamIntro } from '../../../../components/ExamIntro';
 import { getPYQExam, getPyqPaper } from '../../../../lib/data';
+import { AppTheme, useTheme, useThemedStyles } from '../../../../lib/theme';
 import { param } from '../../../../lib/utils';
 
 export default function PYQPaperScreen() {
@@ -12,6 +13,8 @@ export default function PYQPaperScreen() {
   const examId = param(params.examId);
   const paperIndex = Number(param(params.paperIndex));
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [started, setStarted] = useState(false);
 
   const exam = getPYQExam(examId);
@@ -24,7 +27,7 @@ export default function PYQPaperScreen() {
     return (
       <View style={styles.center}>
         <Stack.Screen options={{ title: 'Previous Paper' }} />
-        <Ionicons name="help-circle-outline" size={56} color="#9ca3af" />
+        <Ionicons name="help-circle-outline" size={56} color={theme.textMuted} />
         <Text style={styles.emptyTitle}>Paper not found</Text>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Text style={styles.backBtnText}>Go Back</Text>
@@ -83,9 +86,9 @@ export default function PYQPaperScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: '#f8fafc' },
-  emptyTitle: { fontSize: 20, fontWeight: '700', color: '#111827', marginTop: 12, marginBottom: 8 },
-  backBtn: { marginTop: 12, backgroundColor: '#2563eb', paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 },
-  backBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
+const createStyles = (t: AppTheme) => ({
+  center: { flex: 1, alignItems: 'center' as const, justifyContent: 'center' as const, padding: 32, backgroundColor: t.bg },
+  emptyTitle: { fontSize: 20, fontWeight: '700' as const, color: t.text, marginTop: 12, marginBottom: 8 },
+  backBtn: { marginTop: 12, backgroundColor: t.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 },
+  backBtnText: { fontSize: 16, fontWeight: '700' as const, color: '#fff' },
 });

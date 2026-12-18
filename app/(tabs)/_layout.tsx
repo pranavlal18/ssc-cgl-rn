@@ -2,9 +2,7 @@ import React from 'react';
 import type { ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-
-const ACTIVE_COLOR = '#2563eb';
-const INACTIVE_COLOR = '#9ca3af';
+import { useTheme } from '../../lib/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -23,25 +21,26 @@ function tabIcon(active: IconName, inactive: IconName) {
 }
 
 export default function TabLayout() {
+  const theme = useTheme();
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: ACTIVE_COLOR,
-        tabBarInactiveTintColor: INACTIVE_COLOR,
+        tabBarActiveTintColor: theme.primary,
+        tabBarInactiveTintColor: theme.tabInactive,
         tabBarStyle: {
-          backgroundColor: '#fff',
+          backgroundColor: theme.tabBg,
           borderTopWidth: 1,
-          borderTopColor: '#e5e7eb',
+          borderTopColor: theme.tabBorder,
           height: 62,
           paddingBottom: 6,
           paddingTop: 4,
         },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
-        headerStyle: { backgroundColor: '#2563eb' },
-        headerTintColor: '#fff',
+        headerStyle: { backgroundColor: theme.headerBg },
+        headerTintColor: theme.headerText,
         headerTitleStyle: { fontWeight: '700', fontSize: 18 },
         headerShadowVisible: false,
-        sceneStyle: { backgroundColor: '#f8fafc' },
+        sceneStyle: { backgroundColor: theme.bg },
       }}
     >
       <Tabs.Screen

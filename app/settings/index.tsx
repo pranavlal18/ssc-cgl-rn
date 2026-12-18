@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   TouchableOpacity,
   Switch,
@@ -13,19 +12,20 @@ import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { useAppStore } from '@/store/useAppStore';
+import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { formatNumber } from '@/lib/utils';
 
 export default function SettingsScreen() {
   const darkMode = useAppStore(s => s.darkMode);
   const toggleDarkMode = useAppStore(s => s.toggleDarkMode);
-  const language = useAppStore(s => s.language);
-  const setLanguage = useAppStore(s => s.setLanguage);
   const streak = useAppStore(s => s.streak);
   const coins = useAppStore(s => s.coins);
   const bookmarks = useAppStore(s => s.bookmarks);
   const mistakes = useAppStore(s => s.mistakes);
   const resetAllProgress = useAppStore(s => s.resetAllProgress);
   const router = useRouter();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   const appVersion = Constants.expoConfig?.version ?? '1.1.0';
   const updatesEnabled = Updates.isEnabled;
@@ -100,39 +100,16 @@ export default function SettingsScreen() {
         <Text style={styles.sectionTitle}>Preferences</Text>
         <View style={styles.settingRow}>
           <View style={styles.settingLeft}>
-            <Ionicons name={darkMode ? 'moon' : 'sunny'} size={22} color="#2563eb" />
+            <Ionicons name={darkMode ? 'moon' : 'sunny'} size={22} color={theme.primary} />
             <Text style={styles.settingLabel}>Dark Mode</Text>
           </View>
           <Switch
             value={darkMode}
             onValueChange={toggleDarkMode}
-            thumbColor="#2563eb"
-            trackColor={{ false: '#e5e7eb', true: '#bfdbfe' }}
+            thumbColor={theme.primary}
+            trackColor={{ false: theme.border, true: theme.primaryBorder }}
           />
         </View>
-        <View style={[styles.settingRow, styles.settingRowNext]}>
-          <View style={styles.settingLeft}>
-            <Ionicons name="language" size={22} color="#2563eb" />
-            <Text style={styles.settingLabel}>Language</Text>
-          </View>
-          <View style={styles.langOptions}>
-            <TouchableOpacity
-              style={[styles.langPill, language === 'en' && styles.langPillActive]}
-              onPress={() => setLanguage('en')}
-            >
-              <Text style={[styles.langText, language === 'en' && styles.langTextActive]}>English</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.langPill, language === 'hi' && styles.langPillActive]}
-              onPress={() => setLanguage('hi')}
-            >
-              <Text style={[styles.langText, language === 'hi' && styles.langTextActive]}>हिंदी</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-        <Text style={styles.helperText}>
-          Language switches topic and chapter names to Hindi where a Hindi translation is available in the question bank.
-        </Text>
       </View>
 
       <View style={styles.section}>
@@ -160,7 +137,7 @@ export default function SettingsScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Data Management</Text>
         <TouchableOpacity style={styles.dangerBtn} onPress={confirmReset} activeOpacity={0.8}>
-          <Ionicons name="trash" size={20} color="#dc2626" />
+          <Ionicons name="trash" size={20} color={theme.danger} />
           <Text style={styles.dangerBtnText}>Clear All Progress</Text>
         </TouchableOpacity>
         <Text style={styles.helperText}>
@@ -216,53 +193,48 @@ export default function SettingsScreen() {
         <Text style={styles.sectionTitle}>About</Text>
         <TouchableOpacity style={styles.settingRow} onPress={() => router.push('/about')}>
           <View style={styles.settingLeft}>
-            <Ionicons name="information-circle" size={22} color="#2563eb" />
+            <Ionicons name="information-circle" size={22} color={theme.primary} />
             <Text style={styles.settingLabel}>About & App Version</Text>
           </View>
           <Text style={styles.settingValue}>{appVersion}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.settingRow, styles.settingRowNext]} onPress={() => router.push('/about')}>
           <View style={styles.settingLeft}>
-            <Ionicons name="document-text" size={22} color="#2563eb" />
+            <Ionicons name="document-text" size={22} color={theme.primary} />
             <Text style={styles.settingLabel}>Quiz & Coin Rules</Text>
           </View>
-          <Ionicons name="chevron-forward" size={22} color="#9ca3af" />
+          <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
         </TouchableOpacity>
       </View>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+const createStyles = (t: AppTheme) => ({
+  container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 48 },
   section: { marginBottom: 24 },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: '#111827', marginBottom: 10 },
-  settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 15, backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb' },
+  sectionTitle: { fontSize: 17, fontWeight: '700' as const, color: t.text, marginBottom: 10 },
+  settingRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, padding: 15, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border },
   settingRowNext: { marginTop: 8 },
-  settingLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
-  settingLabel: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  settingValue: { fontSize: 14, fontWeight: '600', color: '#6b7280' },
-  langOptions: { flexDirection: 'row', gap: 6 },
-  langPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: '#f3f4f6', borderWidth: 1, borderColor: '#e5e7eb' },
-  langPillActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  langText: { fontSize: 13, fontWeight: '600', color: '#4b5563' },
-  langTextActive: { color: '#fff' },
-  helperText: { fontSize: 12, color: '#6b7280', lineHeight: 17, marginTop: 8, paddingHorizontal: 2 },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 },
-  statCard: { width: '48%', flexGrow: 1, backgroundColor: '#fff', borderRadius: 14, padding: 16, alignItems: 'center', borderWidth: 1, borderColor: '#e5e7eb' },
-  statLabel: { fontSize: 12, color: '#6b7280' },
-  statValue: { fontSize: 22, fontWeight: '700', color: '#111827', marginTop: 4 },
-  dangerBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fef2f2', paddingVertical: 14, borderRadius: 12, borderWidth: 1, borderColor: '#fecaca' },
-  dangerBtnText: { fontSize: 15, fontWeight: '700', color: '#dc2626' },
-  updateCard: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e5e7eb', padding: 15 },
-  updateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  settingLeft: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, flexShrink: 1 },
+  settingLabel: { fontSize: 15, fontWeight: '600' as const, color: t.text },
+  settingValue: { fontSize: 14, fontWeight: '600' as const, color: t.textSub },
+  helperText: { fontSize: 12, color: t.textSub, lineHeight: 17, marginTop: 8, paddingHorizontal: 2 },
+  statsGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'space-between' as const, gap: 10 },
+  statCard: { width: '48%' as const, flexGrow: 1, backgroundColor: t.card, borderRadius: 14, padding: 16, alignItems: 'center' as const, borderWidth: 1, borderColor: t.border },
+  statLabel: { fontSize: 12, color: t.textSub },
+  statValue: { fontSize: 22, fontWeight: '700' as const, color: t.text, marginTop: 4 },
+  dangerBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: t.dangerSoft, paddingVertical: 14, borderRadius: 12, borderWidth: 1, borderColor: t.dangerBorder },
+  dangerBtnText: { fontSize: 15, fontWeight: '700' as const, color: t.danger },
+  updateCard: { backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 15 },
+  updateRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const },
   updateRowNext: { marginTop: 8 },
-  updateLabel: { fontSize: 14, color: '#6b7280' },
-  updateValue: { fontSize: 14, fontWeight: '600', color: '#111827', maxWidth: '60%' },
-  updateMessage: { fontSize: 13, color: '#b45309', marginTop: 12, lineHeight: 18 },
-  updateMessageSuccess: { color: '#059669' },
-  updateBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#2563eb', paddingVertical: 12, borderRadius: 10, marginTop: 14 },
-  updateBtnDisabled: { backgroundColor: '#93c5fd' },
-  updateBtnText: { fontSize: 14, fontWeight: '700', color: '#fff' },
+  updateLabel: { fontSize: 14, color: t.textSub },
+  updateValue: { fontSize: 14, fontWeight: '600' as const, color: t.text, maxWidth: '60%' as const },
+  updateMessage: { fontSize: 13, color: t.warning, marginTop: 12, lineHeight: 18 },
+  updateMessageSuccess: { color: t.success },
+  updateBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: t.primary, paddingVertical: 12, borderRadius: 10, marginTop: 14 },
+  updateBtnDisabled: { backgroundColor: t.primaryBorder, opacity: 0.7 },
+  updateBtnText: { fontSize: 14, fontWeight: '700' as const, color: '#fff' },
 });
