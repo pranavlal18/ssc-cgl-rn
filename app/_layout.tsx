@@ -60,6 +60,12 @@ export default function RootLayout() {
         <Stack.Screen name="study/pyq/[examId]/[paperIndex]" options={{ title: 'Previous Paper' }} />
         <Stack.Screen name="study/pyq/[examId]/set/[setIdx]" options={{ title: 'Previous Paper' }} />
 
+        <Stack.Screen name="improve/index" options={{ title: 'Improve' }} />
+        <Stack.Screen name="improve/weak-areas" options={{ title: 'Weak Areas' }} />
+        <Stack.Screen name="improve/pattern" options={{ title: 'Exam Pattern' }} />
+        <Stack.Screen name="improve/tricks" options={{ title: 'Shortcuts & Tricks' }} />
+        <Stack.Screen name="improve/focus" options={{ title: 'Today’s Focus' }} />
+
         <Stack.Screen name="study/mistakes/index" options={{ title: 'My Mistakes' }} />
         <Stack.Screen name="study/bookmarks/index" options={{ title: 'Bookmarks' }} />
         <Stack.Screen name="study/current-affairs/index" options={{ title: 'Current Affairs' }} />

@@ -11,6 +11,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ExamSection, ExamScore, computeExamScore } from '../lib/mock';
 import { formatTime } from '../lib/utils';
+import { ExamSectionResult } from '../lib/stats';
+import { useAppStore } from '../store/useAppStore';
+
+export interface ExamMeta {
+  source: 'mock' | 'pyq';
+  examId: string;
+  sourceId: string;
+  title: string;
+}
 
 interface ExamPlayerProps {
   durationSec: number;
@@ -20,6 +29,8 @@ interface ExamPlayerProps {
   resultNote?: string;
   /** Where the Home button goes in the result view. */
   homeRoute?: string;
+  /** When set, each submitted attempt is recorded in exam history for Improve › Weak Areas. */
+  examMeta?: ExamMeta;
 }
 
 interface FlatQuestion {
@@ -35,6 +46,7 @@ export function ExamPlayer({
   wrongMark = -0.5,
   resultNote,
   homeRoute = '/(tabs)/home',
+  examMeta,
 }: ExamPlayerProps) {
   const router = useRouter();
   const flat = useMemo<FlatQuestion[]>(
@@ -67,9 +79,50 @@ export function ExamPlayer({
     if (submittedRef.current) return;
     submittedRef.current = true;
     const questions = flat.map(f => f.q);
-    setResult(computeExamScore(questions, answers, correctMark, wrongMark));
+    const score = computeExamScore(questions, answers, correctMark, wrongMark);
+
+    if (examMeta) {
+      const sectionResults: ExamSectionResult[] = [];
+      let offset = 0;
+      for (const sec of sections) {
+        const ans = answers.slice(offset, offset + sec.questions.length);
+        const sc = computeExamScore(sec.questions, ans, correctMark, wrongMark);
+        sectionResults.push({
+          id: sec.id,
+          name: sec.name,
+          total: sec.questions.length,
+          correct: sc.correct,
+          wrong: sc.wrong,
+          unattempted: sc.unattempted,
+          score: sc.score,
+          maxScore: sc.maxScore,
+        });
+        offset += sec.questions.length;
+      }
+      const spent = Math.max(
+        0,
+        Math.min(durationSec, Math.floor((Date.now() - startedAt) / 1000))
+      );
+      useAppStore.getState().recordExamResult({
+        source: examMeta.source,
+        examId: examMeta.examId,
+        sourceId: examMeta.sourceId,
+        title: examMeta.title,
+        total: score.total,
+        correct: score.correct,
+        wrong: score.wrong,
+        unattempted: score.unattempted,
+        score: score.score,
+        maxScore: score.maxScore,
+        accuracy: score.accuracy,
+        timeSpent: spent,
+        sections: sectionResults,
+      });
+    }
+
+    setResult(score);
     setFinished(true);
-  }, [answers, flat, correctMark, wrongMark]);
+  }, [answers, flat, correctMark, wrongMark, sections, durationSec, startedAt, examMeta]);
 
   useEffect(() => {
     if (!finished && total > 0 && remaining <= 0) {

@@ -17,6 +17,7 @@ const MODE_LABELS: Record<string, string> = {
   marathon: 'Marathon',
   retest: 'Mistake Retest',
   bookmarks: 'Bookmarks Practice',
+  smart: 'Smart Drill',
 };
 
 function accuracyColor(acc: number): string {

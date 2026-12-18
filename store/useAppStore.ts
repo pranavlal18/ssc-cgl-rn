@@ -4,13 +4,31 @@ import { mmkv } from '../lib/storage';
 import { Question, getChapter, getAllQuestionEntries, getAllQuestions, getTopic, makeQid } from '../lib/data';
 import { buildSets, calculateSessionCoins, CoinBreakdownItem, pickDailyIndices } from '../lib/mechanics';
 import { getTodayISO, getYesterdayISO, hashString, seededIndices } from '../lib/utils';
+import {
+  ChapterStat,
+  DEFAULT_EXAM_PROFILE,
+  ExamHistoryEntry,
+  ExamProfile,
+  FocusDoneMap,
+  MAX_EXAM_HISTORY,
+  MAX_QUIZ_HISTORY,
+  QuizHistoryEntry,
+  applyAptitudeToChapterStats,
+  applyQuizToChapterStats,
+  isValidISODate,
+  sanitizeChapterStats,
+  sanitizeExamHistory,
+  sanitizeExamProfile,
+  sanitizeFocusDone,
+  sanitizeQuizHistory,
+} from '../lib/stats';
 
 export interface MistakeEntry {
   count: number;
   lastWrong: number;
 }
 
-export type QuizMode = 'practice' | 'daily' | 'marathon' | 'retest' | 'bookmarks';
+export type QuizMode = 'practice' | 'daily' | 'marathon' | 'retest' | 'bookmarks' | 'smart';
 
 export interface ActiveQuiz {
   mode: QuizMode;
@@ -50,6 +68,8 @@ export interface StartCustomQuizInput {
   timeLimitSec?: number | null;
 }
 
+export type ExamResultInput = Omit<ExamHistoryEntry, 'id' | 'at'> & { at?: number; id?: string };
+
 interface AppState {
   darkMode: boolean;
   language: 'en' | 'hi';
@@ -61,6 +81,14 @@ interface AppState {
   coins: number;
   dailyQuizDone: string | null;
   activeQuiz: ActiveQuiz | null;
+  // --- Phase 2: local performance tracking (Improve hub) ---
+  /** Keyed by `topicId|chapterId` (bank) or `apt:subjectId|chapterId` (aptitude). */
+  chapterStats: Record<string, ChapterStat>;
+  quizHistory: QuizHistoryEntry[];
+  examHistory: ExamHistoryEntry[];
+  examProfile: ExamProfile;
+  /** dateISO -> completed Today's Focus task ids. */
+  focusDone: FocusDoneMap;
 
   toggleDarkMode: () => void;
   setLanguage: (lang: 'en' | 'hi') => void;
@@ -81,6 +109,13 @@ interface AppState {
   clearActiveQuiz: () => void;
   resetStreakIfNeeded: () => void;
   resetAllProgress: () => void;
+  /** Record one submitted mock/PYQ exam (newest first, capped). */
+  recordExamResult: (input: ExamResultInput) => void;
+  /** Record one finished aptitude set against its chapter. */
+  recordAptitudeResult: (subjectId: string, chapterId: string, correct: number, total: number) => void;
+  setExamProfile: (patch: Partial<ExamProfile>) => void;
+  /** Toggle a Today's Focus task checkbox for a local date. */
+  toggleFocusTask: (dateISO: string, taskId: string) => void;
 }
 
 function arraysEqual(a: (number | null)[], b: (number | null)[]): boolean {
@@ -118,6 +153,11 @@ export const useAppStore = create<AppState>()(
       coins: 0,
       dailyQuizDone: null,
       activeQuiz: null,
+      chapterStats: {},
+      quizHistory: [],
+      examHistory: [],
+      examProfile: { ...DEFAULT_EXAM_PROFILE },
+      focusDone: {},
 
       toggleDarkMode: () => set(s => ({ darkMode: !s.darkMode })),
       setLanguage: (lang) => set({ language: lang }),
@@ -301,7 +341,8 @@ export const useAppStore = create<AppState>()(
           else wrongQids.push(qid);
         });
 
-        let timeSpent = Math.max(0, Math.floor((Date.now() - quiz.startedAt) / 1000));
+        const now = Date.now();
+        let timeSpent = Math.max(0, Math.floor((now - quiz.startedAt) / 1000));
         if (quiz.timeLimitSec != null) {
           timeSpent = Math.min(timeSpent, quiz.timeLimitSec);
         }
@@ -329,6 +370,26 @@ export const useAppStore = create<AppState>()(
           }
         }
 
+        const chapterStats = applyQuizToChapterStats(
+          state.chapterStats,
+          quiz.questions,
+          quiz.answers,
+          quiz.qids,
+          now
+        );
+        const quizEntry: QuizHistoryEntry = {
+          at: now,
+          mode: quiz.mode,
+          label: quiz.label,
+          total: reward.total,
+          correct: reward.correct,
+          wrong: reward.wrong,
+          skipped: reward.skipped,
+          accuracy: reward.accuracy,
+          timeSpent,
+        };
+        const quizHistory = [quizEntry, ...state.quizHistory].slice(0, MAX_QUIZ_HISTORY);
+
         set({
           coins: state.coins + reward.coins,
           completedSets,
@@ -336,6 +397,8 @@ export const useAppStore = create<AppState>()(
           lastStreakDate,
           dailyQuizDone,
           activeQuiz: null,
+          chapterStats,
+          quizHistory,
         });
 
         return {
@@ -377,10 +440,67 @@ export const useAppStore = create<AppState>()(
           coins: 0,
           dailyQuizDone: null,
           activeQuiz: null,
+          chapterStats: {},
+          quizHistory: [],
+          examHistory: [],
+          focusDone: {},
+          // examProfile is a user preference (exam date, minutes, target) and is kept.
         });
         mmkv.remove('ca_cache');
         mmkv.remove('ca_cache_ts');
       },
+
+      recordExamResult: (input) =>
+        set(s => {
+          const at = typeof input.at === 'number' && input.at > 0 ? input.at : Date.now();
+          const raw = {
+            ...input,
+            at,
+            id: input.id ?? `exam_${at}_${s.examHistory.length}`,
+          };
+          const clean = sanitizeExamHistory([raw])[0];
+          if (!clean) return s;
+          return { examHistory: [clean, ...s.examHistory].slice(0, MAX_EXAM_HISTORY) };
+        }),
+
+      recordAptitudeResult: (subjectId, chapterId, correct, total) =>
+        set(s => {
+          const chapterStats = applyAptitudeToChapterStats(
+            s.chapterStats,
+            subjectId,
+            chapterId,
+            correct,
+            total,
+            Date.now()
+          );
+          return chapterStats === s.chapterStats ? s : { chapterStats };
+        }),
+
+      setExamProfile: (patch) =>
+        set(s => {
+          const merged: ExamProfile = { ...s.examProfile };
+          if (patch.examDate !== undefined) merged.examDate = patch.examDate;
+          if (patch.dailyMinutes !== undefined) merged.dailyMinutes = patch.dailyMinutes;
+          if (patch.targetScore !== undefined) merged.targetScore = patch.targetScore;
+          return { examProfile: sanitizeExamProfile(merged) };
+        }),
+
+      toggleFocusTask: (dateISO, taskId) =>
+        set(s => {
+          if (!isValidISODate(dateISO) || typeof taskId !== 'string' || taskId.length === 0) return s;
+          const cur = s.focusDone[dateISO] ?? [];
+          const exists = cur.includes(taskId);
+          const nextList = exists ? cur.filter(id => id !== taskId) : [...cur, taskId].slice(-12);
+          const next: FocusDoneMap = { ...s.focusDone };
+          if (nextList.length > 0) next[dateISO] = nextList;
+          else delete next[dateISO];
+          // Keep only the 21 most recent dates.
+          const pruned: FocusDoneMap = {};
+          for (const key of Object.keys(next).sort().slice(-21)) {
+            pruned[key] = next[key];
+          }
+          return { focusDone: pruned };
+        }),
     }),
     {
       name: 'app-store',
@@ -401,6 +521,11 @@ export const useAppStore = create<AppState>()(
         lastStreakDate: s.lastStreakDate,
         coins: s.coins,
         dailyQuizDone: s.dailyQuizDone,
+        chapterStats: s.chapterStats,
+        quizHistory: s.quizHistory,
+        examHistory: s.examHistory,
+        examProfile: s.examProfile,
+        focusDone: s.focusDone,
       }),
       merge: (persisted, current) => {
         const p: any = persisted && typeof persisted === 'object' ? persisted : {};
@@ -432,6 +557,11 @@ export const useAppStore = create<AppState>()(
           lastStreakDate: typeof p.lastStreakDate === 'string' ? p.lastStreakDate : null,
           coins: typeof p.coins === 'number' ? p.coins : 0,
           dailyQuizDone: typeof p.dailyQuizDone === 'string' ? p.dailyQuizDone : null,
+          chapterStats: sanitizeChapterStats(p.chapterStats),
+          quizHistory: sanitizeQuizHistory(p.quizHistory),
+          examHistory: sanitizeExamHistory(p.examHistory),
+          examProfile: sanitizeExamProfile(p.examProfile),
+          focusDone: sanitizeFocusDone(p.focusDone),
           activeQuiz: null,
         };
       },

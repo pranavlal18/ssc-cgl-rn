@@ -14,6 +14,7 @@ import {
   getAptitudeType,
 } from '@/lib/data';
 import { param } from '@/lib/utils';
+import { useAppStore } from '@/store/useAppStore';
 
 export default function AptitudePlayScreen() {
   const params = useLocalSearchParams<{
@@ -29,6 +30,7 @@ export default function AptitudePlayScreen() {
   const levelId = param(params.levelId);
   const setIdxNum = Number(param(params.setIndex));
   const router = useRouter();
+  const recordAptitudeResult = useAppStore(s => s.recordAptitudeResult);
 
   const resolved = useMemo(() => {
     const type = getAptitudeType(subjectId, chapterId, typeId);
@@ -82,6 +84,11 @@ export default function AptitudePlayScreen() {
     setAnswers(Array(total).fill(null));
     setIndex(0);
     setFinished(false);
+  };
+
+  const finishSet = () => {
+    recordAptitudeResult(subjectId, chapterId, correct, total);
+    setFinished(true);
   };
 
   if (finished) {
@@ -273,7 +280,7 @@ export default function AptitudePlayScreen() {
         </TouchableOpacity>
 
         {isLast ? (
-          <TouchableOpacity style={styles.finishBtn} onPress={() => setFinished(true)}>
+          <TouchableOpacity style={styles.finishBtn} onPress={finishSet}>
             <Text style={styles.primaryBtnText}>Finish Set</Text>
             <Ionicons name="checkmark-circle" size={20} color="#fff" />
           </TouchableOpacity>

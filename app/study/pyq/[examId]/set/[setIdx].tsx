@@ -51,7 +51,7 @@ export default function PYQSetScreen() {
   }
 
   const title = `${exam.name} · ${info.topicName}`;
-  const sections = [{ id: 'set', name: info.topicName, questions: info.questions }];
+  const sections = [{ id: `pyq_set:${info.topicName}`, name: info.topicName, questions: info.questions }];
 
   if (!started) {
     return (
@@ -90,6 +90,12 @@ export default function PYQSetScreen() {
         correctMark={2}
         wrongMark={-0.5}
         resultNote={`${title} · +2 correct · −0.5 wrong · no coins awarded`}
+        examMeta={{
+          source: 'pyq',
+          examId,
+          sourceId: `set_${setIdx}`,
+          title,
+        }}
       />
     </>
   );

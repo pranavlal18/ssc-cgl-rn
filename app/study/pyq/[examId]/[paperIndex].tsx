@@ -72,6 +72,12 @@ export default function PYQPaperScreen() {
         correctMark={2}
         wrongMark={-0.5}
         resultNote={`${title} · +2 correct · −0.5 wrong · no coins awarded`}
+        examMeta={{
+          source: 'pyq',
+          examId,
+          sourceId: `paper_${paper.index}`,
+          title,
+        }}
       />
     </>
   );

@@ -72,6 +72,23 @@ export default function HomeScreen() {
         <Ionicons name="chevron-forward" size={24} color="#fff" />
       </TouchableOpacity>
 
+      <TouchableOpacity
+        style={styles.improveCard}
+        onPress={() => router.push('/improve' as any)}
+        activeOpacity={0.85}
+      >
+        <View style={styles.improveIcon}>
+          <Ionicons name="trending-up" size={26} color="#0f766e" />
+        </View>
+        <View style={styles.dailyText}>
+          <Text style={styles.improveTitle}>Improve</Text>
+          <Text style={styles.improveSub}>
+            Weak areas · Exam pattern · Shortcuts · Today’s focus
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={24} color="#0f766e" />
+      </TouchableOpacity>
+
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Quick Actions</Text>
         <View style={styles.actionGrid}>
@@ -135,6 +152,10 @@ const styles = StyleSheet.create({
   dailyText: { flex: 1 },
   dailyTitle: { fontSize: 16, fontWeight: '700', color: '#fff' },
   dailySub: { fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
+  improveCard: { flexDirection: 'row', alignItems: 'center', padding: 14, backgroundColor: '#ecfdf5', borderRadius: 14, borderWidth: 1, borderColor: '#a7f3d0', marginTop: -12, marginBottom: 24 },
+  improveIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginRight: 12, backgroundColor: '#d1fae5' },
+  improveTitle: { fontSize: 16, fontWeight: '700', color: '#0f766e' },
+  improveSub: { fontSize: 12, color: '#115e59', marginTop: 2 },
   section: { marginBottom: 24 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 12 },

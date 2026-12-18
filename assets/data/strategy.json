@@ -1,0 +1,601 @@
+{
+  "meta": {
+    "updated": "December 2026",
+    "title": "SSC CGL exam pattern & shortcut guide",
+    "disclaimer": "Reference only. SSC can revise the pattern, dates, sections and marking at any time. Always verify the latest official notification at ssc.gov.in before your exam."
+  },
+  "patterns": [
+    {
+      "id": "tier1",
+      "name": "Tier-I",
+      "title": "SSC CGL Tier-I (Computer Based Exam)",
+      "tagline": "100 questions · 200 marks · 60 minutes",
+      "cycle": "2026 notification cycle",
+      "totalQuestions": 100,
+      "totalMarks": 200,
+      "durationMin": 60,
+      "qualifying": true,
+      "markScheme": "+2 correct · −0.5 wrong · 0 unattempted",
+      "sections": [
+        {
+          "id": "reasoning",
+          "name": "General Intelligence & Reasoning",
+          "questions": 25,
+          "marks": 50,
+          "minutes": 15,
+          "focus": "Series, coding–decoding, analogy, odd one out, syllogism, blood relations, direction, ranking, calendar, seating & puzzles.",
+          "strategy": "Start here — high accuracy with little calculation. Target 12–14 minutes for 25 questions and bank the easy ones first."
+        },
+        {
+          "id": "ga",
+          "name": "General Awareness",
+          "questions": 25,
+          "marks": 50,
+          "minutes": 15,
+          "focus": "History, polity, geography, economics, general science, static GK and current affairs of the last 6–12 months.",
+          "strategy": "Do not overthink — your first recall is usually right. Mark 2–3 unsure questions and return in the final minutes."
+        },
+        {
+          "id": "quant",
+          "name": "Quantitative Aptitude",
+          "questions": 25,
+          "marks": 50,
+          "minutes": 15,
+          "focus": "Number system, percentage, profit & loss, SI/CI, ratio & mixture, time–work, speed–distance, mensuration, trigonometry and data interpretation.",
+          "strategy": "Two-pass approach: solve direct questions first, skip calculation-heavy ones, then return with the remaining time."
+        },
+        {
+          "id": "english",
+          "name": "English Comprehension",
+          "questions": 25,
+          "marks": 50,
+          "minutes": 15,
+          "focus": "Reading comprehension, cloze test, spotting errors, sentence improvement, para jumbles, fillers, idioms and one-word substitution.",
+          "strategy": "Read RC questions first, then scan the passage. Do not spend more than 45 seconds on a single grammar or vocabulary question."
+        }
+      ],
+      "notes": [
+        "Tier-I is qualifying in nature; marks scored in Tier-II decide the final merit.",
+        "Sectional timing applies — roughly 15 minutes per section, so practise with a timer.",
+        "SSC can revise the pattern, dates and marking; always verify the latest official notification at ssc.gov.in."
+      ]
+    },
+    {
+      "id": "tier2",
+      "name": "Tier-II",
+      "title": "SSC CGL Tier-II (Paper I compulsory + Paper II / III for special posts)",
+      "tagline": "Paper I: 4 modules + Computer Knowledge · 390 scored marks + 60 qualifying marks · 150 minutes",
+      "cycle": "2026 notification cycle",
+      "totalQuestions": 150,
+      "totalMarks": 450,
+      "durationMin": 150,
+      "qualifying": false,
+      "markScheme": "Paper I: −1 wrong (Math, Reasoning, English, GA & Computer Knowledge) · Paper II: −0.5 wrong · 0 unattempted",
+      "sections": [
+        {
+          "id": "math",
+          "session": "Session I · Section I · Module-I",
+          "name": "Mathematical Abilities",
+          "questions": 30,
+          "marks": 90,
+          "minutes": 30,
+          "focus": "Arithmetic, algebra, geometry, mensuration, trigonometry, statistics and probability.",
+          "strategy": "Scoring and direct — secure arithmetic and data interpretation first, then move to geometry and algebra."
+        },
+        {
+          "id": "reasoning",
+          "session": "Session I · Section I · Module-II",
+          "name": "Reasoning & General Intelligence",
+          "questions": 30,
+          "marks": 90,
+          "minutes": 30,
+          "focus": "Verbal and non-verbal reasoning, series, coding, puzzles, matrix, syllogism and seating arrangement.",
+          "strategy": "High-accuracy zone — aim for 26+ correct in 25 minutes and leave puzzles for the second pass."
+        },
+        {
+          "id": "english",
+          "session": "Session I · Section II · Module-I",
+          "name": "English Language & Comprehension",
+          "questions": 45,
+          "marks": 135,
+          "minutes": 40,
+          "focus": "Reading comprehension, grammar, vocabulary, idioms, sentence rearrangement, error spotting and cloze test.",
+          "strategy": "Highest-weightage module (135 marks) — invest the largest share of your revision time here."
+        },
+        {
+          "id": "ga",
+          "session": "Session I · Section II · Module-II",
+          "name": "General Awareness",
+          "questions": 25,
+          "marks": 75,
+          "minutes": 20,
+          "focus": "History, polity, geography, economics, science, current affairs and static GK.",
+          "strategy": "Fast factual recall — 25 questions in 15–18 minutes; mark unsure questions and move on."
+        },
+        {
+          "id": "computer",
+          "session": "Session III · Module-I (qualifying)",
+          "name": "Computer Knowledge Test",
+          "questions": 20,
+          "marks": 60,
+          "minutes": 15,
+          "focus": "Computer basics, hardware and software, MS Office, internet, networking and cyber security.",
+          "strategy": "Qualifying module — learn the basics and practise previous year computer questions."
+        }
+      ],
+      "papers": [
+        {
+          "id": "paper1",
+          "name": "Paper I (Compulsory for all posts)",
+          "questions": 130,
+          "marks": 390,
+          "minutes": 150,
+          "note": "Session I: Math, Reasoning, English & GA. Section III: Computer Knowledge (20 Q, 60 marks, qualifying) + Data Entry Speed Test (one task, qualifying)."
+        },
+        {
+          "id": "paper2",
+          "name": "Paper II – Statistics (JSO)",
+          "questions": 100,
+          "marks": 200,
+          "minutes": 120,
+          "note": "Only for Junior Statistical Officer (JSO) posts; −0.5 negative marking."
+        },
+        {
+          "id": "paper3",
+          "name": "Paper III – General Studies (Finance & Economics) (AAO)",
+          "questions": 100,
+          "marks": 200,
+          "minutes": 120,
+          "note": "Only for Assistant Audit Officer / Assistant Accounts Officer posts."
+        }
+      ],
+      "notes": [
+        "Tier-II Paper I is compulsory for all posts; Paper II and Paper III apply only to specific posts.",
+        "Computer Knowledge and Data Entry Speed Test are qualifying in nature.",
+        "Pattern and cycle details change often — verify with the latest official SSC notification at ssc.gov.in."
+      ]
+    }
+  ],
+  "tricks": [
+    {
+      "id": "quant-1",
+      "subject": "quant",
+      "topic": "Percentage",
+      "title": "Multipliers beat formulas",
+      "trick": "Convert every percentage change into a multiplier. Increase of r% → (1 + r/100); decrease → (1 − r/100). Multiply multipliers for successive changes.",
+      "example": "+20% then −10% → 1.2 × 0.9 = 1.08 → net +8% (not +10%)."
+    },
+    {
+      "id": "quant-2",
+      "subject": "quant",
+      "topic": "Percentage",
+      "title": "Fraction table for fast percentage",
+      "trick": "Memorise common fraction–percentage pairs and replace 'of' with multiplication: 1/8 = 12.5%, 1/6 = 16⅔%, 1/3 = 33⅓%, 1/16 = 6.25%, 1/7 ≈ 14.28%.",
+      "example": "12.5% of 480 = 1/8 × 480 = 60."
+    },
+    {
+      "id": "quant-3",
+      "subject": "quant",
+      "topic": "Profit & Loss",
+      "title": "Two successive discounts",
+      "trick": "Two discounts of a% and b% equal one discount of a + b − ab/100 percent. Selling price can also be found by multiplying (1 − a/100)(1 − b/100) with MP.",
+      "example": "20% and 10% → 20 + 10 − 200/100 = 28% single discount."
+    },
+    {
+      "id": "quant-4",
+      "subject": "quant",
+      "topic": "Profit & Loss",
+      "title": "False weight gain",
+      "trick": "When a trader uses a false weight, gain% = error ÷ (true weight − error) × 100, where error = true weight − weight given.",
+      "example": "Sells 1000 g using a 900 g weight → 100/900 × 100 = 11.11% gain."
+    },
+    {
+      "id": "quant-5",
+      "subject": "quant",
+      "topic": "Simple Interest",
+      "title": "Doubling and tripling shortcuts",
+      "trick": "SI = P × R × T / 100. If a sum doubles in T years at simple interest, R = 100/T %; if it triples, R = 200/T %.",
+      "example": "A sum doubles in 8 years → rate = 100/8 = 12.5% per annum."
+    },
+    {
+      "id": "quant-6",
+      "subject": "quant",
+      "topic": "Compound Interest",
+      "title": "CI − SI for two years",
+      "trick": "For 2 years, CI − SI = P(R/100)². Very useful when the difference is given and the principal or rate is asked.",
+      "example": "P = 10,000, R = 10% → difference = 10,000 × (0.1)² = ₹100."
+    },
+    {
+      "id": "quant-7",
+      "subject": "quant",
+      "topic": "Compound Interest",
+      "title": "Effective two-year CI rate",
+      "trick": "Two years of compounding at R% equals a single rate of R + R + R²/100 percent.",
+      "example": "R = 10% → 10 + 10 + 100/100 = 21% effective over 2 years."
+    },
+    {
+      "id": "quant-8",
+      "subject": "quant",
+      "topic": "Mixture & Alligation",
+      "title": "Alligation cross rule",
+      "trick": "Write cheaper and dearer prices on the left, mean price in the middle, cross-subtract on the right. The ratio of quantities is (dearer − mean) : (mean − cheaper).",
+      "example": "Mix ₹20 and ₹30 tea to get ₹26 → ratio = (30 − 26) : (26 − 20) = 4 : 6 = 2 : 3."
+    },
+    {
+      "id": "quant-9",
+      "subject": "quant",
+      "topic": "Time & Work",
+      "title": "LCM method for work",
+      "trick": "Take total work as the LCM of the individual days. Each worker's one-day efficiency = total work ÷ their days; add efficiencies for people working together.",
+      "example": "A does a job in 12 days, B in 18 days. Total = 36 units; A = 3/day, B = 2/day → together 5/day → 36/5 = 7.2 days."
+    },
+    {
+      "id": "quant-10",
+      "subject": "quant",
+      "topic": "Pipes & Cisterns",
+      "title": "Signed rates with LCM",
+      "trick": "Use the LCM method with filling pipes positive and emptying pipes negative. Net rate per hour = sum of signed efficiencies; time = total capacity ÷ net rate.",
+      "example": "Fill in 6 h, empty in 9 h → capacity 18 units: +3 − 2 = +1 unit/h → 18 hours to fill."
+    },
+    {
+      "id": "quant-11",
+      "subject": "quant",
+      "topic": "Speed & Trains",
+      "title": "Unit conversion & relative speed",
+      "trick": "km/h → m/s multiply by 5/18; m/s → km/h multiply by 18/5. Trains in opposite directions add speeds, same direction subtract. Time to cross = total length ÷ relative speed.",
+      "example": "54 km/h = 54 × 5/18 = 15 m/s. A 150 m train crosses a pole in 10 s."
+    },
+    {
+      "id": "quant-12",
+      "subject": "quant",
+      "topic": "Boats & Streams",
+      "title": "Upstream/downstream pair",
+      "trick": "Downstream = boat + stream, upstream = boat − stream. So boat speed = (down + up)/2 and stream speed = (down − up)/2. Use these instead of solving two equations.",
+      "example": "Downstream 18 km/h, upstream 10 km/h → boat = 14 km/h, stream = 4 km/h."
+    },
+    {
+      "id": "quant-13",
+      "subject": "quant",
+      "topic": "Squares",
+      "title": "Squares ending in 5",
+      "trick": "For any number ending in 5, write 25 at the end and multiply the leading part by the next integer.",
+      "example": "75² → 7 × 8 = 56, append 25 → 5625. 115² → 11 × 12 = 132 → 13225."
+    },
+    {
+      "id": "reasoning-1",
+      "subject": "reasoning",
+      "topic": "Alphabet",
+      "title": "EJOTY and CFILORUX anchors",
+      "trick": "Memorise EJOTY = 5, 10, 15, 20, 25 and CFILORUX = 3, 6, 9, 12, 15, 18, 21, 24. Count a few steps from the nearest anchor instead of reciting A–Z.",
+      "example": "R is two before T (20) → 18. So R = 18."
+    },
+    {
+      "id": "reasoning-2",
+      "subject": "reasoning",
+      "topic": "Alphabet",
+      "title": "Opposite letters add to 27",
+      "trick": "The reverse of letter position n is 27 − n. Pair them: A↔Z, B↔Y, C↔X, M↔N. This nails letter-reversal and mirror-image questions instantly.",
+      "example": "Reverse of E (5) is 27 − 5 = 22 = V."
+    },
+    {
+      "id": "reasoning-3",
+      "subject": "reasoning",
+      "topic": "Coding–Decoding",
+      "title": "Check the simple ciphers first",
+      "trick": "Before inventing a rule, test in order: +1/−1 shift, reverse the word, swap adjacent letter pairs, then substitute vowels/consonants. For number codes, check A=1 or A=0.",
+      "example": "RANK → SBOL is just +1 on each letter. Apply the same to TIME → UJNF."
+    },
+    {
+      "id": "reasoning-4",
+      "subject": "reasoning",
+      "topic": "Series",
+      "title": "Difference table for number series",
+      "trick": "Take first differences; if not constant, take second differences. Also check ×2±1, squares, cubes and alternating patterns before giving up on a series.",
+      "example": "2, 6, 12, 20, 30 → differences 4, 6, 8, 10 → next difference 12 → 42."
+    },
+    {
+      "id": "reasoning-5",
+      "subject": "reasoning",
+      "topic": "Blood Relations",
+      "title": "Draw a family tree, never guess",
+      "trick": "Use a small tree with symbols: circle for female, square for male, vertical line for parent–child, horizontal line for spouse/siblings. Add the speaker last and check the question's exact relation.",
+      "example": "'A is the brother of B's mother' → A is B's maternal uncle."
+    },
+    {
+      "id": "reasoning-6",
+      "subject": "reasoning",
+      "topic": "Direction Sense",
+      "title": "Sketch compass turns",
+      "trick": "Draw every move on a mini compass. A left turn from north is west; right is east. For net displacement use Pythagoras, typically 3-4-5 or 6-8-10 triples.",
+      "example": "Walk 3 km north, then 4 km east → distance = √(3² + 4²) = 5 km."
+    },
+    {
+      "id": "reasoning-7",
+      "subject": "reasoning",
+      "topic": "Syllogism",
+      "title": "Venn diagram plus the 'possibility' rule",
+      "trick": "Draw minimal Venn diagrams. 'All A are B' + 'All B are C' → 'All A are C' follows. 'Some A are B' does not prove 'Some B are not A'. A possibility is true unless it is impossible.",
+      "example": "All pens are tools, all tools are useful → All pens are useful is valid."
+    },
+    {
+      "id": "reasoning-8",
+      "subject": "reasoning",
+      "topic": "Seating Arrangement",
+      "title": "Fix one person first",
+      "trick": "Anchor the person with the most definite clues, draw the line/table, then place others. Remember: for someone facing south, left and right swap compared to the page.",
+      "example": "Facing north, A sits to B's right → A is clockwise from B. Facing south, it is the opposite."
+    },
+    {
+      "id": "reasoning-9",
+      "subject": "reasoning",
+      "topic": "Clock",
+      "title": "5.5° per minute gap",
+      "trick": "Minute hand moves 6° per minute and hour hand 0.5° per minute, giving a relative speed of 5.5°/min. Angle at H:M = |30H − 5.5M|; if greater than 180°, take 360° − angle.",
+      "example": "At 3:30 → |30×3 − 5.5×30| = |90 − 165| = 75°."
+    },
+    {
+      "id": "reasoning-10",
+      "subject": "reasoning",
+      "topic": "Calendar",
+      "title": "Odd days short-list",
+      "trick": "100 years = 5 odd days, 200 = 3, 300 = 1, 400 = 0. A leap year shifts the same date by 2 odd days, an ordinary year by 1. First find the odd days from a known reference.",
+      "example": "1 ordinary year = 1 odd day; 1 leap year = 2 odd days."
+    },
+    {
+      "id": "reasoning-11",
+      "subject": "reasoning",
+      "topic": "Dice & Cubes",
+      "title": "Opposite faces and shared-face logic",
+      "trick": "On a standard die opposite faces sum to 7. In two views, if one face is common on the same relative side, the remaining four faces are adjacent to it; use elimination rather than rotating in your head.",
+      "example": "If a die shows 1 and 6, the opposite pairs are 1↔6, 2↔5, 3↔4."
+    },
+    {
+      "id": "reasoning-12",
+      "subject": "reasoning",
+      "topic": "Ranking & Order",
+      "title": "Left + Right − 1",
+      "trick": "When positions are counted from both ends, total = (position from left) + (position from right) − 1. For 'how many between' questions, subtract 2 more from the gap.",
+      "example": "A is 8th from left and 12th from right → total = 8 + 12 − 1 = 19."
+    },
+    {
+      "id": "reasoning-13",
+      "subject": "reasoning",
+      "topic": "Odd One Out",
+      "title": "Test one property at a time",
+      "trick": "Run a quick checklist across all options: prime/square/cube, divisibility, units digit, sum of digits, or letter position counts. The first property that singles out exactly one option is your answer.",
+      "example": "3, 5, 7, 9 → only 9 is composite (not just 'odd one out')."
+    },
+    {
+      "id": "english-1",
+      "subject": "english",
+      "topic": "Vocabulary",
+      "title": "Word roots decode unfamiliar words",
+      "trick": "Learn high-yield roots: spect (look), dict (say), port (carry), mit/miss (send), graph (write), cred (believe), bio (life), geo (earth). The root usually reveals the meaning even in an unseen word.",
+      "example": "Inspect = look into; transport = carry across; credible = believable."
+    },
+    {
+      "id": "english-2",
+      "subject": "english",
+      "topic": "Vocabulary",
+      "title": "Prefixes signal antonyms",
+      "trick": "If a synonym/antonym question stumps you, strip the prefix: un-, in-, im-, ir-, il-, dis-, mis-, non-, anti-, de-. Often the base word is familiar and the prefix flips the meaning.",
+      "example": "Illegible = not readable (legible); irreversible = cannot be reversed."
+    },
+    {
+      "id": "english-3",
+      "subject": "english",
+      "topic": "Grammar",
+      "title": "Subject–verb agreement flags",
+      "trick": "Each, every, either, neither, everyone, nobody take a singular verb. 'One of + plural noun' takes a singular verb. Ignore phrases between the subject and verb (along with, as well as, in addition to).",
+      "example": "One of the students is absent. Each of the boys has a book."
+    },
+    {
+      "id": "english-4",
+      "subject": "english",
+      "topic": "Grammar",
+      "title": "Since vs for",
+      "trick": "'Since' is used with a point of time (since 2019, since Monday); 'for' is used with a period/duration (for three years, for a long time). Also, since-clauses use present perfect or past tense.",
+      "example": "He has lived here since 2015 for eight years."
+    },
+    {
+      "id": "english-5",
+      "subject": "english",
+      "topic": "Grammar",
+      "title": "Fewer vs less",
+      "trick": "Use 'fewer' with countable plural nouns (fewer books, fewer people) and 'less' with uncountable nouns (less water, less time).",
+      "example": "Fewer mistakes, less effort — not 'less mistakes'."
+    },
+    {
+      "id": "english-6",
+      "subject": "english",
+      "topic": "Para Jumbles",
+      "title": "Find the opening sentence by connectors",
+      "trick": "The first sentence introduces a full noun with no pronoun or connector pointing backwards. Link the rest through pronouns (this, they), articles (a/an/the), conjunctions (but, however) and logical pairs.",
+      "example": "'However, the plan failed.' cannot open — 'however' needs an earlier idea to contrast with."
+    },
+    {
+      "id": "english-7",
+      "subject": "english",
+      "topic": "Cloze Test",
+      "title": "Read for tone, then pick collocations",
+      "trick": "Skim the whole passage once to fix the tone (positive/negative/neutral). Then look for natural collocations (heavy rain, strong argument) rather than grammatically possible but unnatural options.",
+      "example": "An economic 'slowdown' fits a negative passage; a 'boom' fits a positive one."
+    },
+    {
+      "id": "english-8",
+      "subject": "english",
+      "topic": "Idioms",
+      "title": "Learn idioms with one anchor sentence",
+      "trick": "Do not memorise isolated meanings. Attach each idiom to a short sentence and imagine the literal picture — 'once in a blue moon' (rarely), 'bite the bullet' (endure pain), 'let the cat out of the bag' (reveal a secret).",
+      "example": "He visits his village once in a blue moon — he visits rarely."
+    },
+    {
+      "id": "english-9",
+      "subject": "english",
+      "topic": "One-Word Substitution",
+      "title": "Suffix patterns give the answer",
+      "trick": "Match the definition to the suffix: -cide (killing), -phobia (fear), -logy (study of), -graphy (writing), -archy (rule), -cracy (government by), -vore (eating), -logue (speech/dialogue).",
+      "example": "Killing of one's own brother = fratricide; fear of water = hydrophobia."
+    },
+    {
+      "id": "english-10",
+      "subject": "english",
+      "topic": "Reading Comprehension",
+      "title": "Questions first, passage second",
+      "trick": "Read the questions first so you know what to scan for. Answers usually follow the passage order. For vocabulary questions, substitute each option into the original sentence and check tone and meaning.",
+      "example": "If the question asks the tone of the author, look at adjectives and opinion verbs near the end of each paragraph."
+    },
+    {
+      "id": "english-11",
+      "subject": "english",
+      "topic": "Active & Passive Voice",
+      "title": "Keep tense, add 'by + agent'",
+      "trick": "Object becomes subject. Preserve the tense: is/am/are + V3 (present), was/were + V3 (past), has/have been + V3 (perfect), modal + be + V3. Only mention the doer with 'by' if it matters.",
+      "example": "She writes a letter → A letter is written by her."
+    },
+    {
+      "id": "english-12",
+      "subject": "english",
+      "topic": "Direct & Indirect Speech",
+      "title": "Shift tense and time words",
+      "trick": "Reporting verb past → shift tense one step back (present → past, will → would, can → could). Change time/place words: today → that day, tomorrow → the next day, here → there, this → that.",
+      "example": "He said, 'I will come tomorrow.' → He said that he would come the next day."
+    },
+    {
+      "id": "gk-1",
+      "subject": "gk",
+      "topic": "Polity",
+      "title": "Four Articles that repeat every year",
+      "trick": "Article 14 = equality before law; 19 = six freedoms; 21 = life & personal liberty; 32 = right to constitutional remedies (called the 'heart and soul' by Dr. Ambedkar). Emergency: 352 national, 356 President's rule, 360 financial.",
+      "example": "A writ petition for violation of a Fundamental Right is filed under Article 32 (Supreme Court) or 226 (High Court)."
+    },
+    {
+      "id": "gk-2",
+      "subject": "gk",
+      "topic": "Polity",
+      "title": "Schedules made simple",
+      "trick": "6th = tribal areas; 7th = three lists; 8th = 22 official languages; 10th = anti-defection; 11th = Panchayati Raj; 12th = municipalities.",
+      "example": "Anti-defection cases are decided under the Tenth Schedule."
+    },
+    {
+      "id": "gk-3",
+      "subject": "gk",
+      "topic": "Polity",
+      "title": "Parts III, IV and IVA",
+      "trick": "Part III = Fundamental Rights (Articles 12–35); Part IV = Directive Principles of State Policy (36–51); Part IVA = Fundamental Duties (Article 51A, 11 duties added by the 86th Amendment, 2002).",
+      "example": "Right to Education (Article 21A) sits in Part III; it was added by the 86th Amendment."
+    },
+    {
+      "id": "gk-4",
+      "subject": "gk",
+      "topic": "Geography",
+      "title": "Tropic of Cancer — 8 states",
+      "trick": "The Tropic of Cancer crosses 8 Indian states, from west to east: Gujarat, Rajasthan, Madhya Pradesh, Chhattisgarh, Jharkhand, West Bengal, Tripura and Mizoram.",
+      "example": "Mnemonic: 'Ga Ra Ma Cha Jha We Tri Mi' — Gujarat, Rajasthan, MP, Chhattisgarh, Jharkhand, West Bengal, Tripura, Mizoram."
+    },
+    {
+      "id": "gk-5",
+      "subject": "gk",
+      "topic": "Geography",
+      "title": "West-flowing rivers are few",
+      "trick": "Most Indian rivers flow east; the main west-flowing ones are Narmada, Tapi, Mahi, Sabarmati and Luni. Narmada and Tapi flow through rift valleys between the Vindhya and Satpura ranges and drain into the Arabian Sea.",
+      "example": "Narmada is the longest west-flowing river of peninsular India; it forms the Dhuandhar Falls near Jabalpur."
+    },
+    {
+      "id": "gk-6",
+      "subject": "gk",
+      "topic": "Science",
+      "title": "SI units and Ohm's law",
+      "trick": "Force = newton (N), pressure = pascal (Pa), power = watt (W), energy = joule (J), frequency = hertz (Hz), electric charge = coulomb (C). Ohm's law: V = IR; power P = VI = I²R = V²/R.",
+      "example": "A 2 A current through a 5 Ω resistor gives V = 10 V and P = 20 W."
+    },
+    {
+      "id": "gk-7",
+      "subject": "gk",
+      "topic": "Science",
+      "title": "Vitamins: fat vs water soluble",
+      "trick": "Fat-soluble: A, D, E, K (stored in the liver/fat, can accumulate). Water-soluble: B-complex and C (excess is excreted). A = vision, D = bones/calcium, K = blood clotting, C = scurvy/collagen, B12 = pernicious anaemia.",
+      "example": "Deficiency of vitamin A causes night blindness; vitamin C deficiency causes scurvy."
+    },
+    {
+      "id": "gk-8",
+      "subject": "gk",
+      "topic": "Science",
+      "title": "Organelle one-liners",
+      "trick": "Mitochondria = powerhouse/ATP; ribosome = protein synthesis; lysosome = suicidal bag/digestion; Golgi apparatus = packaging & secretion; nucleus = control centre; chloroplast = photosynthesis (only in plants).",
+      "example": "Ribosomes are called the 'protein factories' of the cell."
+    },
+    {
+      "id": "gk-9",
+      "subject": "gk",
+      "topic": "Economics",
+      "title": "RBI rates in plain words",
+      "trick": "Repo = rate at which banks borrow from RBI; Reverse repo = rate at which banks park funds with RBI; CRR = cash reserve kept with RBI; SLR = liquid assets kept by banks. CPI (Consumer Price Index) tracks retail inflation in India.",
+      "example": "RBI raises the repo rate to control rising inflation by making borrowing costlier."
+    },
+    {
+      "id": "strategy-1",
+      "subject": "strategy",
+      "topic": "Exam Strategy",
+      "title": "Three rounds in every Tier-I paper",
+      "trick": "Round 1: answer only sure-shot questions. Round 2: return to marked questions you can solve with one more step. Round 3: educated guesses only where you eliminated at least two options. Never let one question eat more than 45 seconds.",
+      "example": "In a 60-minute paper, Round 1 ≈ 25 min, Round 2 ≈ 25 min, Round 3 ≈ 10 min."
+    },
+    {
+      "id": "strategy-2",
+      "subject": "strategy",
+      "topic": "Negative Marking",
+      "title": "Know what a wrong answer really costs",
+      "trick": "With +2/−0.5, a wrong answer turns a possible +2 into −0.5 — a 2.5-mark swing. A blind guess has expected value 0.25×2 − 0.75×0.5 = +0.125, barely positive; a guess after eliminating two options gives 50% accuracy = +0.75. Guess only with elimination.",
+      "example": "80 attempts at 85% accuracy → 68×2 − 12×0.5 = 130 marks."
+    },
+    {
+      "id": "strategy-3",
+      "subject": "strategy",
+      "topic": "Section Order",
+      "title": "Open with your strongest section",
+      "trick": "The paper is modular, so you can start anywhere. Open with the section where your recent accuracy is highest (check Improve › Weak Areas) to bank easy marks and settle nerves, then rotate to weaker sections.",
+      "example": "If Reasoning accuracy is 88% and Quant is 62%, start with Reasoning and leave Quant for after the easy GA questions."
+    },
+    {
+      "id": "strategy-4",
+      "subject": "strategy",
+      "topic": "Time Management",
+      "title": "Time-box each 25-question section",
+      "trick": "Tier-I gives roughly 15 minutes per 25-question section. Aim to finish the easy 18–20 in 12 minutes and keep 2–3 minutes of buffer for review. Use the question palette to jump and return.",
+      "example": "In the last minute of a section, no new calculations — only mark and move."
+    },
+    {
+      "id": "strategy-5",
+      "subject": "strategy",
+      "topic": "Mock Review",
+      "title": "Spend more time analysing than testing",
+      "trick": "For every mock, tag each error by cause: concept gap, calculation slip, misread, or guess. A 60-minute mock deserves 45–60 minutes of review. Log weak chapters in Improve › Weak Areas and reattempt corrected mistakes.",
+      "example": "If 6 of 12 errors are calculation slips, slow down one step on arithmetic rather than revising formulas."
+    },
+    {
+      "id": "strategy-6",
+      "subject": "strategy",
+      "topic": "Last Month Plan",
+      "title": "Mock, analyse, drill, repeat",
+      "trick": "Final 4 weeks: one full mock on alternate days, analysis the same day, and two 10-question drills from your weakest areas. In the last week, reduce new material, revise shortcuts, mistakes and notes each morning.",
+      "example": "Use Today's Focus in Improve to tick off a drill, a mistake review and a timed mock each day."
+    },
+    {
+      "id": "strategy-7",
+      "subject": "strategy",
+      "topic": "Revision",
+      "title": "Space revisions 1–3–7–21 days",
+      "trick": "Revise new facts/questions after 1 day, 3 days, 7 days and 21 days. Let flashcards, bookmarks, one-liners and My Mistakes do the scheduling so you only revisit what you still get wrong.",
+      "example": "Mark a topic in Flashcards today, then revisit in 3 days after a quick Self-test."
+    },
+    {
+      "id": "strategy-8",
+      "subject": "strategy",
+      "topic": "Tier-II Planning",
+      "title": "Follow the marks, not the order",
+      "trick": "Tier-II Paper I weights: English 135, Math 90, Reasoning 90, GA 75, plus Computer Knowledge (60, qualifying). Give English the biggest share, keep Math/Reasoning in daily practice, and finish Computer basics in a week.",
+      "example": "A daily split like 60 min English, 40 min Math, 30 min Reasoning, 20 min GA keeps all 390 marks in play."
+    }
+  ]
+}

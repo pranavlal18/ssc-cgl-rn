@@ -64,6 +64,12 @@ export default function MockTestRoute() {
         correctMark={paper.correctMark}
         wrongMark={paper.wrongMark}
         resultNote="Mock test · +2 correct · −0.5 wrong · no coins awarded"
+        examMeta={{
+          source: 'mock',
+          examId: 'ssc_cgl_tier1',
+          sourceId: paper.id,
+          title: paper.title,
+        }}
       />
     </>
   );

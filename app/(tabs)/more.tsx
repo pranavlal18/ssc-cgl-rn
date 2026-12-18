@@ -18,6 +18,7 @@ const MODULES: { name: string; icon: IconName; route: string; color: string; des
   { name: 'Previous Papers', icon: 'trophy', route: '/study/pyq', color: '#f59e0b', desc: 'Real exam papers' },
   { name: 'Current Affairs', icon: 'newspaper', route: '/study/current-affairs', color: '#2563eb', desc: 'Daily news highlights' },
   { name: 'Aptitude', icon: 'calculator', route: '/study/aptitude', color: '#ec4899', desc: 'Quant + Reasoning sets' },
+  { name: 'Improve', icon: 'trending-up', route: '/improve', color: '#0f766e', desc: 'Weak areas & exam plan' },
   { name: 'Bookmarks', icon: 'bookmark', route: '/study/bookmarks', color: '#2563eb', desc: 'Saved questions' },
   { name: 'My Mistakes', icon: 'alert-circle', route: '/study/mistakes', color: '#ef4444', desc: 'Review wrong answers' },
 ];
