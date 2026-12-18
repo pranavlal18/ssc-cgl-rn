@@ -18,13 +18,15 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'  # Node 22 LTS (Node 20 deprecated)
 
       - name: Install deps
         run: npm ci
 
       - name: Generate current_affairs.json
         run: node scripts/fetch-current-affairs.js
+        env:
+          NODE_OPTIONS: "--no-warnings"
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v3
