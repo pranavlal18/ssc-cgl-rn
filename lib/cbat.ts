@@ -533,7 +533,17 @@ export function generateCbatDrill(batteryId: CbatBatteryId, seed = Date.now()): 
       return buildInfoOrderingDrill(meta.questionCount, seed);
     case 'personality': {
       const rng = makeRng(seed);
-      return shuffleWithRng(PERSONALITY_BANK, rng).slice(0, meta.questionCount);
+      return shuffleWithRng(PERSONALITY_BANK, rng)
+        .slice(0, meta.questionCount)
+        .map(item => {
+          const correctText = item.options[item.answer];
+          const shuffledOpts = shuffleWithRng(item.options, rng);
+          return {
+            ...item,
+            options: shuffledOpts,
+            answer: Math.max(0, shuffledOpts.indexOf(correctText)),
+          };
+        });
     }
   }
 }

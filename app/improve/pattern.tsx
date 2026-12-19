@@ -42,11 +42,16 @@ export default function ExamPatternScreen() {
   );
 
   const isRrbSim = pattern?.id === 'rrb_cbt1' || pattern?.id === 'rrb_cbt2' || pattern?.id === 'rrb_cbat';
-  const simMaxMarks = pattern?.id === 'rrb_cbt2' ? 120 : isRrbSim ? 100 : 200;
+  const simMaxMarks = pattern?.id === 'rrb_cbt2' ? 120 : pattern?.id === 'rrb_cbt1' ? 100 : 200;
   const simQuestions = pattern?.id === 'rrb_cbt2' ? 120 : 100;
   const simCorrect = isRrbSim ? 1 : 2;
   const simWrong = isRrbSim ? -0.33 : -0.5;
-  const simTarget = Math.min(simMaxMarks, examProfile.targetScore);
+  const simTarget =
+    pattern?.id === 'rrb_cbt2'
+      ? examProfile.rrbCbt2Target
+      : pattern?.id === 'rrb_cbt1'
+        ? examProfile.rrbCbt1Target
+        : examProfile.sscTarget;
 
   const plan = useMemo(
     () => simulateScore(simTarget, accuracy, simQuestions, simCorrect, simWrong),
@@ -54,7 +59,10 @@ export default function ExamPatternScreen() {
   );
 
   const stepTarget = (delta: number) => {
-    setExamProfile({ targetScore: Math.max(0, Math.min(simMaxMarks, simTarget + delta)) });
+    const next = Math.max(0, Math.min(simMaxMarks, simTarget + delta));
+    if (pattern?.id === 'rrb_cbt2') setExamProfile({ rrbCbt2Target: next });
+    else if (pattern?.id === 'rrb_cbt1') setExamProfile({ rrbCbt1Target: next });
+    else setExamProfile({ sscTarget: next });
   };
 
   const stepAccuracy = (delta: number) => {

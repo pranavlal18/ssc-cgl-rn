@@ -70,11 +70,13 @@ export default function RootLayout() {
         <Stack.Screen name="improve/pattern" options={{ title: 'Exam Pattern' }} />
         <Stack.Screen name="improve/tricks" options={{ title: 'Shortcuts & Tricks' }} />
         <Stack.Screen name="improve/focus" options={{ title: 'Today’s Focus' }} />
+        <Stack.Screen name="improve/history" options={{ title: 'Mock & CBAT History' }} />
 
         <Stack.Screen name="study/mistakes/index" options={{ title: 'My Mistakes' }} />
         <Stack.Screen name="study/bookmarks/index" options={{ title: 'Bookmarks' }} />
         <Stack.Screen name="study/current-affairs/index" options={{ title: 'Current Affairs' }} />
         <Stack.Screen name="study/search" options={{ title: 'Search' }} />
+        <Stack.Screen name="study/speed-math" options={{ title: 'Speed Math' }} />
         <Stack.Screen name="study/cbat/index" options={{ title: 'Station Master CBAT' }} />
         <Stack.Screen name="study/cbat/play" options={{ title: 'CBAT Drill' }} />
       </Stack>

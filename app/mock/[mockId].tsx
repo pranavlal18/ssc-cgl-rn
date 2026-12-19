@@ -7,14 +7,20 @@ import { ExamIntro } from '../../components/ExamIntro';
 import { getMockPaper } from '../../lib/mock';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { param } from '../../lib/utils';
+import { useAppStore } from '../../store/useAppStore';
 
 export default function MockTestRoute() {
-  const params = useLocalSearchParams<{ mockId?: string }>();
+  const params = useLocalSearchParams<{ mockId?: string; resume?: string }>();
   const mockId = param(params.mockId);
+  const resumeFlag = param(params.resume) === '1';
   const router = useRouter();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [started, setStarted] = useState(false);
+  const mockDraft = useAppStore(s => s.mockDraft);
+  const clearMockDraft = useAppStore(s => s.clearMockDraft);
+  const matchingDraft = mockDraft && mockDraft.mockId === mockId ? mockDraft : null;
+  const [started, setStarted] = useState(resumeFlag && !!matchingDraft);
+  const [resumeDraft, setResumeDraft] = useState(() => (resumeFlag && matchingDraft ? matchingDraft : null));
   const paper = useMemo(() => getMockPaper(mockId), [mockId]);
 
   if (!paper) {
@@ -54,9 +60,33 @@ export default function MockTestRoute() {
             'No coins are awarded for mock tests',
             'The test auto-submits when the timer reaches zero',
           ]}
-          onStart={() => setStarted(true)}
-          startLabel="Start Mock Test"
+          onStart={() => {
+            if (matchingDraft) {
+              clearMockDraft();
+              setResumeDraft(null);
+            }
+            setStarted(true);
+          }}
+          startLabel={matchingDraft ? 'Start Fresh' : 'Start Mock Test'}
         />
+        {matchingDraft ? (
+          <View style={styles.resumeBar}>
+            <TouchableOpacity
+              style={styles.resumeBtn}
+              onPress={() => {
+                setResumeDraft(matchingDraft);
+                setStarted(true);
+              }}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="play" size={18} color="#fff" />
+              <Text style={styles.resumeBtnText}>
+                Resume Saved Attempt ({matchingDraft.answers.filter(a => a !== null).length}/
+                {matchingDraft.answers.length} answered)
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </>
     );
   }
@@ -69,6 +99,8 @@ export default function MockTestRoute() {
         sections={paper.sections}
         correctMark={paper.correctMark}
         wrongMark={paper.wrongMark}
+        draftId={paper.id}
+        initialDraft={resumeDraft}
         resultNote={`Mock test · +${paper.correctMark} correct · ${wrongStr} wrong · no coins awarded`}
         examMeta={{
           source: 'mock',
@@ -86,4 +118,7 @@ const createStyles = (t: AppTheme) => ({
   emptyTitle: { fontSize: 20, fontWeight: '700' as const, color: t.text, marginTop: 12, marginBottom: 8 },
   backBtn: { marginTop: 12, backgroundColor: t.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 10 },
   backBtnText: { fontSize: 16, fontWeight: '700' as const, color: '#fff' },
+  resumeBar: { padding: 16, backgroundColor: t.card, borderTopWidth: 1, borderTopColor: t.border },
+  resumeBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: t.success, borderRadius: 12, paddingVertical: 14 },
+  resumeBtnText: { fontSize: 15, fontWeight: '700' as const, color: '#fff' },
 });

@@ -15,6 +15,7 @@ import { formatNumber } from '../../lib/utils';
 type IconName = keyof typeof Ionicons.glyphMap;
 
 const MENU_ITEMS: { name: string; icon: IconName; route: string; color: string }[] = [
+  { name: 'History', icon: 'stats-chart', route: '/improve/history', color: '#059669' },
   { name: 'Mistakes', icon: 'alert-circle', route: '/study/mistakes', color: '#ef4444' },
   { name: 'Bookmarks', icon: 'bookmark', route: '/study/bookmarks', color: '#2563eb' },
   { name: 'Settings', icon: 'settings', route: '/settings', color: '#6b7280' },

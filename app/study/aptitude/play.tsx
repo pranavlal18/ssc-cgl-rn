@@ -14,6 +14,7 @@ import {
 } from '@/lib/data';
 import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { param } from '@/lib/utils';
+import { shuffleQuizPayload } from '@/lib/shuffle';
 import { useAppStore } from '@/store/useAppStore';
 
 export default function AptitudePlayScreen() {
@@ -49,7 +50,17 @@ export default function AptitudePlayScreen() {
     };
   }, [subjectId, chapterId, typeId, levelId, setIdxNum]);
 
-  const questions = resolved?.set.questions ?? [];
+  const [attemptKey, setAttemptKey] = useState(0);
+  const questions = useMemo(() => {
+    const raw = resolved?.set.questions ?? [];
+    if (raw.length === 0) return raw;
+    const { shuffleQuestions, shuffleOptions } = useAppStore.getState();
+    return shuffleQuizPayload(raw, Array(raw.length).fill(null), {
+      shuffleQuestions,
+      shuffleOptions,
+    }).questions;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolved, attemptKey]);
   const total = questions.length;
 
   const [index, setIndex] = useState(0);
@@ -83,6 +94,7 @@ export default function AptitudePlayScreen() {
   const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
 
   const restart = () => {
+    setAttemptKey(k => k + 1);
     setAnswers(Array(total).fill(null));
     setIndex(0);
     setFinished(false);

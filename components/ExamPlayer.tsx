@@ -9,9 +9,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ExamSection, ExamScore, computeExamScore } from '../lib/mock';
+import { shuffleExamSections } from '../lib/shuffle';
 import { formatTime } from '../lib/utils';
 import { ExamSectionResult } from '../lib/stats';
-import { useAppStore } from '../store/useAppStore';
+import { MockDraft, useAppStore } from '../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../lib/theme';
 
 export interface ExamMeta {
@@ -31,6 +32,10 @@ interface ExamPlayerProps {
   homeRoute?: string;
   /** When set, each submitted attempt is recorded in exam history for Improve › Weak Areas. */
   examMeta?: ExamMeta;
+  /** Optional mock draft id for automatic resume/autosave in MMKV. */
+  draftId?: string;
+  /** Optional saved draft to resume instead of starting fresh. */
+  initialDraft?: MockDraft | null;
 }
 
 interface FlatQuestion {
@@ -41,16 +46,30 @@ interface FlatQuestion {
 
 export function ExamPlayer({
   durationSec,
-  sections,
+  sections: rawSections,
   correctMark = 2,
   wrongMark = -0.5,
   resultNote,
   homeRoute = '/(tabs)/home',
   examMeta,
+  draftId,
+  initialDraft,
 }: ExamPlayerProps) {
   const router = useRouter();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const saveMockDraft = useAppStore(s => s.saveMockDraft);
+  const clearMockDraft = useAppStore(s => s.clearMockDraft);
+
+  const [sessionSections, setSessionSections] = useState<ExamSection[]>(() => {
+    if (initialDraft && initialDraft.sections.length > 0) {
+      return initialDraft.sections;
+    }
+    const { shuffleQuestions, shuffleOptions } = useAppStore.getState();
+    return shuffleExamSections(rawSections, { shuffleQuestions, shuffleOptions });
+  });
+  const sections = sessionSections;
+
   const flat = useMemo<FlatQuestion[]>(
     () =>
       sections.flatMap((sec, si) =>
@@ -60,16 +79,59 @@ export function ExamPlayer({
   );
   const total = flat.length;
 
-  const [answers, setAnswers] = useState<(number | null)[]>(() => Array(total).fill(null));
-  const [marked, setMarked] = useState<boolean[]>(() => Array(total).fill(false));
-  const [idx, setIdx] = useState(0);
+  const [answers, setAnswers] = useState<(number | null)[]>(() =>
+    initialDraft && initialDraft.answers.length === total ? initialDraft.answers : Array(total).fill(null)
+  );
+  const [marked, setMarked] = useState<boolean[]>(() =>
+    initialDraft && initialDraft.marked.length === total ? initialDraft.marked : Array(total).fill(false)
+  );
+  const [idx, setIdx] = useState(() =>
+    initialDraft ? Math.max(0, Math.min(total - 1, initialDraft.idx)) : 0
+  );
   const [finished, setFinished] = useState(false);
   const [result, setResult] = useState<ExamScore | null>(null);
-  const [startedAt, setStartedAt] = useState(() => Date.now());
+  const [startedAt, setStartedAt] = useState(() =>
+    initialDraft && initialDraft.startedAt > 0 ? initialDraft.startedAt : Date.now()
+  );
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showReview, setShowReview] = useState(true);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'skipped'>('all');
   const submittedRef = useRef(false);
+
+  // Autosave mock progress in its own MMKV key, flushing pending state on exit/unmount.
+  const latestDraftRef = useRef<MockDraft | null>(null);
+  useEffect(() => {
+    if (!draftId || finished || total === 0) {
+      latestDraftRef.current = null;
+      return;
+    }
+    const draft: MockDraft = {
+      mockId: draftId,
+      title: examMeta?.title ?? 'Mock Test',
+      sections,
+      answers,
+      marked,
+      idx,
+      startedAt,
+      durationSec,
+      correctMark,
+      wrongMark,
+      savedAt: Date.now(),
+    };
+    latestDraftRef.current = draft;
+    const t = setTimeout(() => {
+      if (!submittedRef.current) saveMockDraft(draft);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [draftId, finished, total, sections, answers, marked, idx, startedAt, durationSec, correctMark, wrongMark, examMeta?.title, saveMockDraft]);
+
+  useEffect(() => {
+    return () => {
+      if (draftId && !submittedRef.current && latestDraftRef.current) {
+        saveMockDraft(latestDraftRef.current);
+      }
+    };
+  }, [draftId, saveMockDraft]);
 
   const sectionOffsets = useMemo(() => {
     const out: { id: string; name: string; index: number; startIdx: number; count: number }[] = [];
@@ -136,9 +198,12 @@ export function ExamPlayer({
       });
     }
 
+    if (draftId) {
+      clearMockDraft();
+    }
     setResult(score);
     setFinished(true);
-  }, [answers, flat, correctMark, wrongMark, sections, durationSec, startedAt, examMeta]);
+  }, [answers, flat, correctMark, wrongMark, sections, durationSec, startedAt, examMeta, draftId, clearMockDraft]);
 
   useEffect(() => {
     if (!finished && total > 0 && remaining <= 0) {
@@ -192,6 +257,9 @@ export function ExamPlayer({
 
   const retake = () => {
     submittedRef.current = false;
+    const { shuffleQuestions, shuffleOptions } = useAppStore.getState();
+    const freshSections = shuffleExamSections(rawSections, { shuffleQuestions, shuffleOptions });
+    setSessionSections(freshSections);
     setAnswers(Array(total).fill(null));
     setMarked(Array(total).fill(false));
     setIdx(0);

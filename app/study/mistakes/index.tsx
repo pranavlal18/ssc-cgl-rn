@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useAppStore } from '../../../store/useAppStore';
+import { isMistakeDue, useAppStore } from '../../../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { getQuestionByQid } from '../../../lib/data';
 
@@ -17,6 +17,8 @@ interface MistakeRow {
   qid: string;
   count: number;
   lastWrong: number;
+  due: boolean;
+  intervalDays: number;
   topicId: string;
   topicName: string;
   chapterName: string;
@@ -30,6 +32,8 @@ export default function MistakesScreen() {
   const removeMistakes = useAppStore(s => s.removeMistakes);
   const router = useRouter();
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
+  const [dueOnly, setDueOnly] = useState(false);
+  const [nowMs] = useState(() => Date.now());
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Record<string, true>>({});
   const theme = useTheme();
@@ -45,6 +49,8 @@ export default function MistakesScreen() {
         qid,
         count: entry.count,
         lastWrong: entry.lastWrong,
+        due: isMistakeDue(entry, nowMs),
+        intervalDays: entry.intervalDays ?? 1,
         topicId: topic.id,
         topicName: topic.name,
         chapterName: chapter.name,
@@ -52,11 +58,15 @@ export default function MistakesScreen() {
         passage: question.passage ?? null,
       });
     }
-    out.sort((a, b) => b.lastWrong - a.lastWrong);
+    out.sort((a, b) => {
+      if (a.due !== b.due) return a.due ? -1 : 1;
+      return b.lastWrong - a.lastWrong;
+    });
     return out;
-  }, [mistakes]);
+  }, [mistakes, nowMs]);
 
   const totalErrors = rows.reduce((sum, r) => sum + r.count, 0);
+  const dueRows = useMemo(() => rows.filter(r => r.due), [rows]);
 
   const topicFilters = useMemo(() => {
     const map = new Map<string, { topicId: string; name: string; count: number }>();
@@ -69,7 +79,11 @@ export default function MistakesScreen() {
   }, [rows]);
 
   const activeTopic = selectedTopic && topicFilters.some(t => t.topicId === selectedTopic) ? selectedTopic : null;
-  const filtered = activeTopic ? rows.filter(r => r.topicId === activeTopic) : rows;
+  const filtered = rows.filter(r => {
+    if (dueOnly && !r.due) return false;
+    if (activeTopic && r.topicId !== activeTopic) return false;
+    return true;
+  });
 
   const selectedQids = useMemo(
     () => Object.keys(selectedIds).filter(qid => !!mistakes[qid]),
@@ -208,11 +222,22 @@ export default function MistakesScreen() {
           <Text style={styles.filterTitle}>Filter by Topic</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
             <TouchableOpacity
-              style={[styles.filterChip, !activeTopic && styles.filterChipActive]}
-              onPress={() => setSelectedTopic(null)}
+              style={[styles.filterChip, !activeTopic && !dueOnly && styles.filterChipActive]}
+              onPress={() => {
+                setDueOnly(false);
+                setSelectedTopic(null);
+              }}
             >
-              <Text style={[styles.filterChipText, !activeTopic && styles.filterChipTextActive]}>
+              <Text style={[styles.filterChipText, !activeTopic && !dueOnly && styles.filterChipTextActive]}>
                 All ({rows.length})
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.filterChip, dueOnly && styles.filterChipDueActive]}
+              onPress={() => setDueOnly(v => !v)}
+            >
+              <Text style={[styles.filterChipText, dueOnly && styles.filterChipTextActive]}>
+                Due Today ({dueRows.length})
               </Text>
             </TouchableOpacity>
             {topicFilters.map(t => (
@@ -253,6 +278,16 @@ export default function MistakesScreen() {
         </View>
       )}
 
+      {!selecting && dueRows.length > 0 && !dueOnly && (
+        <TouchableOpacity
+          style={styles.dueBtn}
+          onPress={() => startRetest(dueRows.map(r => r.qid))}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="alarm-outline" size={18} color="#fff" />
+          <Text style={styles.retestBtnText}>Review Due Today ({dueRows.length})</Text>
+        </TouchableOpacity>
+      )}
       {!selecting && filtered.length > 0 && (
         <TouchableOpacity
           style={styles.retestBtn}
@@ -260,7 +295,9 @@ export default function MistakesScreen() {
           activeOpacity={0.85}
         >
           <Ionicons name="refresh" size={18} color="#fff" />
-          <Text style={styles.retestBtnText}>Retest Filtered ({filtered.length})</Text>
+          <Text style={styles.retestBtnText}>
+            {dueOnly ? `Review Due (${filtered.length})` : `Retest Filtered (${filtered.length})`}
+          </Text>
         </TouchableOpacity>
       )}
 
@@ -301,7 +338,11 @@ export default function MistakesScreen() {
                 {item.questionText}
               </Text>
               <Text style={styles.retestHint}>
-                {selecting ? 'Tap to select or deselect' : 'Tap to retest · Long-press to remove or select'}
+                {selecting
+                  ? 'Tap to select or deselect'
+                  : item.due
+                    ? `Due for SRS review (${item.intervalDays}d box) · Tap to retest`
+                    : `Next review in ~${item.intervalDays}d · Tap to retest`}
               </Text>
             </TouchableOpacity>
           );
@@ -354,12 +395,14 @@ const createStyles = (t: AppTheme) => ({
   filterScroll: { gap: 8, paddingHorizontal: 16 },
   filterChip: { paddingHorizontal: 14, paddingVertical: 7, backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.border },
   filterChipActive: { backgroundColor: t.primary, borderColor: t.primary },
+  filterChipDueActive: { backgroundColor: '#d97706', borderColor: '#d97706' },
   filterChipText: { fontSize: 13, fontWeight: '600' as const, color: t.textSub },
   filterChipTextActive: { color: '#fff' },
   selectionBar: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4 },
   selectionAction: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: t.card, borderWidth: 1, borderColor: t.border },
   selectionActionText: { fontSize: 12, fontWeight: '700' as const, color: t.primary },
   selectionClearText: { color: t.textSub },
+  dueBtn: { marginHorizontal: 16, marginTop: 6, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: '#d97706', paddingVertical: 12, borderRadius: 12 },
   retestBtn: { marginHorizontal: 16, marginTop: 8, marginBottom: 4, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: t.danger, paddingVertical: 13, borderRadius: 12 },
   retestBtnText: { fontSize: 15, fontWeight: '700' as const, color: '#fff' },
   listContent: { padding: 16, paddingBottom: 40 },

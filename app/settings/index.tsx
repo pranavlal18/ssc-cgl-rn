@@ -21,6 +21,10 @@ import { formatNumber } from '@/lib/utils';
 export default function SettingsScreen() {
   const darkMode = useAppStore(s => s.darkMode);
   const toggleDarkMode = useAppStore(s => s.toggleDarkMode);
+  const shuffleQuestions = useAppStore(s => s.shuffleQuestions);
+  const toggleShuffleQuestions = useAppStore(s => s.toggleShuffleQuestions);
+  const shuffleOptions = useAppStore(s => s.shuffleOptions);
+  const toggleShuffleOptions = useAppStore(s => s.toggleShuffleOptions);
   const streak = useAppStore(s => s.streak);
   const coins = useAppStore(s => s.coins);
   const bookmarks = useAppStore(s => s.bookmarks);
@@ -157,6 +161,33 @@ export default function SettingsScreen() {
             trackColor={{ false: theme.border, true: theme.primaryBorder }}
           />
         </View>
+        <View style={[styles.settingRow, styles.settingRowNext]}>
+          <View style={styles.settingLeft}>
+            <Ionicons name="shuffle" size={22} color={theme.primary} />
+            <Text style={styles.settingLabel}>Shuffle Question Order</Text>
+          </View>
+          <Switch
+            value={shuffleQuestions}
+            onValueChange={toggleShuffleQuestions}
+            thumbColor={theme.primary}
+            trackColor={{ false: theme.border, true: theme.primaryBorder }}
+          />
+        </View>
+        <View style={[styles.settingRow, styles.settingRowNext]}>
+          <View style={styles.settingLeft}>
+            <Ionicons name="options" size={22} color={theme.primary} />
+            <Text style={styles.settingLabel}>Shuffle Answer Options</Text>
+          </View>
+          <Switch
+            value={shuffleOptions}
+            onValueChange={toggleShuffleOptions}
+            thumbColor={theme.primary}
+            trackColor={{ false: theme.border, true: theme.primaryBorder }}
+          />
+        </View>
+        <Text style={styles.helperText}>
+          Shuffling prevents memorizing answer positions on retakes. Options like “All of the above” or “Both A and B” are automatically kept in order.
+        </Text>
       </View>
 
       <View style={styles.section}>

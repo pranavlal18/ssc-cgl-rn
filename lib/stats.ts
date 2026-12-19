@@ -80,8 +80,11 @@ export interface ExamProfile {
   /** Local date `YYYY-MM-DD`, or null when not set. */
   examDate: string | null;
   dailyMinutes: number;
-  /** Target score: out of 200 for SSC CGL, out of 100/120 for RRB NTPC. */
+  /** Legacy target score kept in sync with SSC CGL target (out of 200). */
   targetScore: number;
+  sscTarget: number;
+  rrbCbt1Target: number;
+  rrbCbt2Target: number;
   activeExam: ActiveExamMode;
 }
 
@@ -89,6 +92,9 @@ export const DEFAULT_EXAM_PROFILE: ExamProfile = {
   examDate: null,
   dailyMinutes: 45,
   targetScore: 150,
+  sscTarget: 150,
+  rrbCbt1Target: 75,
+  rrbCbt2Target: 90,
   activeExam: 'ssc_cgl',
 };
 
@@ -342,10 +348,23 @@ export function sanitizeExamProfile(raw: unknown): ExamProfile {
     x.activeExam === 'rrb_ntpc_sm' || x.activeExam === 'both' || x.activeExam === 'ssc_cgl'
       ? x.activeExam
       : DEFAULT_EXAM_PROFILE.activeExam;
+  const legacyTarget = Math.round(clamp(plainNumber(x.targetScore, DEFAULT_EXAM_PROFILE.targetScore), 0, 200));
+  const sscTarget = Math.round(
+    clamp(plainNumber(x.sscTarget !== undefined ? x.sscTarget : legacyTarget, DEFAULT_EXAM_PROFILE.sscTarget), 0, 200)
+  );
+  const rrbCbt1Target = Math.round(
+    clamp(plainNumber(x.rrbCbt1Target, DEFAULT_EXAM_PROFILE.rrbCbt1Target), 0, 100)
+  );
+  const rrbCbt2Target = Math.round(
+    clamp(plainNumber(x.rrbCbt2Target, DEFAULT_EXAM_PROFILE.rrbCbt2Target), 0, 120)
+  );
   return {
     examDate: isValidISODate(x.examDate) ? x.examDate : null,
     dailyMinutes: Math.round(clamp(plainNumber(x.dailyMinutes, DEFAULT_EXAM_PROFILE.dailyMinutes), 10, 240)),
-    targetScore: Math.round(clamp(plainNumber(x.targetScore, DEFAULT_EXAM_PROFILE.targetScore), 0, 200)),
+    targetScore: sscTarget,
+    sscTarget,
+    rrbCbt1Target,
+    rrbCbt2Target,
     activeExam,
   };
 }

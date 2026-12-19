@@ -3,6 +3,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { mmkv } from '../lib/storage';
 import { Question, countBankQuestions, getChapter, getTopic, makeQid, pickBankEntriesAtOffsets } from '../lib/data';
 import { buildSets, calculateSessionCoins, CoinBreakdownItem, pickDailyIndices } from '../lib/mechanics';
+import type { ExamSection } from '../lib/mock';
+import { shuffleQuizPayload } from '../lib/shuffle';
 import { getTodayISO, getYesterdayISO, hashString, seededIndices } from '../lib/utils';
 import {
   CbatHistoryEntry,
@@ -29,6 +31,37 @@ import {
 export interface MistakeEntry {
   count: number;
   lastWrong: number;
+  /** Spaced repetition interval in days (1 -> 3 -> 7 -> 14 -> 30). */
+  intervalDays?: number;
+  /** Epoch ms when this mistake is next due for revision. */
+  nextReviewAt?: number;
+  /** Consecutive correct reviews since last wrong answer. */
+  reps?: number;
+}
+
+export const SRS_INTERVALS_DAYS = [1, 3, 7, 14, 30] as const;
+
+export function isMistakeDue(entry: MistakeEntry, now = Date.now()): boolean {
+  if (typeof entry.nextReviewAt === 'number' && Number.isFinite(entry.nextReviewAt) && entry.nextReviewAt > 0) {
+    return entry.nextReviewAt <= now;
+  }
+  // Legacy entries without nextReviewAt are due 1 day after lastWrong.
+  const base = entry.lastWrong > 0 ? entry.lastWrong : 0;
+  return base + 86_400_000 <= now;
+}
+
+export interface MockDraft {
+  mockId: string;
+  title: string;
+  sections: ExamSection[];
+  answers: (number | null)[];
+  marked: boolean[];
+  idx: number;
+  startedAt: number;
+  durationSec: number;
+  correctMark: number;
+  wrongMark: number;
+  savedAt: number;
 }
 
 export type QuizMode = 'practice' | 'daily' | 'marathon' | 'retest' | 'bookmarks' | 'smart';
@@ -76,7 +109,10 @@ export type CbatResultInput = Omit<CbatHistoryEntry, 'id' | 'at'> & { at?: numbe
 
 interface AppState {
   darkMode: boolean;
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
   bookmarks: string[];
+  caBookmarks: string[];
   mistakes: Record<string, MistakeEntry>;
   completedSets: Record<string, true>;
   streak: number;
@@ -84,6 +120,7 @@ interface AppState {
   coins: number;
   dailyQuizDone: string | null;
   activeQuiz: ActiveQuiz | null;
+  mockDraft: MockDraft | null;
   // --- Phase 2: local performance tracking (Improve hub) ---
   /** Keyed by `topicId|chapterId` (bank) or `apt:subjectId|chapterId` (aptitude). */
   chapterStats: Record<string, ChapterStat>;
@@ -95,11 +132,16 @@ interface AppState {
   focusDone: FocusDoneMap;
 
   toggleDarkMode: () => void;
+  toggleShuffleQuestions: () => void;
+  toggleShuffleOptions: () => void;
   toggleBookmark: (qid: string) => void;
   removeBookmark: (qid: string) => void;
+  toggleCaBookmark: (cardKey: string) => void;
   recordMistake: (qid: string) => void;
   removeMistake: (qid: string) => void;
   removeMistakes: (qids: string[]) => void;
+  saveMockDraft: (draft: MockDraft) => void;
+  clearMockDraft: () => void;
   /** Practice set from a chapter; returns false when the set does not exist. */
   startQuiz: (topicId: string, chapterId: string, setIndex: number) => boolean;
   startCustomQuiz: (input: StartCustomQuizInput) => void;
@@ -129,6 +171,37 @@ interface AppState {
 
 const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 const MAX_SAVED_KEYS = 5_000;
+const MOCK_DRAFT_KEY = 'mock_draft_v1';
+
+function readMockDraftFromStorage(): MockDraft | null {
+  try {
+    const raw = mmkv.getString(MOCK_DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (
+      d &&
+      typeof d === 'object' &&
+      typeof d.mockId === 'string' &&
+      Array.isArray(d.sections) &&
+      Array.isArray(d.answers) &&
+      Array.isArray(d.marked)
+    ) {
+      return d as MockDraft;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeMockDraftToStorage(draft: MockDraft | null): void {
+  try {
+    if (draft) mmkv.set(MOCK_DRAFT_KEY, JSON.stringify(draft));
+    else mmkv.remove(MOCK_DRAFT_KEY);
+  } catch {
+    // Ignore storage write errors on constrained devices
+  }
+}
 
 function sanitizePersistedData(p: any, fallbackDarkMode: boolean) {
   const bookmarkSet = new Set<string>();
@@ -142,6 +215,17 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean) {
       }
     }
   }
+  const caBookmarkSet = new Set<string>();
+  const caBookmarks: string[] = [];
+  if (Array.isArray(p.caBookmarks)) {
+    for (const key of p.caBookmarks) {
+      if (typeof key === 'string' && key.length > 0 && key.length <= 260 && !caBookmarkSet.has(key)) {
+        caBookmarkSet.add(key);
+        caBookmarks.push(key);
+        if (caBookmarks.length >= 500) break;
+      }
+    }
+  }
   const mistakes: Record<string, MistakeEntry> = {};
   let mistakeCount = 0;
   if (p.mistakes && typeof p.mistakes === 'object' && !Array.isArray(p.mistakes)) {
@@ -149,7 +233,17 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean) {
       if (mistakeCount >= MAX_SAVED_KEYS) break;
       if (k.length <= 160 && k.split('|').length === 3 && v && typeof v.count === 'number' && Number.isFinite(v.count) && v.count > 0) {
         const lastWrong = typeof v.lastWrong === 'number' && Number.isFinite(v.lastWrong) && v.lastWrong >= 0 ? v.lastWrong : 0;
-        mistakes[k] = { count: Math.min(1000, Math.floor(v.count)), lastWrong };
+        const entry: MistakeEntry = { count: Math.min(1000, Math.floor(v.count)), lastWrong };
+        if (typeof v.intervalDays === 'number' && Number.isFinite(v.intervalDays) && v.intervalDays > 0) {
+          entry.intervalDays = Math.min(365, Math.floor(v.intervalDays));
+        }
+        if (typeof v.nextReviewAt === 'number' && Number.isFinite(v.nextReviewAt) && v.nextReviewAt > 0) {
+          entry.nextReviewAt = v.nextReviewAt;
+        }
+        if (typeof v.reps === 'number' && Number.isFinite(v.reps) && v.reps >= 0) {
+          entry.reps = Math.min(100, Math.floor(v.reps));
+        }
+        mistakes[k] = entry;
         mistakeCount++;
       }
     }
@@ -169,7 +263,10 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean) {
   const rawCoins = typeof p.coins === 'number' && Number.isFinite(p.coins) ? Math.floor(p.coins) : 0;
   return {
     darkMode: typeof p.darkMode === 'boolean' ? p.darkMode : fallbackDarkMode,
+    shuffleQuestions: typeof p.shuffleQuestions === 'boolean' ? p.shuffleQuestions : true,
+    shuffleOptions: typeof p.shuffleOptions === 'boolean' ? p.shuffleOptions : true,
     bookmarks,
+    caBookmarks,
     mistakes,
     completedSets,
     streak: Math.max(0, Math.min(100_000, rawStreak)),
@@ -211,7 +308,10 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       darkMode: false,
+      shuffleQuestions: true,
+      shuffleOptions: true,
       bookmarks: [],
+      caBookmarks: [],
       mistakes: {},
       completedSets: {},
       streak: 0,
@@ -219,6 +319,7 @@ export const useAppStore = create<AppState>()(
       coins: 0,
       dailyQuizDone: null,
       activeQuiz: null,
+      mockDraft: readMockDraftFromStorage(),
       chapterStats: {},
       quizHistory: [],
       examHistory: [],
@@ -227,6 +328,8 @@ export const useAppStore = create<AppState>()(
       focusDone: {},
 
       toggleDarkMode: () => set(s => ({ darkMode: !s.darkMode })),
+      toggleShuffleQuestions: () => set(s => ({ shuffleQuestions: !s.shuffleQuestions })),
+      toggleShuffleOptions: () => set(s => ({ shuffleOptions: !s.shuffleOptions })),
 
       toggleBookmark: (qid) =>
         set(s => ({
@@ -237,13 +340,38 @@ export const useAppStore = create<AppState>()(
 
       removeBookmark: (qid) => set(s => ({ bookmarks: s.bookmarks.filter(x => x !== qid) })),
 
-      recordMistake: (qid) =>
+      toggleCaBookmark: (cardKey) =>
         set(s => ({
-          mistakes: {
-            ...s.mistakes,
-            [qid]: { count: (s.mistakes[qid]?.count ?? 0) + 1, lastWrong: Date.now() },
-          },
+          caBookmarks: s.caBookmarks.includes(cardKey)
+            ? s.caBookmarks.filter(x => x !== cardKey)
+            : [cardKey, ...s.caBookmarks].slice(0, 500),
         })),
+
+      saveMockDraft: (draft) => {
+        writeMockDraftToStorage(draft);
+        set({ mockDraft: draft });
+      },
+      clearMockDraft: () => {
+        writeMockDraftToStorage(null);
+        set({ mockDraft: null });
+      },
+
+      recordMistake: (qid) =>
+        set(s => {
+          const now = Date.now();
+          return {
+            mistakes: {
+              ...s.mistakes,
+              [qid]: {
+                count: (s.mistakes[qid]?.count ?? 0) + 1,
+                lastWrong: now,
+                intervalDays: 1,
+                nextReviewAt: now + 86_400_000,
+                reps: 0,
+              },
+            },
+          };
+        }),
 
       removeMistake: (qid) =>
         set(s => {
@@ -273,8 +401,13 @@ export const useAppStore = create<AppState>()(
         const sets = buildSets(chapter.questions);
         const indices = sets[setIndex];
         if (!indices) return false;
-        const questions = indices.map(i => chapter.questions[i]);
-        const qids = indices.map(i => makeQid(topicId, chapterId, i));
+        const rawQuestions = indices.map(i => chapter.questions[i]);
+        const rawQids = indices.map(i => makeQid(topicId, chapterId, i));
+        const { shuffleQuestions, shuffleOptions } = get();
+        const { questions, qids } = shuffleQuizPayload(rawQuestions, rawQids, {
+          shuffleQuestions,
+          shuffleOptions,
+        });
         const activeQuiz: ActiveQuiz = {
           mode: 'practice',
           label: `${chapter.name} · Set ${setIndex + 1}`,
@@ -291,14 +424,23 @@ export const useAppStore = create<AppState>()(
         return true;
       },
 
-      startCustomQuiz: ({ mode, label, questions, qids, timeLimitSec }) => {
-        if (questions.length === 0) return;
+      startCustomQuiz: ({ mode, label, questions: rawQuestions, qids: rawQids, timeLimitSec }) => {
+        if (rawQuestions.length === 0) return;
+        const { shuffleQuestions, shuffleOptions } = get();
+        const pairedQids =
+          rawQids && rawQids.length === rawQuestions.length
+            ? rawQids
+            : Array<string | null>(rawQuestions.length).fill(null);
+        const { questions, qids } = shuffleQuizPayload(rawQuestions, pairedQids, {
+          shuffleQuestions,
+          shuffleOptions,
+        });
         set({
           activeQuiz: {
             mode,
             label,
             questions,
-            qids: qids && qids.length === questions.length ? qids : Array(questions.length).fill(null),
+            qids,
             answers: Array(questions.length).fill(null),
             setKey: null,
             timeLimitSec: timeLimitSec ?? null,
@@ -316,8 +458,14 @@ export const useAppStore = create<AppState>()(
         if (indices.length === 0) return false;
         const entries = pickBankEntriesAtOffsets(indices, excludeEnglish);
         if (entries.length === 0) return false;
-        const questions = entries.map(e => e.question);
-        const qids = entries.map(e => e.qid);
+        const { questions, qids } = shuffleQuizPayload(
+          entries.map(e => e.question),
+          entries.map(e => e.qid),
+          {
+            shuffleQuestions: state.shuffleQuestions,
+            shuffleOptions: state.shuffleOptions,
+          }
+        );
         set({
           activeQuiz: {
             mode: 'daily',
@@ -363,13 +511,18 @@ export const useAppStore = create<AppState>()(
           questions = entries.map(e => e.question);
           qids = entries.map(e => e.qid);
         }
+        const { shuffleOptions } = get();
+        const shuffled = shuffleQuizPayload(questions, qids, {
+          shuffleQuestions: false, // already randomly sampled
+          shuffleOptions,
+        });
         set({
           activeQuiz: {
             mode: 'marathon',
             label,
-            questions,
-            qids,
-            answers: Array(questions.length).fill(null),
+            questions: shuffled.questions,
+            qids: shuffled.qids,
+            answers: Array(shuffled.questions.length).fill(null),
             setKey: null,
             timeLimitSec: 5 * 60,
             startedAt: Date.now(),
@@ -390,9 +543,16 @@ export const useAppStore = create<AppState>()(
           let mistakes = s.mistakes;
           if (qid && answer !== quiz.questions[index].answer) {
             const prev = mistakes[qid];
+            const now = Date.now();
             mistakes = {
               ...mistakes,
-              [qid]: { count: (prev?.count ?? 0) + 1, lastWrong: Date.now() },
+              [qid]: {
+                count: (prev?.count ?? 0) + 1,
+                lastWrong: now,
+                intervalDays: 1,
+                nextReviewAt: now + 86_400_000,
+                reps: 0,
+              },
             };
           }
           return { activeQuiz: { ...quiz, answers }, mistakes };
@@ -468,6 +628,27 @@ export const useAppStore = create<AppState>()(
         };
         const quizHistory = [quizEntry, ...state.quizHistory].slice(0, MAX_QUIZ_HISTORY);
 
+        // Advance spaced-repetition intervals for saved mistakes answered correctly in this session.
+        let mistakes = state.mistakes;
+        let mistakesChanged = false;
+        for (const qid of correctQids) {
+          const prev = mistakes[qid];
+          if (!prev) continue;
+          if (!mistakesChanged) {
+            mistakes = { ...mistakes };
+            mistakesChanged = true;
+          }
+          const nextReps = (prev.reps ?? 0) + 1;
+          const intervalDays =
+            SRS_INTERVALS_DAYS[Math.min(nextReps - 1, SRS_INTERVALS_DAYS.length - 1)];
+          mistakes[qid] = {
+            ...prev,
+            reps: nextReps,
+            intervalDays,
+            nextReviewAt: now + intervalDays * 86_400_000,
+          };
+        }
+
         set({
           coins: state.coins + reward.coins,
           completedSets,
@@ -477,6 +658,7 @@ export const useAppStore = create<AppState>()(
           activeQuiz: null,
           chapterStats,
           quizHistory,
+          ...(mistakesChanged ? { mistakes } : {}),
         });
 
         return {
@@ -509,8 +691,10 @@ export const useAppStore = create<AppState>()(
       },
 
       resetAllProgress: () => {
+        writeMockDraftToStorage(null);
         set({
           bookmarks: [],
+          caBookmarks: [],
           mistakes: {},
           completedSets: {},
           streak: 0,
@@ -518,12 +702,13 @@ export const useAppStore = create<AppState>()(
           coins: 0,
           dailyQuizDone: null,
           activeQuiz: null,
+          mockDraft: null,
           chapterStats: {},
           quizHistory: [],
           examHistory: [],
           cbatHistory: [],
           focusDone: {},
-          // examProfile is a user preference (exam date, minutes, target, activeExam) and is kept.
+          // examProfile is a user preference (exam date, minutes, targets, activeExam) and is kept.
         });
         mmkv.remove('ca_cache');
         mmkv.remove('ca_cache_ts');
@@ -573,7 +758,15 @@ export const useAppStore = create<AppState>()(
           const merged: ExamProfile = { ...s.examProfile };
           if (patch.examDate !== undefined) merged.examDate = patch.examDate;
           if (patch.dailyMinutes !== undefined) merged.dailyMinutes = patch.dailyMinutes;
-          if (patch.targetScore !== undefined) merged.targetScore = patch.targetScore;
+          if (patch.sscTarget !== undefined) {
+            merged.sscTarget = patch.sscTarget;
+            merged.targetScore = patch.sscTarget;
+          } else if (patch.targetScore !== undefined) {
+            merged.targetScore = patch.targetScore;
+            merged.sscTarget = patch.targetScore;
+          }
+          if (patch.rrbCbt1Target !== undefined) merged.rrbCbt1Target = patch.rrbCbt1Target;
+          if (patch.rrbCbt2Target !== undefined) merged.rrbCbt2Target = patch.rrbCbt2Target;
           if (patch.activeExam !== undefined) merged.activeExam = patch.activeExam;
           return { examProfile: sanitizeExamProfile(merged) };
         }),
@@ -604,7 +797,10 @@ export const useAppStore = create<AppState>()(
             exportedAt: new Date().toISOString(),
             data: {
               darkMode: s.darkMode,
+              shuffleQuestions: s.shuffleQuestions,
+              shuffleOptions: s.shuffleOptions,
               bookmarks: s.bookmarks.filter(x => typeof x === 'string'),
+              caBookmarks: s.caBookmarks,
               mistakes: s.mistakes,
               completedSets: s.completedSets,
               streak: s.streak,
@@ -644,6 +840,7 @@ export const useAppStore = create<AppState>()(
           }
           const knownKeys = [
             'bookmarks',
+            'caBookmarks',
             'mistakes',
             'completedSets',
             'streak',
@@ -680,7 +877,10 @@ export const useAppStore = create<AppState>()(
       })),
       partialize: (s) => ({
         darkMode: s.darkMode,
+        shuffleQuestions: s.shuffleQuestions,
+        shuffleOptions: s.shuffleOptions,
         bookmarks: s.bookmarks.filter(x => typeof x === 'string'),
+        caBookmarks: s.caBookmarks,
         mistakes: s.mistakes,
         completedSets: s.completedSets,
         streak: s.streak,
@@ -699,6 +899,7 @@ export const useAppStore = create<AppState>()(
         return {
           ...current,
           ...sanitizePersistedData(p, current.darkMode),
+          mockDraft: readMockDraftFromStorage(),
           activeQuiz: null,
         };
       },

@@ -116,6 +116,25 @@ export default function ImproveScreen() {
       route: '/improve/tricks',
     },
     {
+      key: 'history',
+      title: 'Mock & CBAT History',
+      subtitle:
+        examHistory.length > 0 || cbatHistory.length > 0
+          ? `${examHistory.length} exams · ${cbatHistory.length} CBAT runs · score trend`
+          : 'View score trends once you complete a mock or CBAT drill',
+      icon: 'stats-chart',
+      color: '#7c3aed',
+      route: '/improve/history',
+    },
+    {
+      key: 'speedmath',
+      title: 'Speed Math Drills',
+      subtitle: 'Squares, cubes, %↔fraction & tables mental sprint',
+      icon: 'speedometer',
+      color: '#059669',
+      route: '/study/speed-math',
+    },
+    {
       key: 'focus',
       title: 'Today’s Focus',
       subtitle: focusSubtitle,

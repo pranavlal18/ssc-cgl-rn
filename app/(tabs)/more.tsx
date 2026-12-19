@@ -20,6 +20,8 @@ const MODULES: { name: string; icon: IconName; route: string; color: string; des
   { name: 'SM CBAT Psycho', icon: 'train', route: '/study/cbat', color: '#0284c7', desc: 'Station Master 5 batteries' },
   { name: 'Current Affairs', icon: 'newspaper', route: '/study/current-affairs', color: '#2563eb', desc: 'Daily news highlights' },
   { name: 'Aptitude', icon: 'calculator', route: '/study/aptitude', color: '#ec4899', desc: 'Quant + Reasoning sets' },
+  { name: 'Speed Math', icon: 'speedometer', route: '/study/speed-math', color: '#0d9488', desc: 'Squares, cubes & tables' },
+  { name: 'History', icon: 'stats-chart', route: '/improve/history', color: '#6366f1', desc: 'Mock & CBAT trends' },
   { name: 'Improve', icon: 'trending-up', route: '/improve', color: '#0f766e', desc: 'Weak areas & exam plan' },
   { name: 'Bookmarks', icon: 'bookmark', route: '/study/bookmarks', color: '#2563eb', desc: 'Saved questions' },
   { name: 'My Mistakes', icon: 'alert-circle', route: '/study/mistakes', color: '#ef4444', desc: 'Review wrong answers' },

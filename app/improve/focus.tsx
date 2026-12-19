@@ -98,14 +98,21 @@ export default function FocusScreen() {
     });
   };
 
+  const activeTarget =
+    examProfile.activeExam === 'rrb_ntpc_sm' ? examProfile.rrbCbt1Target : examProfile.sscTarget;
+  const activeTargetMax = examProfile.activeExam === 'rrb_ntpc_sm' ? 100 : 200;
+
   const stepTarget = (delta: number) => {
-    setExamProfile({
-      targetScore: Math.max(0, Math.min(200, examProfile.targetScore + delta)),
-    });
+    const next = Math.max(0, Math.min(activeTargetMax, activeTarget + delta));
+    if (examProfile.activeExam === 'rrb_ntpc_sm') {
+      setExamProfile({ rrbCbt1Target: next });
+    } else {
+      setExamProfile({ sscTarget: next });
+    }
   };
 
   let countdownHeadline = 'Set your exam date';
-  let countdownSub = 'Add your Tier-I exam date to get a countdown and a day plan.';
+  let countdownSub = `Add your ${examProfile.activeExam === 'rrb_ntpc_sm' ? 'RRB NTPC' : 'target'} exam date to get a countdown and a day plan.`;
   let countdownUrgent = false;
   if (focus.daysLeft !== null) {
     if (focus.examDatePassed) {
@@ -238,33 +245,37 @@ export default function FocusScreen() {
 
         <View style={styles.stepperRow}>
           <View style={styles.stepperLabelWrap}>
-            <Text style={styles.fieldLabelInline}>Tier-I target score</Text>
-            <Text style={styles.stepperHint}>{examProfile.targetScore} / 200</Text>
+            <Text style={styles.fieldLabelInline}>
+              {examProfile.activeExam === 'rrb_ntpc_sm' ? 'RRB CBT-1 target' : 'Tier-I target score'}
+            </Text>
+            <Text style={styles.stepperHint}>
+              {activeTarget} / {activeTargetMax}
+            </Text>
           </View>
           <View style={styles.stepper}>
             <TouchableOpacity
               style={styles.stepBtn}
               onPress={() => stepTarget(-5)}
-              disabled={examProfile.targetScore <= 0}
+              disabled={activeTarget <= 0}
               activeOpacity={0.7}
             >
               <Ionicons
                 name="remove"
                 size={18}
-                color={examProfile.targetScore <= 0 ? theme.textMuted : theme.primaryText}
+                color={activeTarget <= 0 ? theme.textMuted : theme.primaryText}
               />
             </TouchableOpacity>
-            <Text style={styles.stepValue}>{examProfile.targetScore}</Text>
+            <Text style={styles.stepValue}>{activeTarget}</Text>
             <TouchableOpacity
               style={styles.stepBtn}
               onPress={() => stepTarget(5)}
-              disabled={examProfile.targetScore >= 200}
+              disabled={activeTarget >= activeTargetMax}
               activeOpacity={0.7}
             >
               <Ionicons
                 name="add"
                 size={18}
-                color={examProfile.targetScore >= 200 ? theme.textMuted : theme.primaryText}
+                color={activeTarget >= activeTargetMax ? theme.textMuted : theme.primaryText}
               />
             </TouchableOpacity>
           </View>
