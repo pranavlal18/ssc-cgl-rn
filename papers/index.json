@@ -1,5 +1,23 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T12:01:42Z",
-  "papers": []
+  "updatedAt": "2026-12-19T16:04:09Z",
+  "papers": [
+    {
+      "id": "ssc_cgl_tier1_2026-09-30_shift2",
+      "examId": "ssc_cgl",
+      "examCategory": "ssc",
+      "stage": "tier1",
+      "examDate": "2026-09-30",
+      "shift": "Shift 2",
+      "title": "SSC CGL Tier-I · 30 Sep 2026 · Shift 2",
+      "durationSec": 3600,
+      "correctMark": 2.0,
+      "wrongMark": -0.5,
+      "questionCount": 100,
+      "sectionCount": 4,
+      "sizeBytes": 57613,
+      "sha256": "3ac2e6d4442ff662901419cdb1de9261ce050a0c145255c9ca1d0b8075ffb27d",
+      "url": "papers/ssc_cgl_tier1_2026-09-30_shift2.json"
+    }
+  ]
 }

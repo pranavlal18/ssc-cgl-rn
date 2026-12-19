@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# raw local official paper drops (keep template.csv)
+papers/inbox/*.pdf
+papers/inbox/*.csv
+!papers/inbox/template.csv
