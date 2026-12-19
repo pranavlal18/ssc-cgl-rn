@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '17 1 * * *'   # Daily morning at 01:17 UTC = 06:47 IST
     - cron: '17 13 * * *'  # Daily evening at 13:17 UTC = 18:47 IST
+  push:
+    branches:
+      - main
+    paths:
+      - 'papers/**'
   workflow_dispatch:      # Manual trigger
 
 permissions:
