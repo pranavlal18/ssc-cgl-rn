@@ -29,10 +29,15 @@ jobs:
         env:
           NODE_OPTIONS: "--no-warnings"
 
-      - name: Stage only current_affairs.json for GitHub Pages
+      - name: Stage current_affairs.json and papers/ for GitHub Pages
         run: |
           mkdir -p ./ca-gh-pages
           cp ./assets/data/current_affairs.json ./ca-gh-pages/current_affairs.json
+          if [ -d ./papers ]; then
+            mkdir -p ./ca-gh-pages/papers
+            cp ./papers/index.json ./ca-gh-pages/papers/index.json 2>/dev/null || true
+            cp ./papers/*.json ./ca-gh-pages/papers/ 2>/dev/null || true
+          fi
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v3

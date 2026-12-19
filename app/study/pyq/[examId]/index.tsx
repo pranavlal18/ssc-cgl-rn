@@ -1,9 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
   TouchableOpacity,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -13,6 +15,16 @@ import {
   getPyqPaperMetas,
   getPyqSubjectWise,
 } from '@/lib/data';
+import {
+  OfficialPaperMeta,
+  deleteOfficialPaper,
+  downloadOfficialPaper,
+  formatPaperDate,
+  getDownloadedPaperIds,
+  loadCachedManifest,
+  stageShortLabel,
+  syncOfficialPapersIndex,
+} from '@/lib/officialPapers';
 import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { param } from '@/lib/utils';
 
@@ -35,6 +47,83 @@ export default function PYQExamScreen() {
   const exam = getPYQExam(examId);
   const papers = useMemo(() => getPyqPaperMetas(examId), [examId]);
   const groups = useMemo(() => getPyqSubjectWise(examId), [examId]);
+  const isRailway = exam?.category === 'railway';
+
+  const supportsDatedPapers = examId === 'ssc_cgl' || examId === 'ssc_chsl' || examId === 'rrb_ntpc';
+  const [manifest, setManifest] = useState(() => loadCachedManifest());
+  const [downloadedIds, setDownloadedIds] = useState<Set<string>>(() => getDownloadedPaperIds());
+  const [stageFilter, setStageFilter] = useState<string>('all');
+  const [openYear, setOpenYear] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  const datedForExam = useMemo(() => {
+    if (!supportsDatedPapers) return [];
+    return manifest.papers.filter(
+      p => p.examId === examId && (stageFilter === 'all' || p.stage === stageFilter)
+    );
+  }, [supportsDatedPapers, manifest.papers, examId, stageFilter]);
+
+  const datedByYear = useMemo(() => {
+    const map = new Map<string, OfficialPaperMeta[]>();
+    for (const p of datedForExam) {
+      const y = p.examDate.slice(0, 4) || 'Other';
+      const arr = map.get(y);
+      if (arr) arr.push(p);
+      else map.set(y, [p]);
+    }
+    return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [datedForExam]);
+
+  const activeYear = openYear ?? datedByYear[0]?.[0] ?? null;
+
+  const handleSync = useCallback(async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      const next = await syncOfficialPapersIndex();
+      setManifest(next);
+      setDownloadedIds(getDownloadedPaperIds());
+    } catch (e: any) {
+      Alert.alert('Sync failed', e?.message ?? 'Could not fetch official papers index.');
+    } finally {
+      setSyncing(false);
+    }
+  }, [syncing]);
+
+  const handleOpenDated = useCallback(
+    async (meta: OfficialPaperMeta) => {
+      if (downloadedIds.has(meta.id)) {
+        router.push({ pathname: '/mock/[mockId]', params: { mockId: meta.id } });
+        return;
+      }
+      if (downloadingId) return;
+      setDownloadingId(meta.id);
+      try {
+        await downloadOfficialPaper(meta);
+        setDownloadedIds(getDownloadedPaperIds());
+      } catch (e: any) {
+        Alert.alert('Download failed', e?.message ?? 'Could not download paper.');
+      } finally {
+        setDownloadingId(null);
+      }
+    },
+    [downloadedIds, downloadingId, router]
+  );
+
+  const handleDeleteDated = useCallback((meta: OfficialPaperMeta) => {
+    Alert.alert('Remove downloaded paper?', meta.title, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => {
+          deleteOfficialPaper(meta.id);
+          setDownloadedIds(getDownloadedPaperIds());
+        },
+      },
+    ]);
+  }, []);
 
   if (!exam) {
     return (
@@ -59,7 +148,8 @@ export default function PYQExamScreen() {
             <Text style={styles.examTitle}>{exam.name}</Text>
             <Text style={styles.examSub}>
               {papers.length} full {papers.length === 1 ? 'paper' : 'papers'}
-              {totalQuestions > 0 ? ` · ${totalQuestions} questions each` : ''} · +2 / −0.5 marking
+              {totalQuestions > 0 ? ` · ${totalQuestions} questions each` : ''} ·{' '}
+              {isRailway ? '+1 / −0.33 marking' : '+2 / −0.5 marking'}
             </Text>
           </View>
         </View>
@@ -80,34 +170,148 @@ export default function PYQExamScreen() {
         </View>
 
         {tab === 'papers' ? (
-          papers.length === 0 ? (
-            <Text style={styles.empty}>No full papers are bundled for this exam yet.</Text>
-          ) : (
-            papers.map(paper => (
-              <TouchableOpacity
-                key={paper.index}
-                style={styles.paperCard}
-                onPress={() =>
-                  router.push({
-                    pathname: '/study/pyq/[examId]/[paperIndex]',
-                    params: { examId, paperIndex: String(paper.index) },
-                  })
-                }
-                activeOpacity={0.8}
-              >
-                <View style={styles.paperLeft}>
-                  <Text style={styles.paperNumber}>{paper.index + 1}</Text>
+          <>
+            {supportsDatedPapers && (
+              <View style={styles.datedSection}>
+                <View style={styles.datedHeader}>
+                  <Text style={styles.datedTitle}>Dated Official Papers</Text>
+                  <TouchableOpacity
+                    style={styles.syncChip}
+                    onPress={handleSync}
+                    disabled={syncing}
+                  >
+                    {syncing ? (
+                      <ActivityIndicator size="small" color={theme.primary} />
+                    ) : (
+                      <>
+                        <Ionicons name="refresh" size={13} color={theme.primary} />
+                        <Text style={styles.syncChipText}>Sync</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
                 </View>
-                <View style={styles.paperCenter}>
-                  <Text style={styles.paperTitle}>Paper {paper.index + 1}</Text>
-                  <Text style={styles.paperSub}>
-                    {paper.sectionCount} sections · {paper.questionCount} questions · 60 min
+
+                <View style={styles.stageRow}>
+                  {(isRailway
+                    ? [
+                        { id: 'all', label: 'All' },
+                        { id: 'cbt1', label: 'CBT-1' },
+                        { id: 'cbt2_level6', label: 'CBT-2 · SM' },
+                      ]
+                    : [
+                        { id: 'all', label: 'All' },
+                        { id: 'tier1', label: 'Tier-I' },
+                        { id: 'tier2', label: 'Tier-II' },
+                      ]
+                  ).map(st => {
+                    const act = stageFilter === st.id;
+                    return (
+                      <TouchableOpacity
+                        key={st.id}
+                        style={[styles.stageChip, act && styles.stageChipActive]}
+                        onPress={() => setStageFilter(st.id)}
+                      >
+                        <Text style={[styles.stageChipText, act && styles.stageChipTextActive]}>
+                          {st.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {datedByYear.length === 0 ? (
+                  <Text style={styles.datedEmpty}>
+                    No dated official papers published for this exam yet. Tap Sync after new shifts are added.
                   </Text>
-                </View>
-                <Ionicons name="play-circle" size={28} color={theme.primary} />
-              </TouchableOpacity>
-            ))
-          )
+                ) : (
+                  datedByYear.map(([year, list]) => {
+                    const isOpen = activeYear === year;
+                    return (
+                      <View key={year} style={styles.yearCard}>
+                        <TouchableOpacity
+                          style={styles.yearHead}
+                          onPress={() => setOpenYear(isOpen ? '__none__' : year)}
+                        >
+                          <Text style={styles.yearTitle}>
+                            {year} ({list.length} shift{list.length === 1 ? '' : 's'})
+                          </Text>
+                          <Ionicons
+                            name={isOpen ? 'chevron-up' : 'chevron-down'}
+                            size={18}
+                            color={theme.textSub}
+                          />
+                        </TouchableOpacity>
+                        {isOpen &&
+                          list.map(meta => {
+                            const saved = downloadedIds.has(meta.id);
+                            const busy = downloadingId === meta.id;
+                            return (
+                              <TouchableOpacity
+                                key={meta.id}
+                                style={styles.datedRow}
+                                onPress={() => handleOpenDated(meta)}
+                                onLongPress={() => (saved ? handleDeleteDated(meta) : undefined)}
+                              >
+                                <View style={styles.paperCenter}>
+                                  <Text style={styles.paperTitle}>
+                                    {formatPaperDate(meta.examDate)}
+                                    {meta.shift ? ` · ${meta.shift}` : ''}
+                                  </Text>
+                                  <Text style={styles.paperSub}>
+                                    {stageShortLabel(meta.stage)} · {meta.questionCount} Q ·{' '}
+                                    {Math.round(meta.durationSec / 60)} min ·{' '}
+                                    {Math.round(meta.sizeBytes / 1024)} KB
+                                  </Text>
+                                </View>
+                                {busy ? (
+                                  <ActivityIndicator size="small" color={theme.primary} />
+                                ) : (
+                                  <View style={[styles.dlPill, saved && styles.dlPillSaved]}>
+                                    <Text style={[styles.dlPillText, saved && styles.dlPillTextSaved]}>
+                                      {saved ? 'Start' : 'Get'}
+                                    </Text>
+                                  </View>
+                                )}
+                              </TouchableOpacity>
+                            );
+                          })}
+                      </View>
+                    );
+                  })
+                )}
+              </View>
+            )}
+
+            {papers.length === 0 ? (
+              <Text style={styles.empty}>No full papers are bundled for this exam yet.</Text>
+            ) : (
+              papers.map(paper => (
+                <TouchableOpacity
+                  key={paper.index}
+                  style={styles.paperCard}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/study/pyq/[examId]/[paperIndex]',
+                      params: { examId, paperIndex: String(paper.index) },
+                    })
+                  }
+                  activeOpacity={0.8}
+                >
+                  <View style={styles.paperLeft}>
+                    <Text style={styles.paperNumber}>{paper.index + 1}</Text>
+                  </View>
+                  <View style={styles.paperCenter}>
+                    <Text style={styles.paperTitle}>Paper {paper.index + 1}</Text>
+                    <Text style={styles.paperSub}>
+                      {paper.sectionCount} sections · {paper.questionCount} questions ·{' '}
+                      {isRailway ? '90 min' : '60 min'}
+                    </Text>
+                  </View>
+                  <Ionicons name="play-circle" size={28} color={theme.primary} />
+                </TouchableOpacity>
+              ))
+            )}
+          </>
         ) : groups.length === 0 ? (
           <Text style={styles.empty}>No subject-wise sets are bundled for this exam yet.</Text>
         ) : (
@@ -184,4 +388,23 @@ const createStyles = (t: AppTheme) => ({
   noteText: { flex: 1, fontSize: 12, color: t.primaryText, lineHeight: 17 },
   empty: { textAlign: 'center' as const, marginTop: 24, color: t.textMuted, marginBottom: 12 },
   error: { textAlign: 'center' as const, marginTop: 40, color: t.danger },
+  datedSection: { marginBottom: 14 },
+  datedHeader: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, marginBottom: 8 },
+  datedTitle: { fontSize: 15, fontWeight: '700' as const, color: t.text },
+  syncChip: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: t.primarySoft, borderWidth: 1, borderColor: t.primaryBorder },
+  syncChipText: { fontSize: 12, fontWeight: '700' as const, color: t.primary },
+  stageRow: { flexDirection: 'row' as const, gap: 8, marginBottom: 10 },
+  stageChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: t.card, borderWidth: 1, borderColor: t.border },
+  stageChipActive: { backgroundColor: t.primary, borderColor: t.primary },
+  stageChipText: { fontSize: 12, fontWeight: '600' as const, color: t.textSub },
+  stageChipTextActive: { color: '#fff' },
+  datedEmpty: { fontSize: 12, color: t.textMuted, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 12 },
+  yearCard: { backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, marginBottom: 8, overflow: 'hidden' as const },
+  yearHead: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, padding: 12, backgroundColor: t.elevated },
+  yearTitle: { fontSize: 13, fontWeight: '700' as const, color: t.text },
+  datedRow: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 12, borderTopWidth: 1, borderTopColor: t.borderSubtle },
+  dlPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: t.primarySoft, borderWidth: 1, borderColor: t.primaryBorder },
+  dlPillSaved: { backgroundColor: t.successSoft, borderColor: t.successBorder },
+  dlPillText: { fontSize: 12, fontWeight: '700' as const, color: t.primary },
+  dlPillTextSaved: { color: t.success },
 });

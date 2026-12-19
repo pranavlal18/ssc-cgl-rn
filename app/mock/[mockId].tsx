@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ExamPlayer } from '../../components/ExamPlayer';
 import { ExamIntro } from '../../components/ExamIntro';
 import { getMockPaper } from '../../lib/mock';
+import { getDownloadedPaperById } from '../../lib/officialPapers';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { param } from '../../lib/utils';
 import { useAppStore } from '../../store/useAppStore';
@@ -21,7 +22,7 @@ export default function MockTestRoute() {
   const matchingDraft = mockDraft && mockDraft.mockId === mockId ? mockDraft : null;
   const [started, setStarted] = useState(resumeFlag && !!matchingDraft);
   const [resumeDraft, setResumeDraft] = useState(() => (resumeFlag && matchingDraft ? matchingDraft : null));
-  const paper = useMemo(() => getMockPaper(mockId), [mockId]);
+  const paper = useMemo(() => getMockPaper(mockId) ?? getDownloadedPaperById(mockId), [mockId]);
 
   if (!paper) {
     return (
@@ -103,8 +104,8 @@ export default function MockTestRoute() {
         initialDraft={resumeDraft}
         resultNote={`Mock test · +${paper.correctMark} correct · ${wrongStr} wrong · no coins awarded`}
         examMeta={{
-          source: 'mock',
-          examId: paper.examCategory === 'railway' ? 'rrb_ntpc' : 'ssc_cgl_tier1',
+          source: paper.id.includes('_') ? 'pyq' : 'mock',
+          examId: paper.examCategory === 'railway' ? 'rrb_ntpc' : paper.id.startsWith('ssc_chsl') ? 'ssc_chsl' : 'ssc_cgl_tier1',
           sourceId: paper.id,
           title: paper.title,
         }}

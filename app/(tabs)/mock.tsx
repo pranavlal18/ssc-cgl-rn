@@ -1,16 +1,27 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ExamModeSwitch } from '../../components/ExamModeSwitch';
 import { DATA, getPyqPaperCount } from '../../lib/data';
 import { FULL_MOCK_TESTS, MOCK_TESTS, RRB_MOCK_TESTS } from '../../lib/mock';
+import {
+  OfficialPaperMeta,
+  deleteOfficialPaper,
+  downloadOfficialPaper,
+  formatPaperDate,
+  getDownloadedPaperIds,
+  loadCachedManifest,
+  stageShortLabel,
+  syncOfficialPapersIndex,
+} from '../../lib/officialPapers';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { useAppStore } from '../../store/useAppStore';
 
@@ -23,6 +34,76 @@ export default function MockScreen() {
   const cbatHistoryCount = useAppStore(s => s.cbatHistory.length);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+
+  const [manifest, setManifest] = useState(() => loadCachedManifest());
+  const [downloadedIds, setDownloadedIds] = useState<Set<string>>(() => getDownloadedPaperIds());
+  const [syncing, setSyncing] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
+
+  const visibleOfficialPapers = useMemo(() => {
+    return manifest.papers
+      .filter(p => {
+        if (activeExam === 'ssc_cgl') return p.examCategory === 'ssc';
+        if (activeExam === 'rrb_ntpc_sm') return p.examCategory === 'railway';
+        return true;
+      })
+      .slice(0, 5);
+  }, [manifest.papers, activeExam]);
+
+  const handleSyncPapers = useCallback(async () => {
+    if (syncing) return;
+    setSyncing(true);
+    setSyncMsg(null);
+    try {
+      const next = await syncOfficialPapersIndex();
+      setManifest(next);
+      setDownloadedIds(getDownloadedPaperIds());
+      setSyncMsg(
+        next.papers.length === 0
+          ? 'No dated official papers published yet.'
+          : `${next.papers.length} official paper${next.papers.length === 1 ? '' : 's'} available.`
+      );
+    } catch (e: any) {
+      setSyncMsg(`Sync failed: ${e?.message ?? 'offline'}`);
+    } finally {
+      setSyncing(false);
+    }
+  }, [syncing]);
+
+  const handlePaperAction = useCallback(
+    async (meta: OfficialPaperMeta) => {
+      if (downloadedIds.has(meta.id)) {
+        router.push({ pathname: '/mock/[mockId]', params: { mockId: meta.id } });
+        return;
+      }
+      if (downloadingId) return;
+      setDownloadingId(meta.id);
+      try {
+        await downloadOfficialPaper(meta);
+        setDownloadedIds(getDownloadedPaperIds());
+      } catch (e: any) {
+        Alert.alert('Download failed', e?.message ?? 'Could not download this paper.');
+      } finally {
+        setDownloadingId(null);
+      }
+    },
+    [downloadedIds, downloadingId, router]
+  );
+
+  const handleDeletePaper = useCallback((meta: OfficialPaperMeta) => {
+    Alert.alert('Remove downloaded paper?', meta.title, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => {
+          deleteOfficialPaper(meta.id);
+          setDownloadedIds(getDownloadedPaperIds());
+        },
+      },
+    ]);
+  }, []);
 
   const pyqExams = useMemo(() => {
     const list = DATA.pyq.exams.filter(e => getPyqPaperCount(e.id) > 0);
@@ -202,6 +283,68 @@ export default function MockScreen() {
         </>
       )}
 
+      <View style={styles.officialCard}>
+        <View style={styles.officialHeader}>
+          <View style={styles.cardCenter}>
+            <Text style={styles.officialTitle}>Latest Official Papers</Text>
+            <Text style={styles.officialSub}>
+              {syncMsg
+                ? syncMsg
+                : manifest.papers.length > 0
+                  ? `${manifest.papers.length} dated shift${manifest.papers.length === 1 ? '' : 's'} synced · newest first`
+                  : 'Sync to fetch new SSC CGL, CHSL & RRB NTPC shifts'}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.syncBtn}
+            onPress={handleSyncPapers}
+            disabled={syncing}
+            activeOpacity={0.85}
+          >
+            {syncing ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <>
+                <Ionicons name="cloud-download-outline" size={14} color="#fff" />
+                <Text style={styles.syncBtnText}>Sync</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+        {visibleOfficialPapers.map(meta => {
+          const isSaved = downloadedIds.has(meta.id);
+          const isBusy = downloadingId === meta.id;
+          return (
+            <TouchableOpacity
+              key={meta.id}
+              style={styles.officialRow}
+              onPress={() => handlePaperAction(meta)}
+              onLongPress={() => (isSaved ? handleDeletePaper(meta) : undefined)}
+              activeOpacity={0.8}
+            >
+              <View style={styles.cardCenter}>
+                <Text style={styles.officialRowTitle} numberOfLines={1}>
+                  {formatPaperDate(meta.examDate)} · {stageShortLabel(meta.stage)}
+                  {meta.shift ? ` · ${meta.shift}` : ''}
+                </Text>
+                <Text style={styles.officialRowSub} numberOfLines={1}>
+                  {meta.title} · {meta.questionCount} Q · {Math.round(meta.sizeBytes / 1024)} KB
+                </Text>
+              </View>
+              {isBusy ? (
+                <ActivityIndicator size="small" color={theme.primary} />
+              ) : (
+                <View style={[styles.paperBadge, isSaved && styles.paperBadgeSaved]}>
+                  <Text style={[styles.paperBadgeText, isSaved && styles.paperBadgeTextSaved]}>
+                    {isSaved ? 'Start' : 'Get'}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Previous Year Papers</Text>
         <TouchableOpacity onPress={() => router.push('/study/pyq')}>
@@ -269,4 +412,17 @@ const createStyles = (t: AppTheme) => ({
   historyBanner: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, padding: 12, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, marginBottom: 12 },
   historyTitle: { fontSize: 14, fontWeight: '700' as const, color: t.text },
   historySub: { fontSize: 12, color: t.textSub, marginTop: 1 },
+  officialCard: { padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, marginTop: 16 },
+  officialHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 },
+  officialTitle: { fontSize: 15, fontWeight: '700' as const, color: t.text },
+  officialSub: { fontSize: 11, color: t.textSub, marginTop: 2 },
+  syncBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, backgroundColor: t.primary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
+  syncBtnText: { fontSize: 12, fontWeight: '700' as const, color: '#fff' },
+  officialRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: t.borderSubtle },
+  officialRowTitle: { fontSize: 13, fontWeight: '700' as const, color: t.text },
+  officialRowSub: { fontSize: 11, color: t.textSub, marginTop: 1 },
+  paperBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: t.primarySoft, borderWidth: 1, borderColor: t.primaryBorder },
+  paperBadgeSaved: { backgroundColor: t.successSoft, borderColor: t.successBorder },
+  paperBadgeText: { fontSize: 12, fontWeight: '700' as const, color: t.primary },
+  paperBadgeTextSaved: { color: t.success },
 });
