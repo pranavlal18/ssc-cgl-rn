@@ -14,13 +14,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
-import { useAppStore } from '@/store/useAppStore';
+import { FontScaleMode, useAppStore } from '@/store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { formatNumber } from '@/lib/utils';
 
 export default function SettingsScreen() {
   const darkMode = useAppStore(s => s.darkMode);
   const toggleDarkMode = useAppStore(s => s.toggleDarkMode);
+  const fontScale = useAppStore(s => s.fontScale);
+  const setFontScale = useAppStore(s => s.setFontScale);
   const shuffleQuestions = useAppStore(s => s.shuffleQuestions);
   const toggleShuffleQuestions = useAppStore(s => s.toggleShuffleQuestions);
   const shuffleOptions = useAppStore(s => s.shuffleOptions);
@@ -188,6 +190,34 @@ export default function SettingsScreen() {
         <Text style={styles.helperText}>
           Shuffling prevents memorizing answer positions on retakes. Options like “All of the above” or “Both A and B” are automatically kept in order.
         </Text>
+        <View style={styles.fontCard}>
+          <View style={styles.settingLeft}>
+            <Ionicons name="text" size={22} color={theme.primary} />
+            <Text style={styles.settingLabel}>Quiz & Passage Text Size</Text>
+          </View>
+          <View style={styles.fontChips}>
+            {(
+              [
+                { id: 'compact', label: 'Compact' },
+                { id: 'normal', label: 'Normal' },
+                { id: 'large', label: 'Large' },
+              ] as { id: FontScaleMode; label: string }[]
+            ).map(opt => {
+              const active = fontScale === opt.id;
+              return (
+                <TouchableOpacity
+                  key={opt.id}
+                  style={[styles.fontChip, active && styles.fontChipActive]}
+                  onPress={() => setFontScale(opt.id)}
+                >
+                  <Text style={[styles.fontChipText, active && styles.fontChipTextActive]}>
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
       </View>
 
       <View style={styles.section}>
@@ -345,6 +375,12 @@ const createStyles = (t: AppTheme) => ({
   settingLabel: { fontSize: 15, fontWeight: '600' as const, color: t.text },
   settingValue: { fontSize: 14, fontWeight: '600' as const, color: t.textSub },
   helperText: { fontSize: 12, color: t.textSub, lineHeight: 17, marginTop: 8, paddingHorizontal: 2 },
+  fontCard: { marginTop: 10, backgroundColor: t.card, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: t.border, gap: 10 },
+  fontChips: { flexDirection: 'row' as const, gap: 8 },
+  fontChip: { flex: 1, alignItems: 'center' as const, paddingVertical: 8, borderRadius: 10, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border },
+  fontChipActive: { backgroundColor: t.primary, borderColor: t.primary },
+  fontChipText: { fontSize: 13, fontWeight: '600' as const, color: t.textSub },
+  fontChipTextActive: { color: '#fff' },
   statsGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, justifyContent: 'space-between' as const, gap: 10 },
   statCard: { width: '48%' as const, flexGrow: 1, backgroundColor: t.card, borderRadius: 14, padding: 16, alignItems: 'center' as const, borderWidth: 1, borderColor: t.border },
   statLabel: { fontSize: 12, color: t.textSub },

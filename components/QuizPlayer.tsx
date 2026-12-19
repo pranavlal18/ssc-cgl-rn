@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useAppStore } from '../store/useAppStore';
+import { fontScaleMultiplier, useAppStore } from '../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../lib/theme';
 import { formatTime } from '../lib/utils';
 
@@ -33,6 +33,9 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const bookmarks = useAppStore(s => s.bookmarks);
+  const fontScale = useAppStore(s => s.fontScale);
+  const scale = fontScaleMultiplier(fontScale);
+  const fs = (base: number) => Math.round(base * scale * 10) / 10;
 
   const [index, setIndex] = useState(0);
   const [finished, setFinished] = useState(false);
@@ -193,7 +196,7 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
         {question.passage ? (
           <View style={styles.passageBox}>
             <Text style={styles.passageLabel}>Passage</Text>
-            <Text style={styles.passageText}>{question.passage}</Text>
+            <Text style={[styles.passageText, { fontSize: fs(14), lineHeight: fs(21) }]}>{question.passage}</Text>
           </View>
         ) : null}
 
@@ -219,7 +222,7 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
           </View>
         </View>
 
-        <Text style={styles.questionText}>{question.q}</Text>
+        <Text style={[styles.questionText, { fontSize: fs(16), lineHeight: fs(24) }]}>{question.q}</Text>
 
         <View style={styles.options}>
           {question.options.map((opt, i) => {
@@ -255,6 +258,7 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
                 <Text
                   style={[
                     styles.optionText,
+                    { fontSize: fs(15), lineHeight: fs(21) },
                     showCorrect && styles.optionTextCorrect,
                     showWrong && styles.optionTextWrong,
                   ]}
@@ -279,7 +283,7 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
               </Text>
             </View>
             {question.explain ? (
-              <Text style={styles.explanationText}>{question.explain}</Text>
+              <Text style={[styles.explanationText, { fontSize: fs(14), lineHeight: fs(21) }]}>{question.explain}</Text>
             ) : null}
           </View>
         ) : (

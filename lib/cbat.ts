@@ -7,6 +7,8 @@ export type CbatBatteryId =
   | 'info_ordering'
   | 'personality';
 
+export type CbatDrillMode = 'sprint' | 'full';
+
 export interface CbatBatteryMeta {
   id: CbatBatteryId;
   title: string;
@@ -14,6 +16,8 @@ export interface CbatBatteryMeta {
   subtitle: string;
   questionCount: number;
   timeLimitSec: number;
+  fullQuestionCount: number;
+  fullTimeLimitSec: number;
   targetMsPerQ: number;
   color: string;
   icon: string;
@@ -27,6 +31,8 @@ export const CBAT_BATTERIES: CbatBatteryMeta[] = [
     subtitle: 'Spot the odd pattern or symbolic code out of 5 choices under time pressure.',
     questionCount: 12,
     timeLimitSec: 120,
+    fullQuestionCount: 35,
+    fullTimeLimitSec: 600,
     targetMsPerQ: 7500,
     color: '#7c3aed',
     icon: 'shapes',
@@ -38,6 +44,8 @@ export const CBAT_BATTERIES: CbatBatteryMeta[] = [
     subtitle: 'Scan each digit string rapidly and sum ONLY the odd digits cleanly.',
     questionCount: 15,
     timeLimitSec: 90,
+    fullQuestionCount: 30,
+    fullTimeLimitSec: 480,
     targetMsPerQ: 5000,
     color: '#0284c7',
     icon: 'calculator',
@@ -49,6 +57,8 @@ export const CBAT_BATTERIES: CbatBatteryMeta[] = [
     subtitle: 'Find the shortest unobstructed path from S to T on the station track grid.',
     questionCount: 10,
     timeLimitSec: 120,
+    fullQuestionCount: 40,
+    fullTimeLimitSec: 480,
     targetMsPerQ: 9500,
     color: '#059669',
     icon: 'git-branch',
@@ -60,6 +70,8 @@ export const CBAT_BATTERIES: CbatBatteryMeta[] = [
     subtitle: 'Apply step-by-step yard transformation rules left-to-right to track token order.',
     questionCount: 10,
     timeLimitSec: 120,
+    fullQuestionCount: 25,
+    fullTimeLimitSec: 600,
     targetMsPerQ: 9500,
     color: '#d97706',
     icon: 'swap-horizontal',
@@ -71,6 +83,8 @@ export const CBAT_BATTERIES: CbatBatteryMeta[] = [
     subtitle: 'Station Master safety, rule-compliance, and calm crisis-response choices.',
     questionCount: 12,
     timeLimitSec: 120,
+    fullQuestionCount: 35,
+    fullTimeLimitSec: 720,
     targetMsPerQ: 8000,
     color: '#dc2626',
     icon: 'shield-checkmark',
@@ -518,23 +532,270 @@ const PERSONALITY_BANK: CbatPromptQuestion[] = [
     answer: 0,
     explain: 'Reference official rule books and build team safety competence rather than guessing rules.',
   },
+  {
+    prompt: 'A fire alarm sounds in the Parcel Office beside Platform 1 while a passenger train is berthing.',
+    options: [
+      'Alert fire services and RPF, halt unsafe train movements if smoke nears the track, and guide orderly evacuation.',
+      'Dispatch the train normally first to clear the crowd without raising an alarm.',
+      'Inspect the parcel office alone before notifying anyone.',
+      'Mute public announcements so passengers do not notice.',
+    ],
+    answer: 0,
+    explain: 'Immediate emergency alerting and protecting both passengers and tracks are mandatory.',
+  },
+  {
+    prompt: 'During shift handover you notice an unverified Block Instrument entry from the previous shift.',
+    options: [
+      'Reconcile the Train Signal Register and control chart with the outgoing SM before signing Charge.',
+      'Sign quickly and check the register later at night.',
+      'Overwrite the old entry to match the current clock.',
+      'Ignore it if both lines look clear outside the window.',
+    ],
+    answer: 0,
+    explain: 'Never accept Block Charge without reconciling every Train Signal Register discrepancy.',
+  },
+  {
+    prompt: 'A level-crossing Gateman reports that the gate boom is jammed halfway down on a busy line.',
+    options: [
+      'Keep affected signals at danger, advise approaching trains per rule, and alert S&T/Control immediately.',
+      'Ask the Gateman to wave trains past informally.',
+      'Lower the signal anyway since road traffic is usually light.',
+      'Wait 20 minutes to see if the boom loosens by itself.',
+    ],
+    answer: 0,
+    explain: 'An unprotected level crossing requires stopping/cautioning trains and immediate fault escalation.',
+  },
+  {
+    prompt: 'High wind warnings arrive while overhead OHE maintenance blocks are active nearby.',
+    options: [
+      'Brief staff, verify block protection clamps and OHE permit status, and keep emergency contacts ready.',
+      'Assume engineering staff automatically stopped work.',
+      'Continue routine operations unless boards start falling.',
+      'Cancel signals without coordinating with Traction Power Control.',
+    ],
+    answer: 0,
+    explain: 'Proactive coordination across Station, Engineering, and TPC prevents weather-related accidents.',
+  },
+  {
+    prompt: 'An anxious passenger misses a connecting train due to an unannounced platform change.',
+    options: [
+      'Listen calmly, verify ticket endorsement rules, and help arrange permissible next-train travel.',
+      'Blame the passenger for not watching the display board.',
+      'Refuse to speak and point vaguely to the enquiry counter.',
+      'Argue that platform displays belong to another department.',
+    ],
+    answer: 0,
+    explain: 'Calm empathy paired with rule-compliant assistance resolves passenger grievances effectively.',
+  },
+  {
+    prompt: 'You spot an inadvertent clerical mistake in yesterday’s Station Log Book affecting no train safety.',
+    options: [
+      'Make a dated, initialed corrective remark without erasing or tearing pages, and inform the supervisor.',
+      'Use correction fluid so the register looks spotless.',
+      'Tear out the page and rewrite it neatly.',
+      'Leave it untouched hoping nobody audits the register.',
+    ],
+    answer: 0,
+    explain: 'Official railway registers must never be erased, whitened, or torn; strike neatly and initial.',
+  },
+  {
+    prompt: 'A Guard reports a minor hot-axle smell on Coach 5 of an incoming express entering the station.',
+    options: [
+      'Stop the train cleanly, advise TXR/Control immediately, and prohibit onward movement until certified fit.',
+      'Let the train proceed to the next junction to avoid detention.',
+      'Pour cold water on the axle box and clear the signal.',
+      'Record it for the end-of-day report only.',
+    ],
+    answer: 0,
+    explain: 'Hot axles can trigger derailments; immediate examination and fitness clearance are non-negotiable.',
+  },
+  {
+    prompt: 'A Pointsman on night duty looks dizzy and unable to focus near the yard panel.',
+    options: [
+      'Relieve him from safety-critical duty immediately, arrange medical aid, and notify Control for qualified relief.',
+      'Tell him to drink tea and finish the remaining 2 hours.',
+      'Ask him to sit by the active points alone.',
+      'Handle panel and outdoor clamping alone without informing Control.',
+    ],
+    answer: 0,
+    explain: 'Impaired alertness in safety staff must be escalated and relieved immediately.',
+  },
+  {
+    prompt: 'You find an unattended suspicious bag near the foot-over-bridge stairs during evening peak.',
+    options: [
+      'Cordon the area politely, alert RPF/GRP immediately, and make calm public safety announcements.',
+      'Open the bag yourself to check for a name tag.',
+      'Carry it into the Station Master office for safekeeping.',
+      'Ignore it unless someone complains.',
+    ],
+    answer: 0,
+    explain: 'Never disturb unattended items; cordon, alert RPF/GRP, and manage crowd distance calmly.',
+  },
+  {
+    prompt: 'Two incoming trains approach overlapping platform routes within 4 minutes; a clerk suggests skipping interlocking checks.',
+    options: [
+      'Hold firm on standard interlocking clearances even if one train waits 3 minutes.',
+      'Skip the check once to protect punctuality.',
+      'Let the clerk sign a private note taking blame.',
+      'Divert a train to an unverified loop line without Control consent.',
+    ],
+    answer: 0,
+    explain: 'Standard interlocking clearances supersede minor punctuality delays every time.',
+  },
+  {
+    prompt: 'The overhead traction wire trips and sparks briefly near Platform 2 during light rain.',
+    options: [
+      'Stop movements under the affected section, inform Traction Power Control immediately, and keep crowds back.',
+      'Send a porter with a wooden stick to inspect the wire.',
+      'Dispatch the waiting electric train to test if power returns.',
+      'Ignore the trip since lights inside the office stayed on.',
+    ],
+    answer: 0,
+    explain: 'High-voltage OHE trips require immediate TPC isolation and crowd safety control.',
+  },
+  {
+    prompt: 'A passenger faints on Platform 3 just as an express train is scheduled to depart.',
+    options: [
+      'Summon station medical aid/ambulance, coordinate RPF crowd space, and manage safe train dispatch without ignoring the patient.',
+      'Step over the crowd and clear the signal first.',
+      'Leave the station panel unattended for 30 minutes.',
+      'Tell other passengers to move the patient outside the gate.',
+    ],
+    answer: 0,
+    explain: 'Coordinate medical response via staff/RPF while keeping safety-critical station duties covered.',
+  },
+  {
+    prompt: 'During dense monsoon waterlogging, water rises close to rail-head level near the home signal.',
+    options: [
+      'Suspend unsafe speed/movement, inform Engineering and Section Control, and follow flood-patrol safety limits.',
+      'Allow trains to splash through at full speed to prevent stalling.',
+      'Only restrict goods trains and pass passenger trains normally.',
+      'Switch off the track-circuit alarm until rain stops.',
+    ],
+    answer: 0,
+    explain: 'Water near rail-head conceals washouts and shorts track circuits; strictly enforce monsoon rules.',
+  },
+  {
+    prompt: 'An influential VIP asks you to hold a scheduled express for 15 minutes for a late relative.',
+    options: [
+      'Politely decline and explain that train schedules cannot be altered for personal requests without official Control orders.',
+      'Hold the train secretly and log it as a signal failure.',
+      'Turn off the platform clock to disguise the delay.',
+      'Argue loudly in front of passengers.',
+    ],
+    answer: 0,
+    explain: 'Maintain polite neutrality, honesty in logs, and strict adherence to official operating schedules.',
+  },
+  {
+    prompt: 'You receive conflicting oral instructions from two supervisors regarding a freight shunting movement.',
+    options: [
+      'Pause shunting safely, seek clear written/logged confirmation from Section Control, and resume only once unambiguous.',
+      'Follow whichever supervisor spoke more recently.',
+      'Proceed with shunting slowly while deciding.',
+      'Let the shunting jamadar guess the safer line.',
+    ],
+    answer: 0,
+    explain: 'Never execute ambiguous safety instructions; halt, clarify, and log the final authority.',
+  },
+  {
+    prompt: 'A vendor on the platform accidentally drops glass bottles near the yellow safety line.',
+    options: [
+      'Restrict access immediately, summon housekeeping to clear debris safely, and warn passengers on the PA system.',
+      'Wait until the next shift cleaning round.',
+      'Sweep glass onto the live track bed.',
+      'Ignore it once the next train arrives.',
+    ],
+    answer: 0,
+    explain: 'Prevent slips and track hazards promptly with safe cleanup and passenger warning.',
+  },
+  {
+    prompt: 'The electronic token/block phone goes dead mid-dispatch between two stations.',
+    options: [
+      'Immediately switch to the prescribed communication-failure rules and issue proper written authorities.',
+      'Send the train without authority since the track is normally single-direction.',
+      'Use a passenger’s mobile phone casually to clear line-clear.',
+      'Delete the dispatch timestamp until the phone works.',
+    ],
+    answer: 0,
+    explain: 'Communication failure triggers strict G&SR written-authority procedures to prevent collisions.',
+  },
+  {
+    prompt: 'A colleague arrives noticeably smelling of alcohol just before taking over a night safety panel.',
+    options: [
+      'Refuse to hand over Charge, inform the senior supervisor/Control immediately, and keep the station safely staffed.',
+      'Hand over Charge quietly so they do not lose their job.',
+      'Offer them black coffee and let them run the panel.',
+      'Switch seats with them only during slow hours.',
+    ],
+    answer: 0,
+    explain: 'Zero-tolerance sobriety rules protect lives; never transfer safety Charge to an intoxicated person.',
+  },
+  {
+    prompt: 'A loud quarrel breaks out between two staff members inside the busy Station Master room.',
+    options: [
+      'Intervene calmly to restore silence around the panel, keep safety focus uninterrupted, and address the dispute privately after handover.',
+      'Join the argument loudly to assert authority.',
+      'Walk out of the panel room until they finish.',
+      'Record the quarrel and post it online.',
+    ],
+    answer: 0,
+    explain: 'Operating cabins require quiet, focused discipline; resolve interpersonal disputes professionally offline.',
+  },
+  {
+    prompt: 'You notice a loose sleeper bolt while walking past a yard siding during routine inspection.',
+    options: [
+      'Mark the exact location, alert P-Way/Engineering immediately, and impose required protection on the siding.',
+      'Wait until a train reports vibration.',
+      'Tighten it loosely using a spare wrench and tell nobody.',
+      'Ignore sidings since main lines are more important.',
+    ],
+    answer: 0,
+    explain: 'Even siding defects must be promptly reported to P-Way and protected until repaired.',
+  },
+  {
+    prompt: 'An unscheduled festival crowd unexpectedly doubles passenger density on a narrow platform.',
+    options: [
+      'Coordinate RPF/GRP crowd holding at entry gates, spread passengers via announcements, and approach arriving trains cautiously.',
+      'Close the station exit gates while letting more enter.',
+      'Cancel announcements so crowds stay quiet.',
+      'Stand back and let people spill onto the track.',
+    ],
+    answer: 0,
+    explain: 'Active crowd flow control, gate regulation, and RPF coordination prevent platform stampedes.',
+  },
+  {
+    prompt: 'A loco pilot reports cattle straying onto the up-main line 2 km ahead of the station.',
+    options: [
+      'Advise Section Control and approaching trains immediately with caution warnings, and alert RPF/track staff to clear the line.',
+      'Ignore it because trains have horns.',
+      'Hold all down-line trains but clear up-line trains at full speed.',
+      'Log it only if a train strikes an animal.',
+    ],
+    answer: 0,
+    explain: 'Immediate caution advisories reduce collision risk and allow safe line clearance.',
+  },
 ];
 
-export function generateCbatDrill(batteryId: CbatBatteryId, seed = Date.now()): CbatPromptQuestion[] {
+export function generateCbatDrill(
+  batteryId: CbatBatteryId,
+  seed = Date.now(),
+  mode: CbatDrillMode = 'sprint'
+): CbatPromptQuestion[] {
   const meta = CBAT_BATTERIES.find(b => b.id === batteryId) ?? CBAT_BATTERIES[0];
+  const count = mode === 'full' ? meta.fullQuestionCount : meta.questionCount;
   switch (batteryId) {
     case 'intelligence':
-      return buildIntelligenceDrill(meta.questionCount, seed);
+      return buildIntelligenceDrill(count, seed);
     case 'selective_attention':
-      return buildSelectiveAttentionDrill(meta.questionCount, seed);
+      return buildSelectiveAttentionDrill(count, seed);
     case 'spatial_scanning':
-      return buildSpatialScanningDrill(meta.questionCount, seed);
+      return buildSpatialScanningDrill(count, seed);
     case 'info_ordering':
-      return buildInfoOrderingDrill(meta.questionCount, seed);
+      return buildInfoOrderingDrill(count, seed);
     case 'personality': {
       const rng = makeRng(seed);
       return shuffleWithRng(PERSONALITY_BANK, rng)
-        .slice(0, meta.questionCount)
+        .slice(0, count)
         .map(item => {
           const correctText = item.options[item.answer];
           const shuffledOpts = shuffleWithRng(item.options, rng);

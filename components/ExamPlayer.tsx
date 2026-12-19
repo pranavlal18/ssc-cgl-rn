@@ -12,7 +12,7 @@ import { ExamSection, ExamScore, computeExamScore } from '../lib/mock';
 import { shuffleExamSections } from '../lib/shuffle';
 import { formatTime } from '../lib/utils';
 import { ExamSectionResult } from '../lib/stats';
-import { MockDraft, useAppStore } from '../store/useAppStore';
+import { MockDraft, fontScaleMultiplier, useAppStore } from '../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../lib/theme';
 
 export interface ExamMeta {
@@ -60,6 +60,9 @@ export function ExamPlayer({
   const styles = useThemedStyles(createStyles);
   const saveMockDraft = useAppStore(s => s.saveMockDraft);
   const clearMockDraft = useAppStore(s => s.clearMockDraft);
+  const fontScale = useAppStore(s => s.fontScale);
+  const scale = fontScaleMultiplier(fontScale);
+  const fs = (base: number) => Math.round(base * scale * 10) / 10;
 
   const [sessionSections, setSessionSections] = useState<ExamSection[]>(() => {
     if (initialDraft && initialDraft.sections.length > 0) {
@@ -90,13 +93,50 @@ export function ExamPlayer({
   );
   const [finished, setFinished] = useState(false);
   const [result, setResult] = useState<ExamScore | null>(null);
+  const [finalSpentSec, setFinalSpentSec] = useState(0);
+  const [finalQuestionTimesMs, setFinalQuestionTimesMs] = useState<number[]>([]);
+  const [addedMistakesCount, setAddedMistakesCount] = useState(0);
   const [startedAt, setStartedAt] = useState(() =>
     initialDraft && initialDraft.startedAt > 0 ? initialDraft.startedAt : Date.now()
   );
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [qEnteredAt, setQEnteredAt] = useState(() => Date.now());
+  const [qBaseTimeMs, setQBaseTimeMs] = useState(() =>
+    initialDraft?.questionTimesMs?.[Math.max(0, Math.min(total - 1, initialDraft.idx))] ?? 0
+  );
   const [showReview, setShowReview] = useState(true);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'skipped'>('all');
   const submittedRef = useRef(false);
+  const questionTimesRef = useRef<number[]>(
+    initialDraft && Array.isArray(initialDraft.questionTimesMs) && initialDraft.questionTimesMs.length === total
+      ? [...initialDraft.questionTimesMs]
+      : Array(total).fill(0)
+  );
+  const qEnteredAtRef = useRef(qEnteredAt);
+  const currentIdxRef = useRef(idx);
+
+  const flushCurrentQuestionTime = useCallback((now: number) => {
+    const i = currentIdxRef.current;
+    if (i < 0 || i >= questionTimesRef.current.length) return;
+    const delta = Math.max(0, now - qEnteredAtRef.current);
+    questionTimesRef.current[i] = (questionTimesRef.current[i] ?? 0) + delta;
+    qEnteredAtRef.current = now;
+  }, []);
+
+  const goToQuestion = useCallback(
+    (nextIdx: number) => {
+      const bounded = Math.max(0, Math.min(total - 1, nextIdx));
+      if (bounded === currentIdxRef.current) return;
+      const now = Date.now();
+      flushCurrentQuestionTime(now);
+      currentIdxRef.current = bounded;
+      setQBaseTimeMs(questionTimesRef.current[bounded] ?? 0);
+      setQEnteredAt(now);
+      setNowMs(now);
+      setIdx(bounded);
+    },
+    [total, flushCurrentQuestionTime]
+  );
 
   // Autosave mock progress in its own MMKV key, flushing pending state on exit/unmount.
   const latestDraftRef = useRef<MockDraft | null>(null);
@@ -111,6 +151,7 @@ export function ExamPlayer({
       sections,
       answers,
       marked,
+      questionTimesMs: [...questionTimesRef.current],
       idx,
       startedAt,
       durationSec,
@@ -128,10 +169,15 @@ export function ExamPlayer({
   useEffect(() => {
     return () => {
       if (draftId && !submittedRef.current && latestDraftRef.current) {
-        saveMockDraft(latestDraftRef.current);
+        flushCurrentQuestionTime(Date.now());
+        saveMockDraft({
+          ...latestDraftRef.current,
+          questionTimesMs: [...questionTimesRef.current],
+          savedAt: Date.now(),
+        });
       }
     };
-  }, [draftId, saveMockDraft]);
+  }, [draftId, saveMockDraft, flushCurrentQuestionTime]);
 
   const sectionOffsets = useMemo(() => {
     const out: { id: string; name: string; index: number; startIdx: number; count: number }[] = [];
@@ -152,12 +198,33 @@ export function ExamPlayer({
 
   const elapsed = Math.max(0, Math.floor((nowMs - startedAt) / 1000));
   const remaining = Math.max(0, durationSec - elapsed);
+  const qElapsedSec = Math.max(0, Math.floor((qBaseTimeMs + Math.max(0, nowMs - qEnteredAt)) / 1000));
 
   const submit = useCallback(() => {
     if (submittedRef.current) return;
     submittedRef.current = true;
+    const now = Date.now();
+    flushCurrentQuestionTime(now);
+    const snapshotTimes = [...questionTimesRef.current];
     const questions = flat.map(f => f.q);
     const score = computeExamScore(questions, answers, correctMark, wrongMark);
+    const spent = Math.max(
+      0,
+      Math.min(durationSec, Math.floor((now - startedAt) / 1000))
+    );
+
+    // Send wrong bank questions (GA / English) straight to the SRS Mistakes queue.
+    const wrongBankQids: string[] = [];
+    for (let i = 0; i < questions.length; i++) {
+      const a = answers[i];
+      const q = questions[i];
+      if (a !== null && a !== undefined && a !== q.answer && q.qid) {
+        wrongBankQids.push(q.qid);
+      }
+    }
+    if (wrongBankQids.length > 0) {
+      useAppStore.getState().recordMistakes(wrongBankQids);
+    }
 
     if (examMeta) {
       const sectionResults: ExamSectionResult[] = [];
@@ -177,10 +244,6 @@ export function ExamPlayer({
         });
         offset += sec.questions.length;
       }
-      const spent = Math.max(
-        0,
-        Math.min(durationSec, Math.floor((Date.now() - startedAt) / 1000))
-      );
       useAppStore.getState().recordExamResult({
         source: examMeta.source,
         examId: examMeta.examId,
@@ -201,9 +264,12 @@ export function ExamPlayer({
     if (draftId) {
       clearMockDraft();
     }
+    setFinalSpentSec(spent);
+    setFinalQuestionTimesMs(snapshotTimes);
+    setAddedMistakesCount(new Set(wrongBankQids).size);
     setResult(score);
     setFinished(true);
-  }, [answers, flat, correctMark, wrongMark, sections, durationSec, startedAt, examMeta, draftId, clearMockDraft]);
+  }, [answers, flat, correctMark, wrongMark, sections, durationSec, startedAt, examMeta, draftId, clearMockDraft, flushCurrentQuestionTime]);
 
   useEffect(() => {
     if (!finished && total > 0 && remaining <= 0) {
@@ -266,6 +332,14 @@ export function ExamPlayer({
     setResult(null);
     setFinished(false);
     const now = Date.now();
+    questionTimesRef.current = Array(total).fill(0);
+    qEnteredAtRef.current = now;
+    currentIdxRef.current = 0;
+    setQBaseTimeMs(0);
+    setQEnteredAt(now);
+    setFinalSpentSec(0);
+    setFinalQuestionTimesMs([]);
+    setAddedMistakesCount(0);
     setStartedAt(now);
     setNowMs(now);
     setShowReview(true);
@@ -276,11 +350,19 @@ export function ExamPlayer({
     if (!finished) return [];
     let offset = 0;
     return sections.map(sec => {
-      const ans = answers.slice(offset, offset + sec.questions.length);
-      offset += sec.questions.length;
-      return { name: sec.name, score: computeExamScore(sec.questions, ans, correctMark, wrongMark) };
+      const len = sec.questions.length;
+      const ans = answers.slice(offset, offset + len);
+      const secMs = finalQuestionTimesMs
+        .slice(offset, offset + len)
+        .reduce((acc, ms) => acc + (ms || 0), 0);
+      offset += len;
+      return {
+        name: sec.name,
+        score: computeExamScore(sec.questions, ans, correctMark, wrongMark),
+        avgSecPerQ: len > 0 ? Math.round(secMs / len / 1000) : 0,
+      };
     });
-  }, [finished, sections, answers, correctMark, wrongMark]);
+  }, [finished, sections, answers, correctMark, wrongMark, finalQuestionTimesMs]);
 
   if (total === 0) {
     return (
@@ -307,8 +389,13 @@ export function ExamPlayer({
             <Text style={styles.scoreMax}> / {result.maxScore}</Text>
           </Text>
           <Text style={styles.scoreSub}>
-            {result.correct} correct · {result.wrong} wrong · {result.unattempted} unattempted
+            {result.correct} correct · {result.wrong} wrong · {result.unattempted} unattempted · Time {formatTime(finalSpentSec)}
           </Text>
+          {addedMistakesCount > 0 ? (
+            <Text style={styles.srsSyncNote}>
+              {addedMistakesCount} wrong GA/English question{addedMistakesCount === 1 ? '' : 's'} added to SRS Mistakes
+            </Text>
+          ) : null}
           <View style={styles.scoreStatsRow}>
             <View style={styles.scoreStat}>
               <Text style={[styles.scoreStatValue, { color: theme.success }]}>{result.correct}</Text>
@@ -331,7 +418,10 @@ export function ExamPlayer({
           {sectionStats.map((s, i) => (
             <View key={i} style={styles.sectionRow}>
               <Text style={styles.sectionRowName} numberOfLines={2}>{s.name}</Text>
-              <Text style={styles.sectionRowScore}>{s.score.score} / {s.score.maxScore}</Text>
+              <Text style={styles.sectionRowScore}>
+                {s.score.score} / {s.score.maxScore}
+                {s.avgSecPerQ > 0 ? `  ·  ${s.avgSecPerQ}s/Q` : ''}
+              </Text>
             </View>
           ))}
         </View>
@@ -395,17 +485,24 @@ export function ExamPlayer({
               }
               return items.map(({ f, i, userAns }) => {
                 const q = f.q;
+                const qSec = Math.round((finalQuestionTimesMs[i] ?? 0) / 1000);
+                const slow = qSec >= 90;
                 return (
                   <View key={i} style={styles.reviewCard}>
-                    <Text style={styles.reviewMeta}>
-                      Q{i + 1} · {f.sectionName}
-                    </Text>
+                    <View style={styles.reviewMetaRow}>
+                      <Text style={styles.reviewMeta}>
+                        Q{i + 1} · {f.sectionName}
+                      </Text>
+                      <Text style={[styles.reviewTimeBadge, slow && styles.reviewTimeSlow]}>
+                        {formatTime(qSec)}
+                      </Text>
+                    </View>
                     {q.passage ? (
                       <View style={styles.reviewPassage}>
-                        <Text style={styles.reviewPassageText} numberOfLines={6}>{q.passage}</Text>
+                        <Text style={[styles.reviewPassageText, { fontSize: fs(12), lineHeight: fs(18) }]} numberOfLines={6}>{q.passage}</Text>
                       </View>
                     ) : null}
-                    <Text style={styles.reviewQuestion}>{q.q}</Text>
+                    <Text style={[styles.reviewQuestion, { fontSize: fs(14), lineHeight: fs(21) }]}>{q.q}</Text>
                     {q.options.map((opt, oi) => {
                       const isCorrect = oi === q.answer;
                       const isUserWrong = userAns === oi && oi !== q.answer;
@@ -421,6 +518,7 @@ export function ExamPlayer({
                           <Text
                             style={[
                               styles.reviewOptionText,
+                              { fontSize: fs(13), lineHeight: fs(19) },
                               isCorrect && styles.reviewOptionTextCorrect,
                               isUserWrong && styles.reviewOptionTextWrong,
                             ]}
@@ -434,7 +532,7 @@ export function ExamPlayer({
                     {userAns === null ? (
                       <Text style={styles.reviewSkipped}>Not attempted</Text>
                     ) : null}
-                    {q.explain ? <Text style={styles.reviewExplain}>{q.explain}</Text> : null}
+                    {q.explain ? <Text style={[styles.reviewExplain, { fontSize: fs(12), lineHeight: fs(18) }]}>{q.explain}</Text> : null}
                   </View>
                 );
               });
@@ -458,13 +556,20 @@ export function ExamPlayer({
       <View style={styles.topBar}>
         <View style={styles.topRow}>
           <Text style={styles.sectionName} numberOfLines={1}>{current.sectionName}</Text>
-          <View style={[styles.timerPill, lowTime && styles.timerPillLow]}>
-            <Ionicons name="timer-outline" size={15} color={lowTime ? theme.danger : theme.primary} />
-            <Text style={[styles.timerText, lowTime && styles.timerTextLow]}>{formatTime(remaining)}</Text>
+          <View style={styles.timersWrap}>
+            <View style={styles.qTimerPill}>
+              <Text style={styles.qTimerText}>Q {formatTime(qElapsedSec)}</Text>
+            </View>
+            <View style={[styles.timerPill, lowTime && styles.timerPillLow]}>
+              <Ionicons name="timer-outline" size={15} color={lowTime ? theme.danger : theme.primary} />
+              <Text style={[styles.timerText, lowTime && styles.timerTextLow]}>{formatTime(remaining)}</Text>
+            </View>
           </View>
         </View>
         <View style={styles.topSubRow}>
-          <Text style={styles.counter}>Question {safeIdx + 1} of {total}</Text>
+          <Text style={styles.counter}>
+            Q{safeIdx + 1}/{total} · Elapsed {formatTime(elapsed)}
+          </Text>
           <Text style={styles.answeredText}>
             {answeredCount} answered{markedCount > 0 ? ` · ${markedCount} marked` : ''}
           </Text>
@@ -477,7 +582,7 @@ export function ExamPlayer({
                 <TouchableOpacity
                   key={sec.id}
                   style={[styles.sectionTab, active && styles.sectionTabActive]}
-                  onPress={() => setIdx(sec.startIdx)}
+                  onPress={() => goToQuestion(sec.startIdx)}
                 >
                   <Text style={[styles.sectionTabText, active && styles.sectionTabTextActive]} numberOfLines={1}>
                     {sec.name}
@@ -501,7 +606,7 @@ export function ExamPlayer({
                   isMarked && styles.paletteChipMarked,
                   isCurrent && styles.paletteChipCurrent,
                 ]}
-                onPress={() => setIdx(i)}
+                onPress={() => goToQuestion(i)}
               >
                 <Text
                   style={[
@@ -524,13 +629,13 @@ export function ExamPlayer({
         {current.q.passage ? (
           <View style={styles.passageBox}>
             <Text style={styles.passageLabel}>Passage</Text>
-            <Text style={styles.passageText}>{current.q.passage}</Text>
+            <Text style={[styles.passageText, { fontSize: fs(14), lineHeight: fs(21) }]}>{current.q.passage}</Text>
           </View>
         ) : null}
         <Text style={styles.questionNumber}>
           Q{safeIdx + 1} · {current.sectionName}
         </Text>
-        <Text style={styles.questionText}>{current.q.q}</Text>
+        <Text style={[styles.questionText, { fontSize: fs(16), lineHeight: fs(24) }]}>{current.q.q}</Text>
         <View style={styles.options}>
           {current.q.options.map((opt, i) => {
             const selected = userAnswer === i;
@@ -546,7 +651,7 @@ export function ExamPlayer({
                     {String.fromCharCode(65 + i)}
                   </Text>
                 </View>
-                <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{opt}</Text>
+                <Text style={[styles.optionText, { fontSize: fs(15), lineHeight: fs(21) }, selected && styles.optionTextSelected]}>{opt}</Text>
               </TouchableOpacity>
             );
           })}
@@ -575,7 +680,7 @@ export function ExamPlayer({
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.navBtn, safeIdx === 0 && styles.navBtnDisabled]}
-          onPress={() => setIdx(Math.max(0, safeIdx - 1))}
+          onPress={() => goToQuestion(safeIdx - 1)}
           disabled={safeIdx === 0}
         >
           <Ionicons name="chevron-back" size={20} color={safeIdx === 0 ? theme.textMuted : theme.text} />
@@ -585,7 +690,7 @@ export function ExamPlayer({
             <Text style={styles.submitBtnText}>Submit Test</Text>
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity style={styles.submitBtn} onPress={() => setIdx(Math.min(total - 1, safeIdx + 1))}>
+          <TouchableOpacity style={styles.submitBtn} onPress={() => goToQuestion(safeIdx + 1)}>
             <Text style={styles.submitBtnText}>Next</Text>
           </TouchableOpacity>
         )}
@@ -603,6 +708,9 @@ const createStyles = (t: AppTheme) => ({
   topBar: { backgroundColor: t.card, borderBottomWidth: 1, borderBottomColor: t.border, paddingTop: 10, paddingBottom: 8 },
   topRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, paddingHorizontal: 16 },
   sectionName: { flex: 1, fontSize: 15, fontWeight: '700' as const, color: t.text, marginRight: 10 },
+  timersWrap: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
+  qTimerPill: { backgroundColor: t.elevated, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: t.border },
+  qTimerText: { fontSize: 12, fontWeight: '700' as const, color: t.textSub, fontVariant: ['tabular-nums' as const] },
   timerPill: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, backgroundColor: t.primarySoft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 14 },
   timerPillLow: { backgroundColor: t.dangerSoft },
   timerText: { fontSize: 14, fontWeight: '700' as const, color: t.primary, fontVariant: ['tabular-nums' as const] },
@@ -664,6 +772,7 @@ const createStyles = (t: AppTheme) => ({
   scoreStatValue: { fontSize: 20, fontWeight: '800' as const },
   scoreStatLabel: { fontSize: 11, color: t.textSub, marginTop: 2, textAlign: 'center' as const },
   resultNote: { fontSize: 12, color: '#fde68a', marginTop: 12, textAlign: 'center' as const },
+  srsSyncNote: { fontSize: 12, color: '#e0f2fe', marginTop: 8, fontWeight: '600' as const },
   sectionCard: { backgroundColor: t.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: t.border, marginBottom: 16 },
   cardTitle: { fontSize: 15, fontWeight: '700' as const, color: t.text, marginBottom: 10 },
   sectionRow: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, paddingVertical: 6, borderTopWidth: 1, borderTopColor: t.borderSubtle },
@@ -683,7 +792,10 @@ const createStyles = (t: AppTheme) => ({
   reviewFilterTextActive: { color: t.primary, fontWeight: '700' as const },
   reviewEmpty: { textAlign: 'center' as const, color: t.textMuted, fontSize: 13, paddingVertical: 24 },
   reviewCard: { backgroundColor: t.card, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: t.border, marginBottom: 12 },
-  reviewMeta: { fontSize: 11, fontWeight: '700' as const, color: t.primary, marginBottom: 6 },
+  reviewMetaRow: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, marginBottom: 6 },
+  reviewMeta: { fontSize: 11, fontWeight: '700' as const, color: t.primary },
+  reviewTimeBadge: { fontSize: 11, fontWeight: '700' as const, color: t.textSub, backgroundColor: t.elevated, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, fontVariant: ['tabular-nums' as const] },
+  reviewTimeSlow: { color: t.warning, backgroundColor: t.warningSoft },
   reviewPassage: { backgroundColor: t.bg, borderRadius: 8, padding: 8, marginBottom: 8 },
   reviewPassageText: { fontSize: 12, color: t.textSub, lineHeight: 18 },
   reviewQuestion: { fontSize: 14, fontWeight: '600' as const, color: t.text, lineHeight: 21, marginBottom: 8 },

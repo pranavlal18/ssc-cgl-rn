@@ -10,6 +10,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   CBAT_BATTERIES,
   CbatBatteryId,
+  CbatDrillMode,
   estimateCbatTScore,
   generateCbatDrill,
 } from '../../../lib/cbat';
@@ -18,12 +19,14 @@ import { formatTime, param } from '../../../lib/utils';
 import { useAppStore } from '../../../store/useAppStore';
 
 export default function CbatPlayScreen() {
-  const params = useLocalSearchParams<{ batteryId?: string }>();
+  const params = useLocalSearchParams<{ batteryId?: string; mode?: string }>();
   const rawId = param(params.batteryId);
+  const mode: CbatDrillMode = param(params.mode) === 'full' ? 'full' : 'sprint';
   const battery = useMemo(
     () => CBAT_BATTERIES.find(b => b.id === rawId) ?? CBAT_BATTERIES[0],
     [rawId]
   );
+  const timeLimitSec = mode === 'full' ? battery.fullTimeLimitSec : battery.timeLimitSec;
 
   const router = useRouter();
   const recordCbatResult = useAppStore(s => s.recordCbatResult);
@@ -32,8 +35,8 @@ export default function CbatPlayScreen() {
 
   const [runKey, setRunKey] = useState(() => Date.now());
   const questions = useMemo(
-    () => generateCbatDrill(battery.id as CbatBatteryId, runKey),
-    [battery.id, runKey]
+    () => generateCbatDrill(battery.id as CbatBatteryId, runKey, mode),
+    [battery.id, runKey, mode]
   );
   const total = questions.length;
 
@@ -58,7 +61,7 @@ export default function CbatPlayScreen() {
   }, [finished]);
 
   const elapsedSec = Math.max(0, Math.floor((nowMs - startedAt) / 1000));
-  const remainingSec = Math.max(0, battery.timeLimitSec - elapsedSec);
+  const remainingSec = Math.max(0, timeLimitSec - elapsedSec);
 
   const finishDrill = useCallback(
     (finalAnswers: (number | null)[]) => {
@@ -74,7 +77,7 @@ export default function CbatPlayScreen() {
         }
       }
       const totalMs = Math.max(1000, Date.now() - startedAt);
-      const avgTimeMs = attempted > 0 ? Math.round(totalMs / attempted) : battery.timeLimitSec * 1000;
+      const avgTimeMs = attempted > 0 ? Math.round(totalMs / attempted) : timeLimitSec * 1000;
       const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
       const tScore = estimateCbatTScore(accuracy, avgTimeMs, battery.targetMsPerQ);
       const passed = tScore >= 42;
@@ -93,7 +96,7 @@ export default function CbatPlayScreen() {
       setFinalStats({ correct, accuracy, avgTimeMs, tScore, passed });
       setFinished(true);
     },
-    [questions, startedAt, total, battery, recordCbatResult]
+    [questions, startedAt, total, battery, recordCbatResult, timeLimitSec]
   );
 
   useEffect(() => {
@@ -186,10 +189,10 @@ export default function CbatPlayScreen() {
 
   return (
     <View style={styles.container}>
-      <Stack.Screen options={{ title: battery.shortTitle }} />
+      <Stack.Screen options={{ title: `${battery.shortTitle}${mode === 'full' ? ' · Real Exam' : ''}` }} />
       <View style={styles.topBar}>
         <Text style={styles.progressText}>
-          Item {safeIdx + 1} / {total}
+          Item {safeIdx + 1} / {total}{mode === 'full' ? ' · FULL' : ''}
         </Text>
         <View style={[styles.timerPill, lowTime && styles.timerPillLow]}>
           <Ionicons name="timer-outline" size={15} color={lowTime ? theme.danger : theme.primary} />

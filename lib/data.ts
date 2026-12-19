@@ -7,6 +7,8 @@ export interface Question {
   explain: string;
   passage?: string | null;
   passageGroup?: string | null;
+  /** Optional bank qid (`topicId|chapterId|qIndex`) attached to mock pool questions for SRS review. */
+  qid?: string;
 }
 
 interface RawQuestionRow {
@@ -756,13 +758,23 @@ export function pickMockPoolQuestions(
   }
   const uniqueIds = Array.from(new Set(targetIds));
   const placeholders = uniqueIds.map(() => '?').join(',');
-  const rows = db.getAllSync<RawQuestionRow & { id: number }>(
-    `SELECT id, q, options_json, answer, explain, passage, passage_group FROM ${table} WHERE id IN (${placeholders})`,
-    uniqueIds
-  );
+  const selectSql =
+    table === 'bank_questions'
+      ? `SELECT q.id, c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+         FROM bank_questions q
+         JOIN bank_chapters c ON c.rowid = q.chapter_pk
+         WHERE q.id IN (${placeholders})`
+      : `SELECT id, q, options_json, answer, explain, passage, passage_group FROM ${table} WHERE id IN (${placeholders})`;
+  const rows = db.getAllSync<
+    RawQuestionRow & { id: number; topic_id?: string; chapter_id?: string; q_idx?: number }
+  >(selectSql, uniqueIds);
   const byId = new Map<number, Question>();
   for (const r of rows) {
-    byId.set(r.id, rowToQuestion(r));
+    const q = rowToQuestion(r);
+    if (table === 'bank_questions' && r.topic_id && r.chapter_id && typeof r.q_idx === 'number') {
+      q.qid = makeQid(r.topic_id, r.chapter_id, r.q_idx);
+    }
+    byId.set(r.id, q);
   }
   const out: Question[] = [];
   for (const id of targetIds) {

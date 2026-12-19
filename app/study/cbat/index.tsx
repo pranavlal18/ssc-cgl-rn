@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { CBAT_BATTERIES, summarizeCbatReadiness } from '../../../lib/cbat';
+import { CBAT_BATTERIES, CbatDrillMode, summarizeCbatReadiness } from '../../../lib/cbat';
 import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { useAppStore } from '../../../store/useAppStore';
 
@@ -19,6 +19,7 @@ export default function CbatHubScreen() {
   const examHistory = useAppStore(s => s.examHistory);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const [mode, setMode] = useState<CbatDrillMode>('sprint');
 
   const summary = useMemo(
     () => summarizeCbatReadiness(cbatHistory, examHistory),
@@ -69,16 +70,44 @@ export default function CbatHubScreen() {
         </Text>
       </View>
 
+      <View style={styles.modeRow}>
+        {(
+          [
+            { id: 'sprint', label: 'Short Drill (10–15 Q)' },
+            { id: 'full', label: 'Real Exam Length (25–40 Q)' },
+          ] as { id: CbatDrillMode; label: string }[]
+        ).map(opt => {
+          const active = mode === opt.id;
+          return (
+            <TouchableOpacity
+              key={opt.id}
+              style={[styles.modeBtn, active && styles.modeBtnActive]}
+              onPress={() => setMode(opt.id)}
+            >
+              <Text style={[styles.modeBtnText, active && styles.modeBtnTextActive]}>
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
       <Text style={styles.sectionTitle}>5 Test Batteries</Text>
       <View style={styles.list}>
         {CBAT_BATTERIES.map(b => {
           const latest = summary.latestByBattery[b.id];
+          const itemCount = mode === 'full' ? b.fullQuestionCount : b.questionCount;
+          const timeSec = mode === 'full' ? b.fullTimeLimitSec : b.timeLimitSec;
+          const timeLabel =
+            timeSec >= 60 && timeSec % 60 === 0
+              ? `${timeSec / 60} min`
+              : `${Math.round(timeSec)}s`;
           return (
             <TouchableOpacity
               key={b.id}
               style={styles.card}
               onPress={() =>
-                router.push({ pathname: '/study/cbat/play', params: { batteryId: b.id } })
+                router.push({ pathname: '/study/cbat/play', params: { batteryId: b.id, mode } })
               }
               activeOpacity={0.8}
             >
@@ -108,7 +137,7 @@ export default function CbatHubScreen() {
                 </View>
                 <Text style={styles.cardSub}>{b.subtitle}</Text>
                 <Text style={styles.cardMeta}>
-                  {b.questionCount} items · {Math.round(b.timeLimitSec)}s timer
+                  {itemCount} items · {timeLabel} timer
                   {latest ? ` · Last: ${latest.accuracy}% (${(latest.avgTimeMs / 1000).toFixed(1)}s/Q)` : ''}
                 </Text>
               </View>
@@ -136,6 +165,11 @@ const createStyles = (t: AppTheme) => ({
   metricLabel: { fontSize: 11, color: '#e0f2fe', marginTop: 2 },
   ruleBox: { flexDirection: 'row' as const, gap: 8, backgroundColor: t.primarySoft, borderRadius: 10, borderWidth: 1, borderColor: t.primaryBorder, padding: 10, marginBottom: 18, alignItems: 'flex-start' as const },
   ruleText: { flex: 1, fontSize: 12, color: t.primaryText, lineHeight: 17 },
+  modeRow: { flexDirection: 'row' as const, gap: 8, marginBottom: 16 },
+  modeBtn: { flex: 1, alignItems: 'center' as const, paddingVertical: 9, borderRadius: 10, backgroundColor: t.card, borderWidth: 1, borderColor: t.border },
+  modeBtnActive: { backgroundColor: '#0369a1', borderColor: '#0369a1' },
+  modeBtnText: { fontSize: 12, fontWeight: '700' as const, color: t.textSub },
+  modeBtnTextActive: { color: '#fff' },
   sectionTitle: { fontSize: 17, fontWeight: '700' as const, color: t.text, marginBottom: 10 },
   list: { gap: 10 },
   card: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.border, padding: 14 },

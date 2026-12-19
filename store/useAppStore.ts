@@ -50,12 +50,22 @@ export function isMistakeDue(entry: MistakeEntry, now = Date.now()): boolean {
   return base + 86_400_000 <= now;
 }
 
+export type FontScaleMode = 'compact' | 'normal' | 'large';
+
+export function fontScaleMultiplier(mode: FontScaleMode | undefined): number {
+  if (mode === 'compact') return 0.9;
+  if (mode === 'large') return 1.15;
+  return 1;
+}
+
 export interface MockDraft {
   mockId: string;
   title: string;
   sections: ExamSection[];
   answers: (number | null)[];
   marked: boolean[];
+  /** Cumulative milliseconds spent viewing each flattened question index. */
+  questionTimesMs?: number[];
   idx: number;
   startedAt: number;
   durationSec: number;
@@ -109,6 +119,7 @@ export type CbatResultInput = Omit<CbatHistoryEntry, 'id' | 'at'> & { at?: numbe
 
 interface AppState {
   darkMode: boolean;
+  fontScale: FontScaleMode;
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
   bookmarks: string[];
@@ -132,12 +143,14 @@ interface AppState {
   focusDone: FocusDoneMap;
 
   toggleDarkMode: () => void;
+  setFontScale: (mode: FontScaleMode) => void;
   toggleShuffleQuestions: () => void;
   toggleShuffleOptions: () => void;
   toggleBookmark: (qid: string) => void;
   removeBookmark: (qid: string) => void;
   toggleCaBookmark: (cardKey: string) => void;
   recordMistake: (qid: string) => void;
+  recordMistakes: (qids: string[]) => void;
   removeMistake: (qid: string) => void;
   removeMistakes: (qids: string[]) => void;
   saveMockDraft: (draft: MockDraft) => void;
@@ -261,8 +274,11 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean) {
   }
   const rawStreak = typeof p.streak === 'number' && Number.isFinite(p.streak) ? Math.floor(p.streak) : 0;
   const rawCoins = typeof p.coins === 'number' && Number.isFinite(p.coins) ? Math.floor(p.coins) : 0;
+  const rawFontScale: FontScaleMode =
+    p.fontScale === 'compact' || p.fontScale === 'large' ? p.fontScale : 'normal';
   return {
     darkMode: typeof p.darkMode === 'boolean' ? p.darkMode : fallbackDarkMode,
+    fontScale: rawFontScale,
     shuffleQuestions: typeof p.shuffleQuestions === 'boolean' ? p.shuffleQuestions : true,
     shuffleOptions: typeof p.shuffleOptions === 'boolean' ? p.shuffleOptions : true,
     bookmarks,
@@ -308,6 +324,7 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       darkMode: false,
+      fontScale: 'normal',
       shuffleQuestions: true,
       shuffleOptions: true,
       bookmarks: [],
@@ -328,6 +345,7 @@ export const useAppStore = create<AppState>()(
       focusDone: {},
 
       toggleDarkMode: () => set(s => ({ darkMode: !s.darkMode })),
+      setFontScale: (mode) => set({ fontScale: mode }),
       toggleShuffleQuestions: () => set(s => ({ shuffleQuestions: !s.shuffleQuestions })),
       toggleShuffleOptions: () => set(s => ({ shuffleOptions: !s.shuffleOptions })),
 
@@ -371,6 +389,28 @@ export const useAppStore = create<AppState>()(
               },
             },
           };
+        }),
+
+      recordMistakes: (qids) =>
+        set(s => {
+          if (qids.length === 0) return s;
+          const now = Date.now();
+          const seen = new Set<string>();
+          let next: Record<string, MistakeEntry> | null = null;
+          for (const qid of qids) {
+            if (typeof qid !== 'string' || !qid.includes('|') || qid.length > 160 || seen.has(qid)) continue;
+            seen.add(qid);
+            if (!next) next = { ...s.mistakes };
+            if (Object.keys(next).length >= MAX_SAVED_KEYS && !next[qid]) continue;
+            next[qid] = {
+              count: (next[qid]?.count ?? 0) + 1,
+              lastWrong: now,
+              intervalDays: 1,
+              nextReviewAt: now + 86_400_000,
+              reps: 0,
+            };
+          }
+          return next ? { mistakes: next } : s;
         }),
 
       removeMistake: (qid) =>
@@ -797,6 +837,7 @@ export const useAppStore = create<AppState>()(
             exportedAt: new Date().toISOString(),
             data: {
               darkMode: s.darkMode,
+              fontScale: s.fontScale,
               shuffleQuestions: s.shuffleQuestions,
               shuffleOptions: s.shuffleOptions,
               bookmarks: s.bookmarks.filter(x => typeof x === 'string'),
@@ -839,6 +880,7 @@ export const useAppStore = create<AppState>()(
             return { ok: false, error: 'Backup JSON must be an object exported from SSC Mock.' };
           }
           const knownKeys = [
+            'fontScale',
             'bookmarks',
             'caBookmarks',
             'mistakes',
@@ -877,6 +919,7 @@ export const useAppStore = create<AppState>()(
       })),
       partialize: (s) => ({
         darkMode: s.darkMode,
+        fontScale: s.fontScale,
         shuffleQuestions: s.shuffleQuestions,
         shuffleOptions: s.shuffleOptions,
         bookmarks: s.bookmarks.filter(x => typeof x === 'string'),
