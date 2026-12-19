@@ -2,7 +2,8 @@ name: Update Current Affairs
 
 on:
   schedule:
-    - cron: '30 0 * * *'  # Daily at 00:30 UTC = 06:00 IST
+    - cron: '17 1 * * *'   # Daily morning at 01:17 UTC = 06:47 IST
+    - cron: '17 13 * * *'  # Daily evening at 13:17 UTC = 18:47 IST
   workflow_dispatch:      # Manual trigger
 
 permissions:
