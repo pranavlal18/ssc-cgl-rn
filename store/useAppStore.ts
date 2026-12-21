@@ -36,6 +36,7 @@ import {
   removeItemFromDayLog,
   sanitizeStudyLog,
   sanitizeStudyRecords,
+  undoStudyMark,
 } from '../lib/study';
 import type { StudyLog, StudyRecord } from '../lib/study';
 
@@ -198,6 +199,8 @@ interface AppState {
   markStudyRevised: (key: string) => void;
   /** Remove a chapter's record and today's log entry for it (long-press reset). */
   resetStudyItem: (key: string) => void;
+  /** Undo today's mark for a chapter, restoring the record it replaced. */
+  undoStudyToday: (key: string, todayISO?: string) => void;
   /** Serialize persisted progress for local JSON backup. */
   exportProgressJson: () => string;
   /** Validate and restore progress from a JSON backup string. */
@@ -882,7 +885,12 @@ export const useAppStore = create<AppState>()(
           if (loggedToday(s.studyLog, today, key)) return s;
           return {
             studyRecords: { ...s.studyRecords, [key]: markStudied(today) },
-            studyLog: appendStudyLog(s.studyLog, today, { key, kind: 'study', at: Date.now() }),
+            studyLog: appendStudyLog(s.studyLog, today, {
+              key,
+              kind: 'study',
+              at: Date.now(),
+              prevRecord: null,
+            }),
           };
         }),
 
@@ -895,7 +903,12 @@ export const useAppStore = create<AppState>()(
           if (loggedToday(s.studyLog, today, key)) return s;
           return {
             studyRecords: { ...s.studyRecords, [key]: markRevised(record, today) },
-            studyLog: appendStudyLog(s.studyLog, today, { key, kind: 'revise', at: Date.now() }),
+            studyLog: appendStudyLog(s.studyLog, today, {
+              key,
+              kind: 'revise',
+              at: Date.now(),
+              prevRecord: record,
+            }),
           };
         }),
 
@@ -908,6 +921,14 @@ export const useAppStore = create<AppState>()(
             studyRecords,
             studyLog: removeItemFromDayLog(s.studyLog, getTodayISO(), key),
           };
+        }),
+
+      undoStudyToday: (key, todayISO) =>
+        set(s => {
+          const today = todayISO ?? getTodayISO();
+          const result = undoStudyMark(s.studyRecords, s.studyLog, today, key);
+          if (!result.undone) return s;
+          return { studyRecords: result.records, studyLog: result.log };
         }),
 
       exportProgressJson: () => {
