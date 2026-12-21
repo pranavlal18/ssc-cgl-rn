@@ -6,6 +6,7 @@ import {
   getChapterQuestionCount,
   getTopic,
 } from './data';
+import { DAILY_MINUTES_MAX, DAILY_MINUTES_MIN } from './limits';
 
 // ---------------------------------------------------------------------------
 // Persisted progress types (Phase 2)
@@ -360,7 +361,7 @@ export function sanitizeExamProfile(raw: unknown): ExamProfile {
   );
   return {
     examDate: isValidISODate(x.examDate) ? x.examDate : null,
-    dailyMinutes: Math.round(clamp(plainNumber(x.dailyMinutes, DEFAULT_EXAM_PROFILE.dailyMinutes), 10, 240)),
+    dailyMinutes: Math.round(clamp(plainNumber(x.dailyMinutes, DEFAULT_EXAM_PROFILE.dailyMinutes), DAILY_MINUTES_MIN, DAILY_MINUTES_MAX)),
     targetScore: sscTarget,
     sscTarget,
     rrbCbt1Target,

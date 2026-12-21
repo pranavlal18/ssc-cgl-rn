@@ -1,20 +1,29 @@
-import React, { useMemo, useState } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-} from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useAppStore } from '../../store/useAppStore';
-import { isValidISODate, rankWeakChapters, rankWeakSections } from '../../lib/stats';
-import { formatMinutesLabel, getTodayFocus } from '../../lib/strategy';
+import { isValidISODate, rankWeakChapters } from '../../lib/stats';
+import { daysUntil, formatMinutesLabel } from '../../lib/strategy';
 import { getTodayISO } from '../../lib/utils';
+import { DATA } from '../../lib/data';
+import {
+  getDailyPlan,
+  getStudyCatalog,
+  getStudyCoverage,
+  loggedToday,
+  type DailyPlanResult,
+} from '../../lib/study';
+import { DAILY_MINUTES_MAX, DAILY_MINUTES_MIN } from '../../lib/limits';
+import { StudyChapterPicker } from '../../components/StudyChapterPicker';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 
-type IoniconName = keyof typeof Ionicons.glyphMap;
+const MINUTES_PRESETS = [15, 30, 45, 60, 90, 120, 240, 480, 720];
+
+function pct(n: number, total: number): `${number}%` {
+  const v = total > 0 ? Math.max(0, Math.min(100, Math.round((n / total) * 100))) : 0;
+  return `${v}%`;
+}
 
 function addDaysISO(days: number): string {
   const d = new Date();
@@ -27,43 +36,98 @@ function addDaysISO(days: number): string {
 
 export default function FocusScreen() {
   const router = useRouter();
-  const chapterStats = useAppStore(s => s.chapterStats);
-  const mistakes = useAppStore(s => s.mistakes);
-  const examHistory = useAppStore(s => s.examHistory);
-  const examProfile = useAppStore(s => s.examProfile);
-  const focusDone = useAppStore(s => s.focusDone);
-  const dailyQuizDone = useAppStore(s => s.dailyQuizDone);
-  const setExamProfile = useAppStore(s => s.setExamProfile);
-  const toggleFocusTask = useAppStore(s => s.toggleFocusTask);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  const today = getTodayISO();
+  const chapterStats = useAppStore(s => s.chapterStats);
+  const mistakes = useAppStore(s => s.mistakes);
+  const examProfile = useAppStore(s => s.examProfile);
+  const studyRecords = useAppStore(s => s.studyRecords);
+  const studyLog = useAppStore(s => s.studyLog);
+  const markStudyStudied = useAppStore(s => s.markStudyStudied);
+  const markStudyRevised = useAppStore(s => s.markStudyRevised);
+  const undoStudyToday = useAppStore(s => s.undoStudyToday);
+  const setExamProfile = useAppStore(s => s.setExamProfile);
+
+  const [tick, setTick] = useState(0);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [dateText, setDateText] = useState(examProfile.examDate ?? '');
 
-  const weakChapters = useMemo(
-    () => rankWeakChapters({ chapterStats, mistakes }, 10),
-    [chapterStats, mistakes]
+  // Refresh date-sensitive data whenever the screen regains focus.
+  useFocusEffect(
+    useCallback(() => {
+      setTick(t => t + 1);
+    }, [])
   );
-  const weakSections = useMemo(() => rankWeakSections(examHistory, 5), [examHistory]);
-  const mistakesCount = useMemo(() => Object.keys(mistakes).length, [mistakes]);
 
-  const focus = useMemo(
+  const today = getTodayISO();
+  const activeExam = examProfile.activeExam;
+
+  const catalog = useMemo(
     () =>
-      getTodayFocus({
-        dateISO: today,
-        profile: { ...examProfile, examDate: examProfile.examDate },
-        weakChapters,
-        weakSections,
-        mistakesCount,
-        dailyQuizDoneToday: dailyQuizDone === today,
-      }),
-    [today, examProfile, weakChapters, weakSections, mistakesCount, dailyQuizDone]
+      getStudyCatalog(
+        { bankTopics: DATA.bank.topics, aptSubjects: DATA.aptitude.subjects },
+        activeExam
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tick rebuilds after content hydration
+    [activeExam, tick]
   );
 
-  const doneIds = focusDone[today] ?? [];
-  const doneCount = focus.tasks.filter(t => doneIds.includes(t.id)).length;
-  const allDone = doneCount >= focus.tasks.length;
+  const coverage = useMemo(
+    () => getStudyCoverage(catalog, studyRecords),
+    [catalog, studyRecords]
+  );
+
+  const weakChapters = useMemo(() => {
+    const ranked = rankWeakChapters({ chapterStats, mistakes }, 10);
+    return activeExam === 'rrb_ntpc_sm'
+      ? ranked.filter(c => c.topicId !== 'english')
+      : ranked;
+  }, [chapterStats, mistakes, activeExam]);
+
+  const hasCatalog = catalog.chapters.length > 0;
+  const snapshotKey = `${today}|${activeExam}|${examProfile.dailyMinutes}|${hasCatalog}|${refreshNonce}`;
+  const buildSnapshot = (): { key: string; plan: DailyPlanResult } => ({
+    key: snapshotKey,
+    plan: getDailyPlan(
+      {
+        todayISO: today,
+        records: studyRecords,
+        log: studyLog,
+        catalog,
+        weakChapters,
+        roll: refreshNonce,
+      },
+      examProfile.dailyMinutes
+    ),
+  });
+  // Snapshot by key so marking/undoing never reshuffles the cards in place.
+  const [snapshot, setSnapshot] = useState(buildSnapshot);
+  if (snapshot.key !== snapshotKey) setSnapshot(buildSnapshot());
+  const planResult = snapshot.plan;
+  const doneInPlan = planResult.items.filter(i =>
+    loggedToday(studyLog, today, i.suggestion.key)
+  ).length;
+
+  const daysLeft = daysUntil(examProfile.examDate, today);
+  let countdownHeadline = 'Set your exam date';
+  let countdownSub = `Add your ${activeExam === 'rrb_ntpc_sm' ? 'RRB NTPC' : 'target'} exam date to get a countdown and a day plan.`;
+  let countdownUrgent = false;
+  if (daysLeft !== null) {
+    if (daysLeft < 0) {
+      countdownHeadline = 'Exam date has passed';
+      countdownSub = 'Update your exam date in the plan below.';
+    } else if (daysLeft === 0) {
+      countdownHeadline = 'Exam day is today';
+      countdownSub = 'Stay calm, revise your mistakes and shortcuts.';
+      countdownUrgent = true;
+    } else {
+      countdownHeadline = `${daysLeft} day${daysLeft === 1 ? '' : 's'} to go`;
+      countdownSub = `Exam on ${examProfile.examDate} · study ${formatMinutesLabel(examProfile.dailyMinutes)} a day`;
+      countdownUrgent = daysLeft <= 14;
+    }
+  }
 
   const trimmedDate = dateText.trim();
   const dateInvalid = trimmedDate.length > 0 && !isValidISODate(trimmedDate);
@@ -94,40 +158,25 @@ export default function FocusScreen() {
 
   const stepMinutes = (delta: number) => {
     setExamProfile({
-      dailyMinutes: Math.max(10, Math.min(240, examProfile.dailyMinutes + delta)),
+      dailyMinutes: Math.max(
+        DAILY_MINUTES_MIN,
+        Math.min(DAILY_MINUTES_MAX, examProfile.dailyMinutes + delta)
+      ),
     });
   };
 
   const activeTarget =
-    examProfile.activeExam === 'rrb_ntpc_sm' ? examProfile.rrbCbt1Target : examProfile.sscTarget;
-  const activeTargetMax = examProfile.activeExam === 'rrb_ntpc_sm' ? 100 : 200;
+    activeExam === 'rrb_ntpc_sm' ? examProfile.rrbCbt1Target : examProfile.sscTarget;
+  const activeTargetMax = activeExam === 'rrb_ntpc_sm' ? 100 : 200;
 
   const stepTarget = (delta: number) => {
     const next = Math.max(0, Math.min(activeTargetMax, activeTarget + delta));
-    if (examProfile.activeExam === 'rrb_ntpc_sm') {
+    if (activeExam === 'rrb_ntpc_sm') {
       setExamProfile({ rrbCbt1Target: next });
     } else {
       setExamProfile({ sscTarget: next });
     }
   };
-
-  let countdownHeadline = 'Set your exam date';
-  let countdownSub = `Add your ${examProfile.activeExam === 'rrb_ntpc_sm' ? 'RRB NTPC' : 'target'} exam date to get a countdown and a day plan.`;
-  let countdownUrgent = false;
-  if (focus.daysLeft !== null) {
-    if (focus.examDatePassed) {
-      countdownHeadline = 'Exam date has passed';
-      countdownSub = 'Update your exam date in the plan below.';
-    } else if (focus.daysLeft === 0) {
-      countdownHeadline = 'Exam day is today';
-      countdownSub = 'Stay calm, revise your mistakes and shortcuts.';
-      countdownUrgent = true;
-    } else {
-      countdownHeadline = `${focus.daysLeft} day${focus.daysLeft === 1 ? '' : 's'} to go`;
-      countdownSub = `Exam on ${examProfile.examDate} · study ${formatMinutesLabel(examProfile.dailyMinutes)} a day`;
-      countdownUrgent = focus.daysLeft <= 14;
-    }
-  }
 
   return (
     <ScrollView
@@ -145,8 +194,228 @@ export default function FocusScreen() {
         </View>
       </View>
 
-      {/* Plan inputs */}
-      <View style={styles.planCard}>
+      {/* Coverage from the Study Tracker */}
+      <View style={styles.coverageCard}>
+        <Text style={styles.coverageTitle}>Your coverage</Text>
+        <View style={styles.coverageRow}>
+          <Text style={styles.coverageLabel}>Overall</Text>
+          <Text style={styles.coverageValue}>
+            {coverage.overall.studied}/{coverage.overall.total}
+            {coverage.overall.revised > 0 ? ` · ${coverage.overall.revised} revised` : ''}
+          </Text>
+        </View>
+        <View style={styles.track}>
+          <View
+            style={[
+              styles.fillStudied,
+              {
+                width: pct(coverage.overall.studied, coverage.overall.total),
+                backgroundColor: theme.primary + '55',
+              },
+            ]}
+          />
+          <View
+            style={[
+              styles.fillRevised,
+              {
+                width: pct(coverage.overall.revised, coverage.overall.total),
+                backgroundColor: theme.primary,
+              },
+            ]}
+          />
+        </View>
+        {coverage.byPriority.map(p => {
+          const color =
+            p.importance === 3 ? theme.warning : p.importance === 2 ? theme.primary : theme.textMuted;
+          const label = p.importance === 3 ? '★ High' : p.importance === 2 ? 'Medium' : 'Normal';
+          return (
+            <View key={p.importance}>
+              <View style={styles.coverageRow}>
+                <Text style={styles.coverageLabel}>{label}</Text>
+                <Text style={styles.coverageValue}>
+                  {p.studied}/{p.total}
+                  {p.revised > 0 ? ` · ${p.revised} revised` : ''}
+                </Text>
+              </View>
+              <View style={styles.track}>
+                <View
+                  style={[
+                    styles.fillStudied,
+                    { width: pct(p.studied, p.total), backgroundColor: color + '55' },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.fillRevised,
+                    { width: pct(p.revised, p.total), backgroundColor: color },
+                  ]}
+                />
+              </View>
+            </View>
+          );
+        })}
+        <View style={styles.subjectWrap}>
+          {coverage.bySubject.map(s => (
+            <View key={s.subjectId} style={styles.subjectItem}>
+              <View style={[styles.dot, { backgroundColor: s.color }]} />
+              <Text style={styles.subjectText}>
+                {s.label} {s.studied}/{s.total}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      {/* Today's plan */}
+      <View style={styles.sectionHeader}>
+        <View style={styles.sectionTitleWrap}>
+          <Text style={styles.sectionTitle}>
+            Today&apos;s plan · {formatMinutesLabel(examProfile.dailyMinutes)}
+          </Text>
+          {planResult.items.length > 0 &&
+            planResult.plannedMinutes < examProfile.dailyMinutes - 15 && (
+              <Text style={styles.sectionSub}>
+                {formatMinutesLabel(planResult.plannedMinutes)} planned
+              </Text>
+            )}
+        </View>
+        <TouchableOpacity
+          style={styles.iconBtn}
+          onPress={() => setRefreshNonce(n => n + 1)}
+          accessibilityLabel="Refresh plan"
+          activeOpacity={0.8}
+        >
+          <Ionicons name="refresh" size={15} color={theme.primary} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.pickBtn}
+          onPress={() => setPickerOpen(true)}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="add" size={15} color={theme.primary} />
+          <Text style={styles.pickBtnText}>Pick</Text>
+        </TouchableOpacity>
+      </View>
+
+      {planResult.items.length > 0 && (
+        <Text style={styles.planProgress}>
+          {doneInPlan}/{planResult.items.length} done
+        </Text>
+      )}
+
+      {planResult.items.map(({ suggestion: s, estMinutes }) => {
+        const isDone = loggedToday(studyLog, today, s.key);
+        const hasRecord = Boolean(studyRecords[s.key]);
+        return (
+          <View key={s.key} style={[styles.planCard, isDone && styles.planCardDone]}>
+            <View style={styles.planTop}>
+              <View style={[styles.subjectChip, { backgroundColor: s.subjectColor + '22' }]}>
+                <Text style={[styles.subjectChipText, { color: s.subjectColor }]}>
+                  {s.subjectLabel}
+                </Text>
+              </View>
+              {s.importance === 3 && (
+                <View style={styles.highChip}>
+                  <Ionicons name="star" size={9} color={theme.warning} />
+                  <Text style={styles.highChipText}>High</Text>
+                </View>
+              )}
+              <View style={{ flex: 1 }} />
+              <Text style={styles.planMinutes}>{estMinutes} min</Text>
+              {isDone ? (
+                <TouchableOpacity
+                  style={styles.doneBtn}
+                  onPress={() => undoStudyToday(s.key, today)}
+                  accessibilityLabel="Done today, tap to undo"
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.doneBtnText}>Done today ✓</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={hasRecord ? styles.reviseBtn : styles.studyBtn}
+                  onPress={() =>
+                    hasRecord ? markStudyRevised(s.key) : markStudyStudied(s.key)
+                  }
+                  activeOpacity={0.8}
+                >
+                  <Text style={hasRecord ? styles.reviseBtnText : styles.studyBtnText}>
+                    {hasRecord ? 'Revise' : 'Studied'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+            <TouchableOpacity
+              style={styles.planBody}
+              onPress={() => router.push(s.route as any)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.planName}>
+                {s.groupName} › {s.chapterName}
+              </Text>
+              <Text style={styles.planReason}>{s.reasonLabel}</Text>
+            </TouchableOpacity>
+          </View>
+        );
+      })}
+
+      {planResult.deferredDueCount > 0 && (
+        <Text style={styles.deferredNote}>
+          {planResult.deferredDueCount} more due revision
+          {planResult.deferredDueCount === 1 ? '' : 's'} waiting — tap Refresh or raise daily
+          time.
+        </Text>
+      )}
+
+      {!hasCatalog ? (
+        <Text style={styles.mutedNote}>Study catalogue is still loading…</Text>
+      ) : planResult.items.length === 0 ? (
+        <View style={styles.emptyPlan}>
+          <Text style={styles.emptyPlanText}>All caught up for today.</Text>
+          <TouchableOpacity onPress={() => setPickerOpen(true)} activeOpacity={0.8}>
+            <Text style={styles.linkText}>Pick a chapter →</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {/* Weak areas from quizzes */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Weak from quizzes</Text>
+        <TouchableOpacity
+          onPress={() => router.push('/improve/weak-areas' as any)}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.linkText}>See all →</Text>
+        </TouchableOpacity>
+      </View>
+      {weakChapters.length === 0 ? (
+        <Text style={styles.mutedNote}>Practise a few questions to see weak areas here.</Text>
+      ) : (
+        weakChapters.slice(0, 3).map(wc => (
+          <View key={wc.key} style={styles.weakRow}>
+            <View style={styles.weakMain}>
+              <Text style={styles.weakName} numberOfLines={1}>
+                {wc.chapterName}
+              </Text>
+              <Text style={styles.weakMeta}>
+                {wc.accuracy !== null
+                  ? `${wc.accuracy}% accuracy`
+                  : `${wc.mistakeCount} mistake${wc.mistakeCount === 1 ? '' : 's'} saved`}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.practiceBtn}
+              onPress={() => router.push(wc.route as any)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.practiceBtnText}>Practice</Text>
+            </TouchableOpacity>
+          </View>
+        ))
+      )}
+
+      {/* Exam plan */}
+      <View style={styles.planCardInput}>
         <View style={styles.planHeader}>
           <Ionicons name="options-outline" size={18} color={theme.primaryText} />
           <Text style={styles.planTitle}>Your exam plan</Text>
@@ -187,15 +456,16 @@ export default function FocusScreen() {
           </Text>
         )}
         <View style={styles.quickRow}>
-          <TouchableOpacity style={styles.quickChip} onPress={() => quickPick(30)} activeOpacity={0.8}>
-            <Text style={styles.quickChipText}>+30 days</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.quickChip} onPress={() => quickPick(60)} activeOpacity={0.8}>
-            <Text style={styles.quickChipText}>+60 days</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.quickChip} onPress={() => quickPick(90)} activeOpacity={0.8}>
-            <Text style={styles.quickChipText}>+90 days</Text>
-          </TouchableOpacity>
+          {[30, 60, 90].map(days => (
+            <TouchableOpacity
+              key={days}
+              style={styles.quickChip}
+              onPress={() => quickPick(days)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.quickChipText}>+{days} days</Text>
+            </TouchableOpacity>
+          ))}
           {examProfile.examDate ? (
             <TouchableOpacity
               style={[styles.quickChip, styles.quickChipClear]}
@@ -212,41 +482,74 @@ export default function FocusScreen() {
         <View style={styles.stepperRow}>
           <View style={styles.stepperLabelWrap}>
             <Text style={styles.fieldLabelInline}>Daily study time</Text>
-            <Text style={styles.stepperHint}>{formatMinutesLabel(examProfile.dailyMinutes)} per day</Text>
+            <Text style={styles.stepperHint}>
+              {formatMinutesLabel(examProfile.dailyMinutes)} per day
+            </Text>
           </View>
           <View style={styles.stepper}>
             <TouchableOpacity
               style={styles.stepBtn}
               onPress={() => stepMinutes(-15)}
-              disabled={examProfile.dailyMinutes <= 10}
+              disabled={examProfile.dailyMinutes <= DAILY_MINUTES_MIN}
               activeOpacity={0.7}
             >
               <Ionicons
                 name="remove"
                 size={18}
-                color={examProfile.dailyMinutes <= 10 ? theme.textMuted : theme.primaryText}
+                color={
+                  examProfile.dailyMinutes <= DAILY_MINUTES_MIN
+                    ? theme.textMuted
+                    : theme.primaryText
+                }
               />
             </TouchableOpacity>
             <Text style={styles.stepValue}>{examProfile.dailyMinutes}</Text>
             <TouchableOpacity
               style={styles.stepBtn}
               onPress={() => stepMinutes(15)}
-              disabled={examProfile.dailyMinutes >= 240}
+              disabled={examProfile.dailyMinutes >= DAILY_MINUTES_MAX}
               activeOpacity={0.7}
             >
               <Ionicons
                 name="add"
                 size={18}
-                color={examProfile.dailyMinutes >= 240 ? theme.textMuted : theme.primaryText}
+                color={
+                  examProfile.dailyMinutes >= DAILY_MINUTES_MAX
+                    ? theme.textMuted
+                    : theme.primaryText
+                }
               />
             </TouchableOpacity>
           </View>
         </View>
 
+        <View style={styles.presetRow}>
+          {MINUTES_PRESETS.map(v => (
+            <TouchableOpacity
+              key={v}
+              style={[
+                styles.presetChip,
+                examProfile.dailyMinutes === v && styles.presetChipActive,
+              ]}
+              onPress={() => setExamProfile({ dailyMinutes: v })}
+              activeOpacity={0.8}
+            >
+              <Text
+                style={[
+                  styles.presetChipText,
+                  examProfile.dailyMinutes === v && styles.presetChipTextActive,
+                ]}
+              >
+                {formatMinutesLabel(v)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
         <View style={styles.stepperRow}>
           <View style={styles.stepperLabelWrap}>
             <Text style={styles.fieldLabelInline}>
-              {examProfile.activeExam === 'rrb_ntpc_sm' ? 'RRB CBT-1 target' : 'Tier-I target score'}
+              {activeExam === 'rrb_ntpc_sm' ? 'RRB CBT-1 target' : 'Tier-I target score'}
             </Text>
             <Text style={styles.stepperHint}>
               {activeTarget} / {activeTargetMax}
@@ -282,83 +585,11 @@ export default function FocusScreen() {
         </View>
       </View>
 
-      {/* Today's tasks */}
-      <View style={styles.tasksHeader}>
-        <Text style={styles.tasksTitle}>Today’s Focus</Text>
-        <Text style={styles.tasksProgress}>
-          {doneCount}/{focus.tasks.length} done · {formatMinutesLabel(focus.totalMinutes)}
-        </Text>
-      </View>
-      <View style={styles.progressTrack}>
-        <View
-          style={[
-            styles.progressFill,
-            { width: `${Math.round((doneCount / focus.tasks.length) * 100)}%` },
-          ]}
-        />
-      </View>
-
-      {focus.tasks.map(task => {
-        const done = doneIds.includes(task.id);
-        return (
-          <View key={task.id} style={[styles.taskCard, done && styles.taskCardDone]}>
-            <TouchableOpacity
-              style={styles.checkBtn}
-              onPress={() => toggleFocusTask(today, task.id)}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              activeOpacity={0.7}
-            >
-              <Ionicons
-                name={done ? 'checkmark-circle' : 'ellipse-outline'}
-                size={26}
-                color={done ? theme.success : theme.textMuted}
-              />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.taskBody}
-              onPress={() => router.push(task.route as any)}
-              activeOpacity={0.8}
-            >
-              <View style={styles.taskTitleRow}>
-                <Ionicons
-                  name={task.icon as IoniconName}
-                  size={15}
-                  color={done ? theme.success : theme.primary}
-                />
-                <Text style={[styles.taskTitle, done && styles.taskTitleDone]}>{task.title}</Text>
-              </View>
-              <Text style={styles.taskSub}>{task.subtitle}</Text>
-              <View style={styles.taskMetaRow}>
-                <View style={styles.taskMinutes}>
-                  <Ionicons name="time-outline" size={12} color={theme.textSub} />
-                  <Text style={styles.taskMinutesText}>{task.minutes} min</Text>
-                </View>
-                <Text style={styles.taskAction}>{task.actionLabel} →</Text>
-              </View>
-            </TouchableOpacity>
-          </View>
-        );
-      })}
-
-      {allDone ? (
-        <View style={styles.doneBanner}>
-          <Ionicons name="trophy" size={20} color={theme.warning} />
-          <View style={styles.doneBannerText}>
-            <Text style={styles.doneBannerTitle}>Today’s plan is complete</Text>
-            <Text style={styles.doneBannerSub}>
-              Come back tomorrow for fresh weak-area tasks.
-            </Text>
-          </View>
-        </View>
-      ) : (
-        <View style={styles.tipBox}>
-          <Ionicons name="bulb-outline" size={16} color={theme.textSub} />
-          <Text style={styles.tipText}>
-            Tasks are generated from your own practice data on this device. Tick one off when
-            you finish it — checkmarks are saved locally per day.
-          </Text>
-        </View>
-      )}
+      <StudyChapterPicker
+        visible={pickerOpen}
+        today={today}
+        onClose={() => setPickerOpen(false)}
+      />
     </ScrollView>
   );
 }
@@ -387,15 +618,190 @@ const createStyles = (t: AppTheme) => ({
   countdownText: { flex: 1 },
   countdownHeadline: { fontSize: 19, fontWeight: '800' as const, color: '#fff' },
   countdownSub: { fontSize: 12, color: 'rgba(255,255,255,0.9)', marginTop: 3, lineHeight: 17 },
+  coverageCard: {
+    backgroundColor: t.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: t.border,
+    padding: 14,
+    marginBottom: 16,
+  },
+  coverageTitle: {
+    fontSize: 14,
+    fontWeight: '700' as const,
+    color: t.text,
+    marginBottom: 10,
+  },
+  coverageRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'baseline' as const,
+    justifyContent: 'space-between' as const,
+    marginTop: 4,
+  },
+  coverageLabel: { fontSize: 13, fontWeight: '600' as const, color: t.textSub },
+  coverageValue: { fontSize: 12, color: t.textSub },
+  track: {
+    height: 6,
+    backgroundColor: t.elevated,
+    borderRadius: 3,
+    overflow: 'hidden' as const,
+    marginTop: 4,
+  },
+  fillStudied: { height: '100%' as const },
+  fillRevised: { position: 'absolute' as const, left: 0, top: 0, bottom: 0 },
+  subjectWrap: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: 10,
+    marginTop: 12,
+  },
+  subjectItem: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  subjectText: { fontSize: 11, color: t.textSub, fontWeight: '600' as const },
+  sectionHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 8,
+    marginBottom: 8,
+    marginTop: 4,
+  },
+  sectionTitleWrap: { flex: 1 },
+  sectionTitle: { fontSize: 16, fontWeight: '700' as const, color: t.text },
+  sectionSub: { fontSize: 11, color: t.textSub, marginTop: 1 },
+  iconBtn: {
+    backgroundColor: t.primarySoft,
+    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: t.primaryBorder,
+  },
+  pickBtn: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 3,
+    backgroundColor: t.primarySoft,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: t.primaryBorder,
+  },
+  pickBtnText: { fontSize: 12, fontWeight: '700' as const, color: t.primary },
+  planProgress: {
+    fontSize: 12,
+    fontWeight: '600' as const,
+    color: t.textSub,
+    marginBottom: 8,
+  },
   planCard: {
+    backgroundColor: t.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: t.border,
+    padding: 12,
+    marginBottom: 10,
+  },
+  planCardDone: { backgroundColor: t.successSoft, borderColor: t.successBorder },
+  planTop: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
+  subjectChip: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
+  subjectChipText: { fontSize: 11, fontWeight: '700' as const },
+  highChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 2,
+    backgroundColor: t.warningSoft,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  highChipText: { fontSize: 10, fontWeight: '700' as const, color: t.warning },
+  planMinutes: { fontSize: 11, fontWeight: '600' as const, color: t.textSub },
+  planBody: { marginTop: 6 },
+  planName: { fontSize: 14, fontWeight: '700' as const, color: t.text, lineHeight: 19 },
+  planReason: { fontSize: 12, color: t.textSub, marginTop: 2 },
+  deferredNote: {
+    fontSize: 11,
+    color: t.textMuted,
+    lineHeight: 16,
+    marginBottom: 10,
+    paddingHorizontal: 2,
+  },
+  mutedNote: { fontSize: 13, color: t.textMuted, paddingVertical: 4, marginBottom: 8 },
+  emptyPlan: {
+    backgroundColor: t.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: t.border,
+    padding: 16,
+    alignItems: 'center' as const,
+    marginBottom: 10,
+  },
+  emptyPlanText: { fontSize: 13, color: t.textSub },
+  linkText: { fontSize: 13, fontWeight: '700' as const, color: t.primary, marginTop: 4 },
+  weakRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    backgroundColor: t.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: t.border,
+    padding: 12,
+    marginBottom: 8,
+    gap: 10,
+  },
+  weakMain: { flex: 1 },
+  weakName: { fontSize: 14, fontWeight: '700' as const, color: t.text },
+  weakMeta: { fontSize: 12, color: t.textSub, marginTop: 2 },
+  practiceBtn: {
+    backgroundColor: t.primarySoft,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: t.primaryBorder,
+  },
+  practiceBtnText: { fontSize: 12, fontWeight: '700' as const, color: t.primary },
+  studyBtn: {
+    backgroundColor: t.successSoft,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: t.successBorder,
+  },
+  studyBtnText: { fontSize: 12, fontWeight: '700' as const, color: t.success },
+  reviseBtn: {
+    backgroundColor: t.indigoSoft,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: t.indigo,
+  },
+  reviseBtnText: { fontSize: 12, fontWeight: '700' as const, color: t.indigo },
+  doneBtn: {
+    backgroundColor: t.elevated,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  doneBtnText: { fontSize: 12, fontWeight: '700' as const, color: t.textMuted },
+  planCardInput: {
     backgroundColor: t.card,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: t.border,
     padding: 16,
+    marginTop: 10,
     marginBottom: 18,
   },
-  planHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, marginBottom: 12 },
+  planHeader: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
+    marginBottom: 12,
+  },
   planTitle: { fontSize: 15, fontWeight: '700' as const, color: t.primaryText },
   fieldLabel: { fontSize: 12, fontWeight: '700' as const, color: t.textSub, marginBottom: 6 },
   fieldLabelInline: { fontSize: 13, fontWeight: '600' as const, color: t.text },
@@ -460,70 +866,21 @@ const createStyles = (t: AppTheme) => ({
     fontWeight: '800' as const,
     color: t.primaryText,
   },
-  tasksHeader: {
+  presetRow: {
     flexDirection: 'row' as const,
-    alignItems: 'baseline' as const,
-    justifyContent: 'space-between' as const,
-    marginBottom: 8,
+    flexWrap: 'wrap' as const,
+    gap: 6,
+    marginBottom: 14,
   },
-  tasksTitle: { fontSize: 17, fontWeight: '700' as const, color: t.text },
-  tasksProgress: { fontSize: 12, color: t.textSub, fontWeight: '600' as const },
-  progressTrack: {
-    height: 6,
-    backgroundColor: t.border,
-    borderRadius: 3,
-    overflow: 'hidden' as const,
-    marginBottom: 12,
-  },
-  progressFill: { height: '100%' as const, backgroundColor: t.success, borderRadius: 3 },
-  taskCard: {
-    flexDirection: 'row' as const,
-    alignItems: 'flex-start' as const,
-    backgroundColor: t.card,
+  presetChip: {
+    backgroundColor: t.elevated,
     borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderWidth: 1,
     borderColor: t.border,
-    padding: 12,
-    marginBottom: 10,
   },
-  taskCardDone: { backgroundColor: t.successSoft, borderColor: t.successBorder },
-  checkBtn: { marginRight: 10, marginTop: 1 },
-  taskBody: { flex: 1 },
-  taskTitleRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
-  taskTitle: { flex: 1, fontSize: 14, fontWeight: '700' as const, color: t.text, lineHeight: 19 },
-  taskTitleDone: { color: t.textSub, textDecorationLine: 'line-through' as const },
-  taskSub: { fontSize: 12, color: t.textSub, lineHeight: 17, marginTop: 3 },
-  taskMetaRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'space-between' as const,
-    marginTop: 8,
-  },
-  taskMinutes: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 4,
-    backgroundColor: t.elevated,
-    borderRadius: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-  },
-  taskMinutesText: { fontSize: 11, fontWeight: '600' as const, color: t.textSub },
-  taskAction: { fontSize: 12, fontWeight: '700' as const, color: t.primary },
-  doneBanner: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 10,
-    backgroundColor: t.warningSoft,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: t.warningBorder,
-    padding: 14,
-    marginTop: 4,
-  },
-  doneBannerText: { flex: 1 },
-  doneBannerTitle: { fontSize: 14, fontWeight: '700' as const, color: t.warning },
-  doneBannerSub: { fontSize: 12, color: t.textSub, marginTop: 2, lineHeight: 17 },
-  tipBox: { flexDirection: 'row' as const, gap: 8, marginTop: 6, paddingHorizontal: 4 },
-  tipText: { flex: 1, fontSize: 11, color: t.textSub, lineHeight: 17 },
+  presetChipActive: { backgroundColor: t.primarySoft, borderColor: t.primary },
+  presetChipText: { fontSize: 11, fontWeight: '600' as const, color: t.textSub },
+  presetChipTextActive: { color: t.primary },
 });

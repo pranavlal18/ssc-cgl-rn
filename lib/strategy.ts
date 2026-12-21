@@ -1,6 +1,7 @@
 import rawStrategy from '../assets/data/strategy.json';
 import { hashString } from './utils';
 import { ExamProfile, WeakChapter, WeakSection } from './stats';
+import { DAILY_MINUTES_MAX, DAILY_MINUTES_MIN } from './limits';
 
 // ---------------------------------------------------------------------------
 // Types (mirror assets/data/strategy.json)
@@ -178,7 +179,7 @@ export function daysUntil(examDateISO: string | null, todayISO: string): number 
  */
 export function getTodayFocus(input: FocusInput): TodayFocus {
   const total = Math.round(
-    Math.min(240, Math.max(10, Number.isFinite(input.profile.dailyMinutes) ? input.profile.dailyMinutes : 45))
+    Math.min(DAILY_MINUTES_MAX, Math.max(DAILY_MINUTES_MIN, Number.isFinite(input.profile.dailyMinutes) ? input.profile.dailyMinutes : 45))
   );
   const minutes1 = Math.max(5, Math.round(total * 0.4));
   const minutes2 = Math.max(5, Math.round(total * 0.25));
