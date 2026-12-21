@@ -35,6 +35,7 @@ import {
   markStudied,
   removeItemFromDayLog,
   sanitizeStudyLog,
+  sanitizeStudyPicks,
   sanitizeStudyRecords,
   undoStudyMark,
 } from '../lib/study';
@@ -158,6 +159,8 @@ interface AppState {
   studyRecords: Record<string, StudyRecord>;
   /** dateISO -> study/revise log entries for the day. */
   studyLog: StudyLog;
+  /** dateISO -> chapter keys the user picked into that day's plan. */
+  studyPicks: Record<string, string[]>;
 
   toggleDarkMode: () => void;
   setFontScale: (mode: FontScaleMode) => void;
@@ -201,6 +204,10 @@ interface AppState {
   resetStudyItem: (key: string) => void;
   /** Undo today's mark for a chapter, restoring the record it replaced. */
   undoStudyToday: (key: string, todayISO?: string) => void;
+  /** Add a chapter to today's plan by hand. */
+  addStudyPick: (key: string) => void;
+  /** Remove a chapter from today's hand-picked plan. */
+  removeStudyPick: (key: string) => void;
   /** Serialize persisted progress for local JSON backup. */
   exportProgressJson: () => string;
   /** Validate and restore progress from a JSON backup string. */
@@ -322,6 +329,7 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean) {
     focusDone: sanitizeFocusDone(p.focusDone),
     studyRecords: sanitizeStudyRecords(p.studyRecords),
     studyLog: sanitizeStudyLog(p.studyLog),
+    studyPicks: sanitizeStudyPicks(p.studyPicks),
   };
 }
 
@@ -390,6 +398,7 @@ export const useAppStore = create<AppState>()(
       focusDone: {},
       studyRecords: {},
       studyLog: {},
+      studyPicks: {},
 
       toggleDarkMode: () => set(s => ({ darkMode: !s.darkMode })),
       setFontScale: (mode) => set({ fontScale: mode }),
@@ -797,6 +806,7 @@ export const useAppStore = create<AppState>()(
           focusDone: {},
           studyRecords: {},
           studyLog: {},
+          studyPicks: {},
           // examProfile is a user preference (exam date, minutes, targets, activeExam) and is kept.
         });
         mmkv.remove('ca_cache');
@@ -931,6 +941,27 @@ export const useAppStore = create<AppState>()(
           return { studyRecords: result.records, studyLog: result.log };
         }),
 
+      addStudyPick: (key) =>
+        set(s => {
+          if (!isStudyKeyInCatalogue(key)) return s;
+          const today = getTodayISO();
+          const current = s.studyPicks[today] ?? [];
+          if (current.includes(key) || current.length >= 20) return s;
+          return { studyPicks: { ...s.studyPicks, [today]: [...current, key] } };
+        }),
+
+      removeStudyPick: (key) =>
+        set(s => {
+          const today = getTodayISO();
+          const current = s.studyPicks[today];
+          if (!current || !current.includes(key)) return s;
+          const next = current.filter(k => k !== key);
+          const studyPicks = { ...s.studyPicks };
+          if (next.length === 0) delete studyPicks[today];
+          else studyPicks[today] = next;
+          return { studyPicks };
+        }),
+
       exportProgressJson: () => {
         const s = get();
         return JSON.stringify(
@@ -959,6 +990,7 @@ export const useAppStore = create<AppState>()(
               focusDone: s.focusDone,
               studyRecords: s.studyRecords,
               studyLog: s.studyLog,
+              studyPicks: s.studyPicks,
             },
           },
           null,
@@ -1000,6 +1032,7 @@ export const useAppStore = create<AppState>()(
             'focusDone',
             'studyRecords',
             'studyLog',
+            'studyPicks',
           ];
           if (!knownKeys.some(k => k in payload)) {
             return { ok: false, error: 'No recognizable progress fields were found in this JSON.' };
@@ -1045,6 +1078,7 @@ export const useAppStore = create<AppState>()(
         focusDone: s.focusDone,
         studyRecords: s.studyRecords,
         studyLog: s.studyLog,
+        studyPicks: s.studyPicks,
       }),
       merge: (persisted, current) => {
         const p: any = persisted && typeof persisted === 'object' ? persisted : {};
