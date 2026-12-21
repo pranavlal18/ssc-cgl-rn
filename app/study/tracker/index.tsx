@@ -13,13 +13,14 @@ import { DATA } from '../../../lib/data';
 import { isValidISODate, rankWeakChapters } from '../../../lib/stats';
 import { daysUntil, formatMinutesLabel } from '../../../lib/strategy';
 import {
-  getDailyPlan,
+  completedTodayKeys,
   getDueItems,
   getStudyCatalog,
   getStudyCoverage,
   getStudyStatus,
+  getTodayPlan,
   loggedToday,
-  type DailyPlanResult,
+  type TodayPlanResult,
 } from '../../../lib/study';
 import { DAILY_MINUTES_MAX, DAILY_MINUTES_MIN } from '../../../lib/limits';
 import { formatDateISO, getTodayISO } from '../../../lib/utils';
@@ -62,6 +63,8 @@ export default function StudyTrackerScreen() {
   const resetStudyItem = useAppStore(s => s.resetStudyItem);
   const removeStudyPick = useAppStore(s => s.removeStudyPick);
   const setExamProfile = useAppStore(s => s.setExamProfile);
+  const studyDailyTarget = useAppStore(s => s.studyDailyTarget);
+  const setStudyDailyTarget = useAppStore(s => s.setStudyDailyTarget);
 
   const [tick, setTick] = useState(0);
   const [refreshNonce, setRefreshNonce] = useState(0);
@@ -126,12 +129,14 @@ export default function StudyTrackerScreen() {
     });
   }, [studyLog, today, catalog, theme.textMuted]);
 
-  // Budgeted plan snapshot: stable while marking, refreshed on budget/exam/day/refresh.
+  // Composed plan snapshot: picks first, then recommendations. Stable while
+  // marking (the log is not in the key); rebuilt on budget/target/picks/day changes.
+  const picks = studyPicks[today] ?? [];
   const hasCatalog = catalog.chapters.length > 0;
-  const snapshotKey = `${today}|${activeExam}|${examProfile.dailyMinutes}|${hasCatalog}|${refreshNonce}`;
-  const buildSnapshot = (): { key: string; plan: DailyPlanResult } => ({
+  const snapshotKey = `${today}|${activeExam}|${examProfile.dailyMinutes}|${hasCatalog}|${refreshNonce}|${studyDailyTarget}|${picks.join(',')}`;
+  const buildSnapshot = (): { key: string; plan: TodayPlanResult } => ({
     key: snapshotKey,
-    plan: getDailyPlan(
+    plan: getTodayPlan(
       {
         todayISO: today,
         records: studyRecords,
@@ -140,16 +145,22 @@ export default function StudyTrackerScreen() {
         weakChapters,
         roll: refreshNonce,
       },
-      examProfile.dailyMinutes
+      examProfile.dailyMinutes,
+      studyDailyTarget,
+      picks
     ),
   });
   const [snapshot, setSnapshot] = useState(buildSnapshot);
   if (snapshot.key !== snapshotKey) setSnapshot(buildSnapshot());
   const planResult = snapshot.plan;
-  const picks = studyPicks[today] ?? [];
-  const doneInPlan = planResult.items.filter(i =>
-    loggedToday(studyLog, today, i.suggestion.key)
-  ).length;
+  const doneTodayLive = completedTodayKeys(studyLog, today).size;
+  const doneInPlan = planResult.items.filter(i => loggedToday(studyLog, today, i.key)).length;
+  const remainingInPlan = Math.max(0, planResult.items.length - doneInPlan);
+  const progressDenominator = Math.max(
+    planResult.targetChapters,
+    planResult.items.length,
+    doneTodayLive
+  );
 
   const browseGroups = useMemo(() => {
     const groups = catalog.subjects
@@ -396,15 +407,11 @@ export default function StudyTrackerScreen() {
       {/* Today's plan */}
       <View style={styles.sectionHeader}>
         <View style={styles.sectionTitleWrap}>
-          <Text style={styles.sectionTitle}>
-            Today&apos;s plan · {formatMinutesLabel(examProfile.dailyMinutes)}
+          <Text style={styles.sectionTitle}>Today&apos;s plan</Text>
+          <Text style={styles.sectionSub}>
+            Target {planResult.targetChapters} chapters ·{' '}
+            {formatMinutesLabel(examProfile.dailyMinutes)} available
           </Text>
-          {planResult.items.length > 0 &&
-            planResult.plannedMinutes < examProfile.dailyMinutes - 15 && (
-              <Text style={styles.sectionSub}>
-                {formatMinutesLabel(planResult.plannedMinutes)} planned
-              </Text>
-            )}
         </View>
         <TouchableOpacity
           style={styles.iconBtn}
@@ -422,6 +429,72 @@ export default function StudyTrackerScreen() {
           <Ionicons name="add" size={15} color={theme.primary} />
           <Text style={styles.pickBtnText}>Pick</Text>
         </TouchableOpacity>
+      </View>
+
+      <View style={styles.targetRow}>
+        {[3, 5, 8].map(v => (
+          <TouchableOpacity
+            key={v}
+            style={[styles.targetChip, studyDailyTarget === v && styles.targetChipActive]}
+            onPress={() => setStudyDailyTarget(v)}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={[
+                styles.targetChipText,
+                studyDailyTarget === v && styles.targetChipTextActive,
+              ]}
+            >
+              {v} chapters
+            </Text>
+          </TouchableOpacity>
+        ))}
+        <View
+          style={[
+            styles.targetChip,
+            ![3, 5, 8].includes(studyDailyTarget) && styles.targetChipActive,
+          ]}
+        >
+          <Text
+            style={[
+              styles.targetChipText,
+              ![3, 5, 8].includes(studyDailyTarget) && styles.targetChipTextActive,
+            ]}
+          >
+            Custom
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.customRow}>
+        <Text style={styles.customLabel}>Chapters per day (1–12)</Text>
+        <View style={styles.stepper}>
+          <TouchableOpacity
+            style={styles.stepBtn}
+            onPress={() => setStudyDailyTarget(studyDailyTarget - 1)}
+            disabled={studyDailyTarget <= 1}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name="remove"
+              size={16}
+              color={studyDailyTarget <= 1 ? theme.textMuted : theme.primaryText}
+            />
+          </TouchableOpacity>
+          <Text style={styles.stepValue}>{studyDailyTarget}</Text>
+          <TouchableOpacity
+            style={styles.stepBtn}
+            onPress={() => setStudyDailyTarget(studyDailyTarget + 1)}
+            disabled={studyDailyTarget >= 12}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name="add"
+              size={16}
+              color={studyDailyTarget >= 12 ? theme.textMuted : theme.primaryText}
+            />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.presetRow}>
@@ -444,124 +517,103 @@ export default function StudyTrackerScreen() {
         ))}
       </View>
 
-      {planResult.items.length > 0 && (
-        <Text style={styles.planProgress}>
-          {doneInPlan}/{planResult.items.length} done
+      <Text style={styles.planProgress}>
+        {doneTodayLive}/{progressDenominator} chapters completed · {remainingInPlan} remaining
+      </Text>
+      <Text style={styles.planSummary}>
+        {planResult.pickedCount} your picks · {planResult.recommendedCount} recommended ·{' '}
+        {planResult.items.length} planned · {formatMinutesLabel(planResult.plannedMinutes)}
+      </Text>
+      <View style={styles.track}>
+        <View
+          style={[styles.progressFill, { width: pct(doneTodayLive, progressDenominator) }]}
+        />
+      </View>
+
+      {planResult.overBudget && (
+        <View style={styles.warnCard}>
+          <Ionicons name="alert-circle" size={16} color={theme.warning} />
+          <Text style={styles.warnText}>
+            Your picks ({formatMinutesLabel(planResult.plannedMinutes)}) exceed today&apos;s{' '}
+            {formatMinutesLabel(examProfile.dailyMinutes)} budget. Increase time or remove a pick.
+          </Text>
+        </View>
+      )}
+
+      {planResult.pickedCount > planResult.targetChapters && (
+        <Text style={styles.mutedNote}>
+          Above target: {planResult.pickedCount} picks kept (target {planResult.targetChapters}).
+          No automatic chapters were added.
         </Text>
       )}
 
-      {picks.length > 0 && (
-        <View style={styles.picksWrap}>
-          <Text style={styles.picksTitle}>My picks</Text>
-          {picks.map(key => {
-            const ch = catalog.byKey[key];
-            const isDone = loggedToday(studyLog, today, key);
-            const hasRecord = Boolean(studyRecords[key]);
-            return (
-              <View key={key} style={[styles.pickRow, isDone && styles.planCardDone]}>
-                <Ionicons name="pin" size={13} color={theme.indigo} />
-                <View style={styles.pickMain}>
-                  <Text style={styles.pickName} numberOfLines={1}>
-                    {ch
-                      ? `${ch.groupName} › ${ch.chapterName}`
-                      : key.startsWith('english|')
-                        ? 'English chapter'
-                        : key}
-                  </Text>
-                  <Text style={styles.pickMeta}>
-                    {ch ? getStudyStatus(studyRecords[key], today).label : 'Not in this exam catalogue'}
-                  </Text>
+      {planResult.items.map(item => {
+        const isDone = loggedToday(studyLog, today, item.key);
+        const hasRecord = Boolean(studyRecords[item.key]);
+        return (
+          <View key={item.key} style={[styles.planCard, isDone && styles.planCardDone]}>
+            <View style={styles.planTop}>
+              <View style={[styles.subjectChip, { backgroundColor: item.subjectColor + '22' }]}>
+                <Text style={[styles.subjectChipText, { color: item.subjectColor }]}>
+                  {item.subjectLabel}
+                </Text>
+              </View>
+              {item.importance === 3 && (
+                <View style={styles.highChip}>
+                  <Ionicons name="star" size={9} color={theme.warning} />
+                  <Text style={styles.highChipText}>High</Text>
                 </View>
-                {isDone ? (
-                  <TouchableOpacity
-                    style={styles.doneBtn}
-                    onPress={() => undoStudyToday(key, today)}
-                    accessibilityLabel="Done today, tap to undo"
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.doneBtnText}>Done ✓</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={hasRecord ? styles.reviseBtn : styles.studyBtn}
-                    onPress={() => (hasRecord ? markStudyRevised(key) : markStudyStudied(key))}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={hasRecord ? styles.reviseBtnText : styles.studyBtnText}>
-                      {hasRecord ? 'Revise' : 'Studied'}
-                    </Text>
-                  </TouchableOpacity>
-                )}
+              )}
+              <View style={{ flex: 1 }} />
+              <Text style={styles.planMinutes}>{item.estMinutes} min</Text>
+              {isDone ? (
                 <TouchableOpacity
-                  onPress={() => removeStudyPick(key)}
+                  style={styles.doneBtn}
+                  onPress={() => undoStudyToday(item.key, today)}
+                  accessibilityLabel="Done today, tap to undo"
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.doneBtnText}>Done today ✓</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={hasRecord ? styles.reviseBtn : styles.studyBtn}
+                  onPress={() =>
+                    hasRecord ? markStudyRevised(item.key) : markStudyStudied(item.key)
+                  }
+                  activeOpacity={0.8}
+                >
+                  <Text style={hasRecord ? styles.reviseBtnText : styles.studyBtnText}>
+                    {hasRecord ? 'Revise' : 'Studied'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+              {item.source === 'picked' && (
+                <TouchableOpacity
+                  onPress={() => removeStudyPick(item.key)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityLabel="Remove from plan"
                 >
                   <Ionicons name="close" size={16} color={theme.textMuted} />
                 </TouchableOpacity>
-              </View>
-            );
-          })}
-        </View>
-      )}
-
-      {planResult.items
-        .filter(({ suggestion }) => !picks.includes(suggestion.key))
-        .map(({ suggestion: s, estMinutes }) => {
-          const isDone = loggedToday(studyLog, today, s.key);
-          const hasRecord = Boolean(studyRecords[s.key]);
-          return (
-            <View key={s.key} style={[styles.planCard, isDone && styles.planCardDone]}>
-              <View style={styles.planTop}>
-                <View style={[styles.subjectChip, { backgroundColor: s.subjectColor + '22' }]}>
-                  <Text style={[styles.subjectChipText, { color: s.subjectColor }]}>
-                    {s.subjectLabel}
-                  </Text>
-                </View>
-                {s.importance === 3 && (
-                  <View style={styles.highChip}>
-                    <Ionicons name="star" size={9} color={theme.warning} />
-                    <Text style={styles.highChipText}>High</Text>
-                  </View>
-                )}
-                <View style={{ flex: 1 }} />
-                <Text style={styles.planMinutes}>{estMinutes} min</Text>
-                {isDone ? (
-                  <TouchableOpacity
-                    style={styles.doneBtn}
-                    onPress={() => undoStudyToday(s.key, today)}
-                    accessibilityLabel="Done today, tap to undo"
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.doneBtnText}>Done today ✓</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={hasRecord ? styles.reviseBtn : styles.studyBtn}
-                    onPress={() =>
-                      hasRecord ? markStudyRevised(s.key) : markStudyStudied(s.key)
-                    }
-                    activeOpacity={0.8}
-                  >
-                    <Text style={hasRecord ? styles.reviseBtnText : styles.studyBtnText}>
-                      {hasRecord ? 'Revise' : 'Studied'}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-              <TouchableOpacity
-                style={styles.planBody}
-                onPress={() => router.push(s.route as any)}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.planName}>
-                  {s.groupName} › {s.chapterName}
-                </Text>
-                <Text style={styles.planReason}>{s.reasonLabel}</Text>
-              </TouchableOpacity>
+              )}
             </View>
-          );
-        })}
+            <TouchableOpacity
+              style={styles.planBody}
+              onPress={() => router.push(item.route as any)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.planName}>
+                {item.groupName} › {item.chapterName}
+              </Text>
+              <Text style={styles.planReason}>
+                {item.label} · {item.reasonLabel}
+              </Text>
+              <Text style={styles.planStatus}>{item.status}</Text>
+            </TouchableOpacity>
+          </View>
+        );
+      })}
 
       {planResult.deferredDueCount > 0 && (
         <Text style={styles.deferredNote}>
@@ -1076,30 +1128,45 @@ const createStyles = (t: AppTheme) => ({
   presetChipText: { fontSize: 11, fontWeight: '600' as const, color: t.textSub },
   presetChipTextActive: { color: t.primary },
   planProgress: { fontSize: 12, fontWeight: '600' as const, color: t.textSub, marginBottom: 8 },
-  picksWrap: { marginBottom: 10 },
-  picksTitle: {
-    fontSize: 12,
-    fontWeight: '700' as const,
-    color: t.textSub,
-    marginBottom: 6,
-    textTransform: 'uppercase' as const,
-    letterSpacing: 0.4,
+  targetRow: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: 6,
+    marginBottom: 8,
   },
-  pickRow: {
+  targetChip: {
+    backgroundColor: t.elevated,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: t.border,
+  },
+  targetChipActive: { backgroundColor: t.indigoSoft, borderColor: t.indigo },
+  targetChipText: { fontSize: 11, fontWeight: '600' as const, color: t.textSub },
+  targetChipTextActive: { color: t.indigo },
+  customRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 8,
-    backgroundColor: t.indigoSoft,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: t.indigo,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginBottom: 6,
+    justifyContent: 'space-between' as const,
+    marginBottom: 8,
   },
-  pickMain: { flex: 1 },
-  pickName: { fontSize: 13, fontWeight: '600' as const, color: t.text },
-  pickMeta: { fontSize: 11, color: t.textSub, marginTop: 1 },
+  customLabel: { fontSize: 12, fontWeight: '600' as const, color: t.textSub },
+  planSummary: { fontSize: 11, color: t.textSub, marginBottom: 6 },
+  progressFill: { height: '100%' as const, backgroundColor: t.success, borderRadius: 3 },
+  warnCard: {
+    flexDirection: 'row' as const,
+    gap: 6,
+    alignItems: 'center' as const,
+    backgroundColor: t.warningSoft,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: t.warningBorder,
+    padding: 10,
+    marginBottom: 10,
+  },
+  warnText: { flex: 1, fontSize: 11, color: t.warning, lineHeight: 16 },
+  planStatus: { fontSize: 11, color: t.textMuted, marginTop: 1 },
   planCard: {
     backgroundColor: t.card,
     borderRadius: 14,
