@@ -615,6 +615,7 @@ export type StudyLog = Record<string, StudyLogEntry[]>;
 const MAX_RECORD_KEYS = 1000;
 const MAX_LOG_DAYS = 90;
 const MAX_LOG_ENTRIES_PER_DAY = 200;
+const MAX_PICKS_PER_DAY = 20;
 const MAX_KEY_PART_CHARS = 80;
 const MAX_KEY_CHARS = 180;
 const MAX_REVISIONS = 100;
@@ -784,6 +785,30 @@ export function sanitizeStudyLog(raw: unknown): StudyLog {
       });
     }
     if (entries.length > 0) out[date] = entries;
+  }
+  return out;
+}
+
+/** dateISO -> chapter keys the user picked into that day's plan. */
+export type StudyPicks = Record<string, string[]>;
+
+export function sanitizeStudyPicks(raw: unknown): StudyPicks {
+  const out: StudyPicks = {};
+  if (!isPlainObject(raw)) return out;
+  const dates = Object.keys(raw)
+    .filter((date) => isValidISODateLocal(date) && Array.isArray(raw[date]))
+    .sort()
+    .slice(-MAX_LOG_DAYS);
+  for (const date of dates) {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const item of raw[date] as unknown[]) {
+      if (list.length >= MAX_PICKS_PER_DAY) break;
+      if (!isValidStudyKey(item) || seen.has(item)) continue;
+      seen.add(item);
+      list.push(item);
+    }
+    if (list.length > 0) out[date] = list;
   }
   return out;
 }
@@ -1061,8 +1086,8 @@ export function getStudySuggestions(input: StudySuggestionInput, limit = 3): Stu
 // Daily plan (budget-aware, balanced)
 // ---------------------------------------------------------------------------
 
-// Minutes are estimates per item kind. Bounds mirror DAILY_MINUTES_MIN /
-// DAILY_MINUTES_MAX in lib/limits.ts (kept local to stay import-free).
+// Base minutes per item kind. Bounds mirror DAILY_MINUTES_MIN / DAILY_MINUTES_MAX
+// in lib/limits.ts (kept local to stay import-free).
 export const PLAN_ITEM_MINUTES: Record<StudySuggestionKind, number> = {
   due: 10,
   weak: 15,
@@ -1071,9 +1096,33 @@ export const PLAN_ITEM_MINUTES: Record<StudySuggestionKind, number> = {
 };
 export const PLAN_MIN_BUDGET_MINUTES = 10;
 export const PLAN_MAX_BUDGET_MINUTES = 720;
-export const PLAN_MAX_ITEMS = 60;
+/** Absolute cap on blocks per day; a long day deepens the blocks, not the list. */
+export const PLAN_MAX_ITEMS = 12;
 export const PLAN_DUE_CAP_MIN_BUDGET = 45;
 export const PLAN_DUE_BUDGET_RATIO = 0.6;
+
+function clampBudget(budgetMinutes: number): number {
+  const raw = Number.isFinite(budgetMinutes) ? budgetMinutes : 45;
+  return Math.round(
+    Math.min(PLAN_MAX_BUDGET_MINUTES, Math.max(PLAN_MIN_BUDGET_MINUTES, raw))
+  );
+}
+
+/**
+ * Estimated minutes for one block: grows ×1 → ×3 with the budget, so an
+ * 8-hour day means 12 deeper blocks (40–60 min), not 24 shallow ones.
+ */
+export function planItemMinutes(kind: StudySuggestionKind, budgetMinutes: number): number {
+  const budget = clampBudget(budgetMinutes);
+  const scale = Math.min(3, Math.max(1, budget / 240));
+  return Math.round(PLAN_ITEM_MINUTES[kind] * scale);
+}
+
+/** How many blocks a plan may hold: 3 on small budgets, 12 from 5 hours up. */
+export function planItemCap(budgetMinutes: number): number {
+  const budget = clampBudget(budgetMinutes);
+  return Math.max(3, Math.min(PLAN_MAX_ITEMS, Math.round(budget / 25)));
+}
 
 export interface DailyPlanItem {
   suggestion: StudySuggestion;
@@ -1092,10 +1141,9 @@ export interface DailyPlanResult {
  * importance tier, backfilling leftover time only when those run out.
  */
 export function getDailyPlan(input: StudySuggestionInput, budgetMinutes: number): DailyPlanResult {
-  const raw = Number.isFinite(budgetMinutes) ? budgetMinutes : 45;
-  const budget = Math.round(
-    Math.min(PLAN_MAX_BUDGET_MINUTES, Math.max(PLAN_MIN_BUDGET_MINUTES, raw))
-  );
+  const budget = clampBudget(budgetMinutes);
+  const maxItems = planItemCap(budget);
+  const estFor = (s: StudySuggestion) => planItemMinutes(s.kind, budget);
   const base = buildStudyPools(input);
   const rotate = (list: StudySuggestion[]): StudySuggestion[] =>
     input.roll > 0 ? rotateTiers(list, (x) => x.importance, input.roll) : list;
@@ -1116,7 +1164,7 @@ export function getDailyPlan(input: StudySuggestionInput, budgetMinutes: number)
   const items: DailyPlanItem[] = [];
   let plannedMinutes = 0;
   const take = (s: StudySuggestion) => {
-    const estMinutes = PLAN_ITEM_MINUTES[s.kind];
+    const estMinutes = estFor(s);
     items.push({ suggestion: s, estMinutes });
     plannedMinutes += estMinutes;
   };
@@ -1125,15 +1173,15 @@ export function getDailyPlan(input: StudySuggestionInput, budgetMinutes: number)
   const primaryNonDue = [...weakItems, ...newItems];
   let dueBudgetLimit = budget;
   if (budget >= PLAN_DUE_CAP_MIN_BUDGET && primaryNonDue.length > 0) {
-    const reserve = PLAN_ITEM_MINUTES[primaryNonDue[0].kind];
+    const reserve = estFor(primaryNonDue[0]);
     dueBudgetLimit = Math.max(
-      PLAN_ITEM_MINUTES.due,
+      planItemMinutes('due', budget),
       Math.min(Math.floor(budget * PLAN_DUE_BUDGET_RATIO), budget - reserve)
     );
   }
   let dueIndex = 0;
-  while (dueIndex < dueItems.length && items.length < PLAN_MAX_ITEMS) {
-    const est = PLAN_ITEM_MINUTES[dueItems[dueIndex].kind];
+  while (dueIndex < dueItems.length && items.length < maxItems) {
+    const est = estFor(dueItems[dueIndex]);
     if (items.length > 0 && plannedMinutes + est > dueBudgetLimit) break;
     take(dueItems[dueIndex]);
     dueIndex += 1;
@@ -1142,11 +1190,11 @@ export function getDailyPlan(input: StudySuggestionInput, budgetMinutes: number)
   // Pass 2: weak, then new. Stop on the first item that does not fit.
   let nonDueExhausted = true;
   for (const s of primaryNonDue) {
-    if (items.length >= PLAN_MAX_ITEMS) {
+    if (items.length >= maxItems) {
       nonDueExhausted = false;
       break;
     }
-    const est = PLAN_ITEM_MINUTES[s.kind];
+    const est = estFor(s);
     if (items.length > 0 && plannedMinutes + est > budget) {
       nonDueExhausted = false;
       break;
@@ -1157,8 +1205,8 @@ export function getDailyPlan(input: StudySuggestionInput, budgetMinutes: number)
   // Pass 3: backfill leftover budget only when nothing non-due is left.
   if (nonDueExhausted) {
     for (const s of [...dueItems.slice(dueIndex), ...fallbackItems]) {
-      if (items.length >= PLAN_MAX_ITEMS) break;
-      const est = PLAN_ITEM_MINUTES[s.kind];
+      if (items.length >= maxItems) break;
+      const est = estFor(s);
       if (plannedMinutes + est > budget) break;
       take(s);
     }

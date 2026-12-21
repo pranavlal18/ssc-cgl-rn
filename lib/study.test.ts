@@ -28,6 +28,7 @@ import {
   markStudied,
   removeItemFromDayLog,
   sanitizeStudyLog,
+  sanitizeStudyPicks,
   sanitizeStudyRecords,
   undoStudyMark,
   type StudyCatalog,
@@ -542,4 +543,30 @@ test('sanitizeStudyLog keeps validated prevRecord only on the newest day', () =>
 test('plan budget bounds mirror the daily-minutes limits', () => {
   assert.equal(PLAN_MIN_BUDGET_MINUTES, DAILY_MINUTES_MIN);
   assert.equal(PLAN_MAX_BUDGET_MINUTES, DAILY_MINUTES_MAX);
+});
+
+test('plan blocks grow with the budget instead of piling up topics', () => {
+  const records = {
+    'polity|p1': rec('2026-12-01', '2026-12-01', 1, '2026-12-15'),
+    'polity|p2': rec('2026-12-01', '2026-12-01', 1, '2026-12-16'),
+  };
+  const base = { todayISO: D, records, log: {}, catalog: sugCat, weakChapters: [], roll: 0 };
+  assert.equal(getDailyPlan(base, 45).items[0].estMinutes, 10);
+  const plan8h = getDailyPlan(base, 480);
+  assert.ok(plan8h.items.length <= PLAN_MAX_ITEMS);
+  assert.equal(plan8h.items.find(i => i.suggestion.kind === 'due')?.estMinutes, 20); // x2 at 8h
+  const plan12h = getDailyPlan(base, 720);
+  assert.equal(plan12h.items.find(i => i.suggestion.kind === 'due')?.estMinutes, 30); // x3 at 12h
+  assert.ok(plan8h.plannedMinutes > getDailyPlan(base, 45).plannedMinutes);
+});
+
+test('sanitizeStudyPicks keeps valid unique keys on recent days', () => {
+  const clean = sanitizeStudyPicks({
+    'not-a-date': ['polity|ch_1'],
+    '2026-12-20': ['polity|ch_1', 'polity|ch_1', 'bad', 5],
+    '2026-12-21': ['apt:quant|03_percentage'],
+  });
+  assert.deepEqual(Object.keys(clean), ['2026-12-20', '2026-12-21']);
+  assert.deepEqual(clean['2026-12-20'], ['polity|ch_1']);
+  assert.deepEqual(sanitizeStudyPicks(null), {});
 });
