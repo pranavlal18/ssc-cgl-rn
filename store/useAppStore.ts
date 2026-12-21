@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { mmkv } from '../lib/storage';
-import { Question, countBankQuestions, getChapter, getTopic, makeQid, pickBankEntriesAtOffsets } from '../lib/data';
+import { Question, countBankQuestions, getAptitudeChapter, getChapter, getTopic, makeQid, pickBankEntriesAtOffsets } from '../lib/data';
 import { buildSets, calculateSessionCoins, CoinBreakdownItem, pickDailyIndices } from '../lib/mechanics';
 import type { ExamSection } from '../lib/mock';
 import { shuffleQuizPayload } from '../lib/shuffle';
@@ -27,6 +27,17 @@ import {
   sanitizeFocusDone,
   sanitizeQuizHistory,
 } from '../lib/stats';
+import {
+  appendStudyLog,
+  isValidStudyKey,
+  loggedToday,
+  markRevised,
+  markStudied,
+  removeItemFromDayLog,
+  sanitizeStudyLog,
+  sanitizeStudyRecords,
+} from '../lib/study';
+import type { StudyLog, StudyRecord } from '../lib/study';
 
 export interface MistakeEntry {
   count: number;
@@ -141,6 +152,11 @@ interface AppState {
   examProfile: ExamProfile;
   /** dateISO -> completed Today's Focus task ids. */
   focusDone: FocusDoneMap;
+  // --- Phase: Study Tracker (manual revision tracking) ---
+  /** Keyed `topicId|chapterId` (bank incl. english) or `apt:subjectId|chapterId`. */
+  studyRecords: Record<string, StudyRecord>;
+  /** dateISO -> study/revise log entries for the day. */
+  studyLog: StudyLog;
 
   toggleDarkMode: () => void;
   setFontScale: (mode: FontScaleMode) => void;
@@ -176,6 +192,12 @@ interface AppState {
   setExamProfile: (patch: Partial<ExamProfile>) => void;
   /** Toggle a Today's Focus task checkbox for a local date. */
   toggleFocusTask: (dateISO: string, taskId: string) => void;
+  /** Mark a catalogue chapter as studied today (one action per key per local day). */
+  markStudyStudied: (key: string) => void;
+  /** Record a revision of an already-studied chapter today. */
+  markStudyRevised: (key: string) => void;
+  /** Remove a chapter's record and today's log entry for it (long-press reset). */
+  resetStudyItem: (key: string) => void;
   /** Serialize persisted progress for local JSON backup. */
   exportProgressJson: () => string;
   /** Validate and restore progress from a JSON backup string. */
@@ -295,6 +317,8 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean) {
     cbatHistory: sanitizeCbatHistory(p.cbatHistory),
     examProfile: sanitizeExamProfile(p.examProfile),
     focusDone: sanitizeFocusDone(p.focusDone),
+    studyRecords: sanitizeStudyRecords(p.studyRecords),
+    studyLog: sanitizeStudyLog(p.studyLog),
   };
 }
 
@@ -320,6 +344,24 @@ function activeQuizEquals(a: ActiveQuiz | null, b: ActiveQuiz | null): boolean {
   );
 }
 
+/**
+ * A study key is actionable only if well-formed and present in the content
+ * catalogue: `apt:subjectId|chapterId` for aptitude, `topicId|chapterId` for
+ * bank topics (including English).
+ */
+function isStudyKeyInCatalogue(key: string): boolean {
+  if (!isValidStudyKey(key)) return false;
+  if (key.startsWith('apt:')) {
+    const rest = key.slice(4);
+    const sep = rest.indexOf('|');
+    if (sep <= 0) return false;
+    return !!getAptitudeChapter(rest.slice(0, sep), rest.slice(sep + 1));
+  }
+  const sep = key.indexOf('|');
+  if (sep <= 0) return false;
+  return !!getChapter(key.slice(0, sep), key.slice(sep + 1));
+}
+
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
@@ -343,6 +385,8 @@ export const useAppStore = create<AppState>()(
       cbatHistory: [],
       examProfile: { ...DEFAULT_EXAM_PROFILE },
       focusDone: {},
+      studyRecords: {},
+      studyLog: {},
 
       toggleDarkMode: () => set(s => ({ darkMode: !s.darkMode })),
       setFontScale: (mode) => set({ fontScale: mode }),
@@ -748,6 +792,8 @@ export const useAppStore = create<AppState>()(
           examHistory: [],
           cbatHistory: [],
           focusDone: {},
+          studyRecords: {},
+          studyLog: {},
           // examProfile is a user preference (exam date, minutes, targets, activeExam) and is kept.
         });
         mmkv.remove('ca_cache');
@@ -828,6 +874,42 @@ export const useAppStore = create<AppState>()(
           return { focusDone: pruned };
         }),
 
+      markStudyStudied: (key) =>
+        set(s => {
+          if (!isStudyKeyInCatalogue(key)) return s;
+          const today = getTodayISO();
+          if (s.studyRecords[key]) return s;
+          if (loggedToday(s.studyLog, today, key)) return s;
+          return {
+            studyRecords: { ...s.studyRecords, [key]: markStudied(today) },
+            studyLog: appendStudyLog(s.studyLog, today, { key, kind: 'study', at: Date.now() }),
+          };
+        }),
+
+      markStudyRevised: (key) =>
+        set(s => {
+          if (!isStudyKeyInCatalogue(key)) return s;
+          const today = getTodayISO();
+          const record = s.studyRecords[key];
+          if (!record) return s;
+          if (loggedToday(s.studyLog, today, key)) return s;
+          return {
+            studyRecords: { ...s.studyRecords, [key]: markRevised(record, today) },
+            studyLog: appendStudyLog(s.studyLog, today, { key, kind: 'revise', at: Date.now() }),
+          };
+        }),
+
+      resetStudyItem: (key) =>
+        set(s => {
+          if (!s.studyRecords[key] && !loggedToday(s.studyLog, getTodayISO(), key)) return s;
+          const studyRecords = { ...s.studyRecords };
+          delete studyRecords[key];
+          return {
+            studyRecords,
+            studyLog: removeItemFromDayLog(s.studyLog, getTodayISO(), key),
+          };
+        }),
+
       exportProgressJson: () => {
         const s = get();
         return JSON.stringify(
@@ -854,6 +936,8 @@ export const useAppStore = create<AppState>()(
               cbatHistory: s.cbatHistory,
               examProfile: s.examProfile,
               focusDone: s.focusDone,
+              studyRecords: s.studyRecords,
+              studyLog: s.studyLog,
             },
           },
           null,
@@ -893,6 +977,8 @@ export const useAppStore = create<AppState>()(
             'cbatHistory',
             'examProfile',
             'focusDone',
+            'studyRecords',
+            'studyLog',
           ];
           if (!knownKeys.some(k => k in payload)) {
             return { ok: false, error: 'No recognizable progress fields were found in this JSON.' };
@@ -936,6 +1022,8 @@ export const useAppStore = create<AppState>()(
         cbatHistory: s.cbatHistory,
         examProfile: s.examProfile,
         focusDone: s.focusDone,
+        studyRecords: s.studyRecords,
+        studyLog: s.studyLog,
       }),
       merge: (persisted, current) => {
         const p: any = persisted && typeof persisted === 'object' ? persisted : {};
