@@ -34,6 +34,10 @@ export function StudyChapterPicker({ visible, today, onClose }: StudyChapterPick
   const markStudyStudied = useAppStore(s => s.markStudyStudied);
   const markStudyRevised = useAppStore(s => s.markStudyRevised);
   const undoStudyToday = useAppStore(s => s.undoStudyToday);
+  const studyPicks = useAppStore(s => s.studyPicks);
+  const addStudyPick = useAppStore(s => s.addStudyPick);
+  const removeStudyPick = useAppStore(s => s.removeStudyPick);
+  const pickedToday = studyPicks[today] ?? [];
 
   const [query, setQuery] = useState('');
   const [subject, setSubject] = useState<string>('all');
@@ -93,6 +97,7 @@ export function StudyChapterPicker({ visible, today, onClose }: StudyChapterPick
   const renderChapter = (ch: StudyChapter, showGroup: boolean) => {
     const isDone = loggedToday(studyLog, today, ch.key);
     const hasRecord = Boolean(studyRecords[ch.key]);
+    const isPicked = pickedToday.includes(ch.key);
     return (
       <TouchableOpacity
         key={ch.key}
@@ -119,6 +124,21 @@ export function StudyChapterPicker({ visible, today, onClose }: StudyChapterPick
             )}
           </View>
         </View>
+        <TouchableOpacity
+          style={isPicked ? styles.pickedBtn : styles.pickBtn}
+          onPress={() => (isPicked ? removeStudyPick(ch.key) : addStudyPick(ch.key))}
+          accessibilityLabel={isPicked ? 'Remove from plan' : 'Add to plan'}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name={isPicked ? 'checkmark' : 'add'}
+            size={12}
+            color={isPicked ? theme.success : theme.indigo}
+          />
+          <Text style={isPicked ? styles.pickedBtnText : styles.pickBtnText}>
+            {isPicked ? 'Added' : 'Plan'}
+          </Text>
+        </TouchableOpacity>
         {isDone ? (
           <TouchableOpacity
             style={styles.doneBtn}
@@ -378,4 +398,28 @@ const createStyles = (t: AppTheme) => ({
   reviseBtnText: { fontSize: 12, fontWeight: '700' as const, color: t.indigo },
   doneBtn: { backgroundColor: t.elevated, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 },
   doneBtnText: { fontSize: 12, fontWeight: '700' as const, color: t.textMuted },
+  pickBtn: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 2,
+    backgroundColor: t.indigoSoft,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: t.indigo,
+  },
+  pickBtnText: { fontSize: 11, fontWeight: '700' as const, color: t.indigo },
+  pickedBtn: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 2,
+    backgroundColor: t.successSoft,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: t.successBorder,
+  },
+  pickedBtnText: { fontSize: 11, fontWeight: '700' as const, color: t.success },
 });

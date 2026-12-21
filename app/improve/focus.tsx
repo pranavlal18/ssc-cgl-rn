@@ -11,6 +11,7 @@ import {
   getDailyPlan,
   getStudyCatalog,
   getStudyCoverage,
+  getStudyStatus,
   loggedToday,
   type DailyPlanResult,
 } from '../../lib/study';
@@ -44,9 +45,11 @@ export default function FocusScreen() {
   const examProfile = useAppStore(s => s.examProfile);
   const studyRecords = useAppStore(s => s.studyRecords);
   const studyLog = useAppStore(s => s.studyLog);
+  const studyPicks = useAppStore(s => s.studyPicks);
   const markStudyStudied = useAppStore(s => s.markStudyStudied);
   const markStudyRevised = useAppStore(s => s.markStudyRevised);
   const undoStudyToday = useAppStore(s => s.undoStudyToday);
+  const removeStudyPick = useAppStore(s => s.removeStudyPick);
   const setExamProfile = useAppStore(s => s.setExamProfile);
 
   const [tick, setTick] = useState(0);
@@ -106,6 +109,7 @@ export default function FocusScreen() {
   const [snapshot, setSnapshot] = useState(buildSnapshot);
   if (snapshot.key !== snapshotKey) setSnapshot(buildSnapshot());
   const planResult = snapshot.plan;
+  const picks = studyPicks[today] ?? [];
   const doneInPlan = planResult.items.filter(i =>
     loggedToday(studyLog, today, i.suggestion.key)
   ).length;
@@ -303,7 +307,64 @@ export default function FocusScreen() {
         </Text>
       )}
 
-      {planResult.items.map(({ suggestion: s, estMinutes }) => {
+      {picks.length > 0 && (
+        <View style={styles.picksWrap}>
+          <Text style={styles.picksTitle}>My picks</Text>
+          {picks.map(key => {
+            const ch = catalog.byKey[key];
+            const isDone = loggedToday(studyLog, today, key);
+            const hasRecord = Boolean(studyRecords[key]);
+            return (
+              <View key={key} style={[styles.pickRow, isDone && styles.planCardDone]}>
+                <Ionicons name="pin" size={13} color={theme.indigo} />
+                <View style={styles.pickMain}>
+                  <Text style={styles.pickName} numberOfLines={1}>
+                    {ch
+                      ? `${ch.groupName} › ${ch.chapterName}`
+                      : key.startsWith('english|')
+                        ? 'English chapter'
+                        : key}
+                  </Text>
+                  <Text style={styles.pickMeta}>
+                    {ch ? getStudyStatus(studyRecords[key], today).label : 'Not in this exam catalogue'}
+                  </Text>
+                </View>
+                {isDone ? (
+                  <TouchableOpacity
+                    style={styles.doneBtn}
+                    onPress={() => undoStudyToday(key, today)}
+                    accessibilityLabel="Done today, tap to undo"
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.doneBtnText}>Done ✓</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    style={hasRecord ? styles.reviseBtn : styles.studyBtn}
+                    onPress={() => (hasRecord ? markStudyRevised(key) : markStudyStudied(key))}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={hasRecord ? styles.reviseBtnText : styles.studyBtnText}>
+                      {hasRecord ? 'Revise' : 'Studied'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  onPress={() => removeStudyPick(key)}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityLabel="Remove from plan"
+                >
+                  <Ionicons name="close" size={16} color={theme.textMuted} />
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      {planResult.items
+        .filter(({ suggestion }) => !picks.includes(suggestion.key))
+        .map(({ suggestion: s, estMinutes }) => {
         const isDone = loggedToday(studyLog, today, s.key);
         const hasRecord = Boolean(studyRecords[s.key]);
         return (
@@ -694,6 +755,30 @@ const createStyles = (t: AppTheme) => ({
     color: t.textSub,
     marginBottom: 8,
   },
+  picksWrap: { marginBottom: 10 },
+  picksTitle: {
+    fontSize: 12,
+    fontWeight: '700' as const,
+    color: t.textSub,
+    marginBottom: 6,
+    textTransform: 'uppercase' as const,
+    letterSpacing: 0.4,
+  },
+  pickRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 8,
+    backgroundColor: t.indigoSoft,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: t.indigo,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 6,
+  },
+  pickMain: { flex: 1 },
+  pickName: { fontSize: 13, fontWeight: '600' as const, color: t.text },
+  pickMeta: { fontSize: 11, color: t.textSub, marginTop: 1 },
   planCard: {
     backgroundColor: t.card,
     borderRadius: 14,
