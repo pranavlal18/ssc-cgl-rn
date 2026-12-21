@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useAppStore } from '../../store/useAppStore';
 import { ExamModeSwitch } from '../../components/ExamModeSwitch';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
@@ -41,11 +41,19 @@ export default function HomeScreen() {
   const dailyQuizDone = useAppStore(s => s.dailyQuizDone);
   const activeExam = useAppStore(s => s.examProfile.activeExam);
   const studyRecords = useAppStore(s => s.studyRecords);
+  const resetStreakIfNeeded = useAppStore(s => s.resetStreakIfNeeded);
   const router = useRouter();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const today = getTodayISO();
   const isDailyDone = dailyQuizDone === today;
+
+  // Keep the displayed streak honest across midnight / long sessions.
+  useFocusEffect(
+    useCallback(() => {
+      resetStreakIfNeeded();
+    }, [resetStreakIfNeeded])
+  );
 
   const latestCA = useMemo(() => flattenCA(getCAData()).slice(0, 3), []);
 

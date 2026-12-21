@@ -24,7 +24,7 @@ const RULES: { icon: IconName; color: string; title: string; body: string }[] = 
 
 const MODES: { icon: IconName; color: string; title: string; body: string }[] = [
   { icon: 'book', color: '#2563eb', title: 'Practice Sets', body: 'Chapter-wise sets with instant answers and explanations. Rewards are paid once per set.' },
-  { icon: 'calendar', color: '#059669', title: 'Daily Quiz', body: '20 questions, 15 minutes, once a day. Completing it extends your daily streak.' },
+  { icon: 'calendar', color: '#059669', title: 'Daily Quiz', body: '20 questions, 15 minutes, once a day. Any quiz, mock or study mark keeps your daily streak alive.' },
   { icon: 'timer', color: '#f59e0b', title: 'Marathon', body: '60 questions in 5 minutes. Best streak and accuracy win big.' },
   { icon: 'trophy', color: '#dc2626', title: 'Mock Tests', body: 'Full Tier-I pattern papers with +2 / −0.5 marking. No coins.' },
   { icon: 'refresh', color: '#7c3aed', title: 'Retest & Bookmarks', body: 'Re-attempt your mistakes or bookmarked questions as a custom quiz.' },
