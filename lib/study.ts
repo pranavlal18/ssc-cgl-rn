@@ -936,12 +936,15 @@ interface StudyPools {
 }
 
 /** Unrotated candidate pools in base order (shared by suggestions and the daily plan). */
-function buildStudyPools(input: StudySuggestionInput): StudyPools {
+function buildStudyPools(
+  input: StudySuggestionInput,
+  exclude?: ReadonlySet<string>
+): StudyPools {
   const { todayISO, records, log, catalog, weakChapters } = input;
 
   // 1. Due pool: importance desc -> most overdue -> key (getDueItems sorts).
   const duePool = getDueItems(catalog, records, todayISO)
-    .filter((item) => !loggedToday(log, todayISO, item.key))
+    .filter((item) => !loggedToday(log, todayISO, item.key) && !exclude?.has(item.key))
     .map((item) =>
       toSuggestion(
         item,
@@ -962,6 +965,7 @@ function buildStudyPools(input: StudySuggestionInput): StudyPools {
     const chapter = catalog.byKey[w.key];
     if (!chapter) continue;
     if (loggedToday(log, todayISO, chapter.key)) continue;
+    if (exclude?.has(chapter.key)) continue;
     weakSeen.add(w.key);
     const record = records[chapter.key];
     weakItems.push({
@@ -992,7 +996,8 @@ function buildStudyPools(input: StudySuggestionInput): StudyPools {
             (ch) =>
               ch.importance === tier &&
               !records[ch.key] &&
-              !loggedToday(log, todayISO, ch.key)
+              !loggedToday(log, todayISO, ch.key) &&
+              !exclude?.has(ch.key)
           )
           .map((ch) =>
             toSuggestion(ch, 'new', 'Not studied yet', 'study', getStudyStatus(undefined, todayISO).label)
@@ -1017,7 +1022,10 @@ function buildStudyPools(input: StudySuggestionInput): StudyPools {
 
   // 4. Fallback pool: studied items not yet logged today, oldest review first.
   const fallbackItems = catalog.chapters
-    .filter((ch) => records[ch.key] && !loggedToday(log, todayISO, ch.key))
+    .filter(
+      (ch) =>
+        records[ch.key] && !loggedToday(log, todayISO, ch.key) && !exclude?.has(ch.key)
+    )
     .map((ch) => ({ importance: ch.importance, chapter: ch, record: records[ch.key] }))
     .sort(
       (a, b) =>
@@ -1142,9 +1150,20 @@ export interface DailyPlanResult {
  */
 export function getDailyPlan(input: StudySuggestionInput, budgetMinutes: number): DailyPlanResult {
   const budget = clampBudget(budgetMinutes);
-  const maxItems = planItemCap(budget);
+  return getDailyPlanLimited(input, budget, planItemCap(budget));
+}
+
+/** Plan limited by both time and a slot count, never using `exclude` keys. */
+function getDailyPlanLimited(
+  input: StudySuggestionInput,
+  budgetMinutes: number,
+  slotLimit: number,
+  exclude?: ReadonlySet<string>
+): DailyPlanResult {
+  const budget = clampBudget(budgetMinutes);
+  const maxItems = Math.max(0, Math.min(PLAN_MAX_ITEMS, Math.floor(slotLimit)));
   const estFor = (s: StudySuggestion) => planItemMinutes(s.kind, budget);
-  const base = buildStudyPools(input);
+  const base = buildStudyPools(input, exclude);
   const rotate = (list: StudySuggestion[]): StudySuggestion[] =>
     input.roll > 0 ? rotateTiers(list, (x) => x.importance, input.roll) : list;
 
@@ -1217,5 +1236,159 @@ export function getDailyPlan(input: StudySuggestionInput, budgetMinutes: number)
     items,
     plannedMinutes,
     deferredDueCount: dueItems.length - shownDue,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Daily target + composed plan (manual picks first, then recommendations)
+// ---------------------------------------------------------------------------
+
+export const DEFAULT_STUDY_TARGET = 5;
+export const STUDY_TARGET_MIN = 1;
+export const STUDY_TARGET_MAX = 12;
+
+/** Clamp the user's daily chapter target to 1..12; missing/invalid -> 5. */
+export function sanitizeStudyTarget(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return DEFAULT_STUDY_TARGET;
+  return Math.max(STUDY_TARGET_MIN, Math.min(STUDY_TARGET_MAX, Math.floor(raw)));
+}
+
+export interface PlannedChapter {
+  key: string;
+  subjectLabel: string;
+  subjectColor: string;
+  groupName: string;
+  chapterName: string;
+  importance: Importance;
+  estMinutes: number;
+  source: 'picked' | 'recommended';
+  /** Short badge: "Your pick", "Recommended" or "Due revision". */
+  label: string;
+  reasonLabel: string;
+  status: string;
+  action: 'study' | 'revise';
+  route: string;
+}
+
+export interface TodayPlanResult {
+  items: PlannedChapter[];
+  pickedCount: number;
+  recommendedCount: number;
+  plannedMinutes: number;
+  targetChapters: number;
+  completedToday: number;
+  /** Manual picks alone already exceed the time budget. */
+  overBudget: boolean;
+  deferredDueCount: number;
+}
+
+/** Distinct chapter keys already acted on today. */
+export function completedTodayKeys(log: StudyLog, todayISO: string): Set<string> {
+  const out = new Set<string>();
+  const entries = log[todayISO];
+  if (!Array.isArray(entries)) return out;
+  for (const e of entries) {
+    if (e && typeof e.key === 'string') out.add(e.key);
+  }
+  return out;
+}
+
+/**
+ * Compose the day's plan: manual picks first (in order, always kept), then
+ * recommendations for the remaining target slots and remaining time.
+ */
+export function getTodayPlan(
+  input: StudySuggestionInput,
+  budgetMinutes: number,
+  targetChapters: number,
+  pickedKeys: string[]
+): TodayPlanResult {
+  const budget = clampBudget(budgetMinutes);
+  const target = sanitizeStudyTarget(targetChapters);
+
+  // Picks: valid catalogue chapters, deduped, order preserved.
+  const picked: StudyChapter[] = [];
+  const pickedSet = new Set<string>();
+  for (const key of pickedKeys) {
+    if (pickedSet.has(key)) continue;
+    const chapter = input.catalog.byKey[key];
+    if (!chapter) continue;
+    pickedSet.add(key);
+    picked.push(chapter);
+  }
+
+  const completed = completedTodayKeys(input.log, input.todayISO);
+  let completedOutsidePicks = 0;
+  completed.forEach((key) => {
+    if (!pickedSet.has(key)) completedOutsidePicks += 1;
+  });
+
+  const pickItems: PlannedChapter[] = picked.map((ch) => {
+    const record = input.records[ch.key];
+    return {
+      key: ch.key,
+      subjectLabel: ch.subjectLabel,
+      subjectColor: ch.subjectColor,
+      groupName: ch.groupName,
+      chapterName: ch.chapterName,
+      importance: ch.importance,
+      estMinutes: planItemMinutes(record ? 'weak' : 'new', budget),
+      source: 'picked',
+      label: 'Your pick',
+      reasonLabel: record ? 'Revision picked by you' : 'Picked by you',
+      status: getStudyStatus(record, input.todayISO).label,
+      action: record ? 'revise' : 'study',
+      route: ch.route,
+    };
+  });
+  const pickedMinutes = pickItems.reduce((n, i) => n + i.estMinutes, 0);
+  const overBudget = pickedMinutes > budget;
+
+  const remainingBudget = Math.max(0, budget - pickedMinutes);
+  const remainingSlots = Math.max(
+    0,
+    Math.min(PLAN_MAX_ITEMS, target - picked.length - completedOutsidePicks)
+  );
+
+  const recommended: PlannedChapter[] = [];
+  let deferredDueCount = 0;
+  if (!overBudget && remainingSlots > 0 && remainingBudget > 0) {
+    const result = getDailyPlanLimited(
+      input,
+      remainingBudget,
+      Math.min(remainingSlots, planItemCap(remainingBudget)),
+      pickedSet
+    );
+    deferredDueCount = result.deferredDueCount;
+    for (const item of result.items) {
+      const s = item.suggestion;
+      recommended.push({
+        key: s.key,
+        subjectLabel: s.subjectLabel,
+        subjectColor: s.subjectColor,
+        groupName: s.groupName,
+        chapterName: s.chapterName,
+        importance: s.importance,
+        estMinutes: item.estMinutes,
+        source: 'recommended',
+        label: s.kind === 'due' ? 'Due revision' : 'Recommended',
+        reasonLabel: s.reasonLabel,
+        status: s.status,
+        action: s.action,
+        route: s.route,
+      });
+    }
+  }
+
+  const items = [...pickItems, ...recommended];
+  return {
+    items,
+    pickedCount: pickItems.length,
+    recommendedCount: recommended.length,
+    plannedMinutes: pickedMinutes + recommended.reduce((n, i) => n + i.estMinutes, 0),
+    targetChapters: target,
+    completedToday: completed.size,
+    overBudget,
+    deferredDueCount,
   };
 }

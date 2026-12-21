@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  DEFAULT_STUDY_TARGET,
   PLAN_MAX_BUDGET_MINUTES,
   PLAN_MAX_ITEMS,
   PLAN_MIN_BUDGET_MINUTES,
@@ -22,6 +23,7 @@ import {
   getStudyStatus,
   getStudySuggestions,
   getSubjectCoverage,
+  getTodayPlan,
   isValidStudyKey,
   loggedToday,
   markRevised,
@@ -30,6 +32,7 @@ import {
   sanitizeStudyLog,
   sanitizeStudyPicks,
   sanitizeStudyRecords,
+  sanitizeStudyTarget,
   undoStudyMark,
   type StudyCatalog,
   type StudyCatalogSource,
@@ -569,4 +572,115 @@ test('sanitizeStudyPicks keeps valid unique keys on recent days', () => {
   assert.deepEqual(Object.keys(clean), ['2026-12-20', '2026-12-21']);
   assert.deepEqual(clean['2026-12-20'], ['polity|ch_1']);
   assert.deepEqual(sanitizeStudyPicks(null), {});
+});
+
+// ---------------------------------------------------------------------------
+// Daily target + composed plan (picks inside the plan)
+// ---------------------------------------------------------------------------
+
+test('sanitizeStudyTarget defaults to 5 and clamps to 1..12', () => {
+  assert.equal(DEFAULT_STUDY_TARGET, 5);
+  assert.equal(sanitizeStudyTarget(undefined), 5);
+  assert.equal(sanitizeStudyTarget('x'), 5);
+  assert.equal(sanitizeStudyTarget(NaN), 5);
+  assert.equal(sanitizeStudyTarget(3), 3);
+  assert.equal(sanitizeStudyTarget(5), 5);
+  assert.equal(sanitizeStudyTarget(8), 8);
+  assert.equal(sanitizeStudyTarget(1), 1);
+  assert.equal(sanitizeStudyTarget(12), 12);
+  assert.equal(sanitizeStudyTarget(0), 1);
+  assert.equal(sanitizeStudyTarget(99), 12);
+  assert.equal(sanitizeStudyTarget(7.9), 7);
+});
+
+test('getTodayPlan puts manual picks first in order, deduped, and fills remaining slots', () => {
+  const base = { todayISO: D, records: {}, log: {}, catalog: sugCat, weakChapters: [], roll: 0 };
+  const picks = ['apt:quant|03_percentage', 'polity|p1', 'apt:quant|03_percentage'];
+  const plan = getTodayPlan(base, 240, 5, picks);
+  assert.deepEqual(plan.items.slice(0, 2).map(i => i.key), ['apt:quant|03_percentage', 'polity|p1']);
+  assert.equal(plan.items.filter(i => i.key === 'apt:quant|03_percentage').length, 1);
+  assert.equal(plan.pickedCount, 2);
+  assert.equal(plan.recommendedCount, 3);
+  assert.equal(plan.items.length, 5);
+  assert.ok(plan.items.slice(2).every(i => i.source === 'recommended'));
+  const keys = plan.items.map(i => i.key);
+  assert.equal(new Set(keys).size, keys.length);
+});
+
+test('picks above the target are all kept and no automatic chapters are added', () => {
+  const base = { todayISO: D, records: {}, log: {}, catalog: sugCat, weakChapters: [], roll: 0 };
+  const picks = ['polity|p1', 'polity|p2', 'history|h1', 'books_authors|b1', 'abbreviations|a1', 'english|ch_4'];
+  const plan = getTodayPlan(base, 240, 3, picks);
+  assert.equal(plan.pickedCount, 6);
+  assert.equal(plan.recommendedCount, 0);
+  assert.deepEqual(plan.items.map(i => i.key), picks);
+});
+
+test('removing a pick frees a slot but never touches study records', () => {
+  const base = { todayISO: D, records: {}, log: {}, catalog: sugCat, weakChapters: [], roll: 0 };
+  const five = ['polity|p1', 'polity|p2', 'history|h1', 'books_authors|b1', 'abbreviations|a1'];
+  assert.equal(getTodayPlan(base, 240, 5, five).recommendedCount, 0);
+  assert.equal(getTodayPlan(base, 240, 5, five.slice(0, 4)).recommendedCount, 1);
+
+  const records = { 'polity|p1': markStudied(D) };
+  const before = JSON.stringify(records);
+  getTodayPlan({ ...base, records }, 240, 5, ['polity|p1']);
+  assert.equal(JSON.stringify(records), before);
+});
+
+test('old saved picks stay compatible and are never truncated by the target', () => {
+  const saved = sanitizeStudyPicks({
+    [D]: Array.from({ length: 15 }, (_, i) => `polity|ch_${i + 1}`),
+  });
+  assert.equal(saved[D].length, 15);
+});
+
+test('chapters completed today consume target slots instead of triggering replacements', () => {
+  const records = {
+    'polity|p1': rec('2026-12-01', '2026-12-01', 1, '2026-12-15'),
+    'polity|p2': rec('2026-12-01', '2026-12-01', 1, '2026-12-16'),
+  };
+  const log = {
+    [D]: [
+      { key: 'polity|p1', kind: 'revise' as const, at: 1 },
+      { key: 'polity|p2', kind: 'revise' as const, at: 2 },
+    ],
+  };
+  const base = { todayISO: D, records, log, catalog: sugCat, weakChapters: [], roll: 0 };
+  const plan = getTodayPlan(base, 240, 5, []);
+  assert.equal(plan.completedToday, 2);
+  assert.equal(plan.recommendedCount, 3);
+  assert.ok(plan.items.every(i => !['polity|p1', 'polity|p2'].includes(i.key)));
+
+  // Undo removes the log entry, so the slots come back.
+  const undone = undoStudyMark(records, log, D, 'polity|p1');
+  const after = getTodayPlan({ ...base, records: undone.records, log: undone.log }, 240, 5, []);
+  assert.equal(after.completedToday, 1);
+  assert.equal(after.recommendedCount, 4);
+});
+
+test('manual picks survive an over-budget day and suppress automatic chapters', () => {
+  const base = { todayISO: D, records: {}, log: {}, catalog: sugCat, weakChapters: [], roll: 0 };
+  const picks = ['polity|p1', 'polity|p2', 'history|h1', 'books_authors|b1', 'abbreviations|a1'];
+  const plan = getTodayPlan(base, 10, 5, picks);
+  assert.equal(plan.overBudget, true);
+  assert.equal(plan.pickedCount, 5);
+  assert.equal(plan.recommendedCount, 0);
+  assert.deepEqual(plan.items.map(i => i.key), picks);
+});
+
+test('changing target or budget recalculates recommendations but keeps picks', () => {
+  const base = { todayISO: D, records: {}, log: {}, catalog: sugCat, weakChapters: [], roll: 0 };
+  const picks = ['polity|p1', 'polity|p2'];
+  const t3 = getTodayPlan(base, 240, 3, picks);
+  const t8 = getTodayPlan(base, 240, 8, picks);
+  assert.equal(t3.recommendedCount, 1);
+  assert.equal(t8.recommendedCount, 6);
+  assert.deepEqual(t3.items.slice(0, 2).map(i => i.key), picks);
+  assert.deepEqual(t8.items.slice(0, 2).map(i => i.key), picks);
+
+  const shortBudget = getTodayPlan(base, 60, 8, picks);
+  assert.equal(shortBudget.pickedCount, 2);
+  assert.ok(shortBudget.recommendedCount < t8.recommendedCount);
+  assert.equal(getTodayPlan(base, 60, 8, []).items.length, 3);
 });
