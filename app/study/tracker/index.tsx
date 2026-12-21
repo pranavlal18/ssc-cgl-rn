@@ -121,6 +121,12 @@ export default function StudyTrackerScreen() {
     );
   }
 
+  // If the active subject filter disappears (e.g. English hidden after switching to RRB), fall back to All.
+  const effectiveBrowseSubject = useMemo(() => {
+    if (browseSubject === 'all') return 'all';
+    return catalog.subjects.some(s => s.id === browseSubject) ? browseSubject : 'all';
+  }, [browseSubject, catalog]);
+
   const browseGroups = useMemo(() => {
     const groups = catalog.subjects
       .flatMap(subject =>
@@ -138,14 +144,14 @@ export default function StudyTrackerScreen() {
       .sort((a, b) => b.importance - a.importance);
     const q = browseQuery.trim().toLowerCase();
     return groups.filter(group => {
-      if (browseSubject !== 'all' && group.subjectId !== browseSubject) return false;
+      if (effectiveBrowseSubject !== 'all' && group.subjectId !== effectiveBrowseSubject) return false;
       if (!q) return true;
       return (
         group.name.toLowerCase().includes(q) ||
         group.chapters.some(ch => ch.chapterName.toLowerCase().includes(q))
       );
     });
-  }, [catalog, browseSubject, browseQuery]);
+  }, [catalog, effectiveBrowseSubject, browseQuery]);
 
   const confirmReset = useCallback(
     (key: string) => {
@@ -366,14 +372,14 @@ export default function StudyTrackerScreen() {
         </View>
         <View style={styles.chipRow}>
           <TouchableOpacity
-            style={[styles.filterChip, browseSubject === 'all' && styles.filterChipActive]}
+            style={[styles.filterChip, effectiveBrowseSubject === 'all' && styles.filterChipActive]}
             onPress={() => setBrowseSubject('all')}
             activeOpacity={0.8}
           >
             <Text
               style={[
                 styles.filterChipText,
-                browseSubject === 'all' && styles.filterChipTextActive,
+                effectiveBrowseSubject === 'all' && styles.filterChipTextActive,
               ]}
             >
               All
