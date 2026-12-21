@@ -5,7 +5,7 @@ import { Question, countBankQuestions, getAptitudeChapter, getChapter, getTopic,
 import { buildSets, calculateSessionCoins, CoinBreakdownItem, pickDailyIndices } from '../lib/mechanics';
 import type { ExamSection } from '../lib/mock';
 import { shuffleQuizPayload } from '../lib/shuffle';
-import { getTodayISO, getYesterdayISO, hashString, seededIndices } from '../lib/utils';
+import { getTodayISO, hashString, seededIndices } from '../lib/utils';
 import {
   CbatHistoryEntry,
   ChapterStat,
@@ -41,6 +41,7 @@ import {
   undoStudyMark,
 } from '../lib/study';
 import type { StudyLog, StudyRecord } from '../lib/study';
+import { isStreakActive, nextDailyStreak } from '../lib/streak';
 
 export interface MistakeEntry {
   count: number;
@@ -379,6 +380,18 @@ function isStudyKeyInCatalogue(key: string): boolean {
   return !!getChapter(key.slice(0, sep), key.slice(sep + 1));
 }
 
+/**
+ * Streak fields to merge into an action's state update: any successful study
+ * activity keeps the daily streak alive (once per local day).
+ */
+function streakPatch(s: {
+  streak: number;
+  lastStreakDate: string | null;
+}): Partial<Pick<AppState, 'streak' | 'lastStreakDate'>> {
+  const next = nextDailyStreak(s.streak, s.lastStreakDate, getTodayISO());
+  return next.counted ? { streak: next.streak, lastStreakDate: next.lastActiveDate } : {};
+}
+
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
@@ -693,22 +706,10 @@ export const useAppStore = create<AppState>()(
           completedSets = { ...completedSets, [quiz.setKey]: true };
         }
 
-        let streak = state.streak;
-        let lastStreakDate = state.lastStreakDate;
         let dailyQuizDone = state.dailyQuizDone;
         if (quiz.mode === 'daily') {
           const today = getTodayISO();
-          if (dailyQuizDone !== today) {
-            if (lastStreakDate === today) {
-              // Already counted today.
-            } else if (lastStreakDate === getYesterdayISO()) {
-              streak = streak + 1;
-            } else {
-              streak = 1;
-            }
-            lastStreakDate = today;
-            dailyQuizDone = today;
-          }
+          if (dailyQuizDone !== today) dailyQuizDone = today;
         }
 
         const chapterStats = applyQuizToChapterStats(
@@ -755,12 +756,11 @@ export const useAppStore = create<AppState>()(
         set({
           coins: state.coins + reward.coins,
           completedSets,
-          streak,
-          lastStreakDate,
           dailyQuizDone,
           activeQuiz: null,
           chapterStats,
           quizHistory,
+          ...streakPatch(state),
           ...(mistakesChanged ? { mistakes } : {}),
         });
 
@@ -785,12 +785,8 @@ export const useAppStore = create<AppState>()(
 
       resetStreakIfNeeded: () => {
         const { lastStreakDate, streak } = get();
-        if (!lastStreakDate || streak === 0) return;
-        const today = getTodayISO();
-        const yesterday = getYesterdayISO();
-        if (lastStreakDate !== today && lastStreakDate !== yesterday) {
-          set({ streak: 0 });
-        }
+        if (streak === 0) return;
+        if (!isStreakActive(streak, lastStreakDate, getTodayISO())) set({ streak: 0 });
       },
 
       resetAllProgress: () => {
@@ -830,7 +826,10 @@ export const useAppStore = create<AppState>()(
           };
           const clean = sanitizeExamHistory([raw])[0];
           if (!clean) return s;
-          return { examHistory: [clean, ...s.examHistory].slice(0, MAX_EXAM_HISTORY) };
+          return {
+            examHistory: [clean, ...s.examHistory].slice(0, MAX_EXAM_HISTORY),
+            ...streakPatch(s),
+          };
         }),
 
       recordCbatResult: (input) =>
@@ -843,7 +842,10 @@ export const useAppStore = create<AppState>()(
           };
           const clean = sanitizeCbatHistory([raw])[0];
           if (!clean) return s;
-          return { cbatHistory: [clean, ...s.cbatHistory].slice(0, MAX_CBAT_HISTORY) };
+          return {
+            cbatHistory: [clean, ...s.cbatHistory].slice(0, MAX_CBAT_HISTORY),
+            ...streakPatch(s),
+          };
         }),
 
       recordAptitudeResult: (subjectId, chapterId, correct, total) =>
@@ -856,7 +858,7 @@ export const useAppStore = create<AppState>()(
             total,
             Date.now()
           );
-          return chapterStats === s.chapterStats ? s : { chapterStats };
+          return chapterStats === s.chapterStats ? s : { chapterStats, ...streakPatch(s) };
         }),
 
       setExamProfile: (patch) =>
@@ -908,6 +910,7 @@ export const useAppStore = create<AppState>()(
               at: Date.now(),
               prevRecord: null,
             }),
+            ...streakPatch(s),
           };
         }),
 
@@ -926,6 +929,7 @@ export const useAppStore = create<AppState>()(
               at: Date.now(),
               prevRecord: record,
             }),
+            ...streakPatch(s),
           };
         }),
 
