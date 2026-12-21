@@ -12,7 +12,7 @@ import { ExamModeSwitch } from '../../components/ExamModeSwitch';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { flattenCA, getCAData } from '../../lib/caSync';
 import { formatDateISO, formatNumber, getTodayISO } from '../../lib/utils';
-import { getDueItems, getStudyCatalog } from '../../lib/study';
+import { getStudyCatalog, getStudyCoverage } from '../../lib/study';
 import { DATA } from '../../lib/data';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -34,6 +34,11 @@ const QUICK_ACTIONS: QuickAction[] = [
   { name: 'Flashcards', icon: 'layers', route: '/study/flashcards', color: '#dc2626' },
   { name: 'My Mistakes', icon: 'alert-circle', route: '/study/mistakes', color: '#ea580c' },
 ];
+
+function pct(n: number, total: number): `${number}%` {
+  const v = total > 0 ? Math.max(0, Math.min(100, Math.round((n / total) * 100))) : 0;
+  return `${v}%`;
+}
 
 export default function HomeScreen() {
   const streak = useAppStore(s => s.streak);
@@ -57,23 +62,15 @@ export default function HomeScreen() {
 
   const latestCA = useMemo(() => flattenCA(getCAData()).slice(0, 3), []);
 
-  const studyTrackerSub = useMemo(() => {
-    if (DATA.bank.topics.length === 0) {
-      return 'Mark what you studied across GK, Maths, Reasoning & English';
-    }
+  const studyProgress = useMemo(() => {
+    if (DATA.bank.topics.length === 0) return { studied: 0, total: 0 };
     const catalog = getStudyCatalog(
       { bankTopics: DATA.bank.topics, aptSubjects: DATA.aptitude.subjects },
       activeExam
     );
-    const dueCount = getDueItems(catalog, studyRecords, today).length;
-    if (dueCount > 0) {
-      return `${dueCount} revision${dueCount === 1 ? '' : 's'} due · mark what you studied or get a suggestion`;
-    }
-    if (Object.keys(studyRecords).length === 0) {
-      return 'Mark what you studied across GK, Maths, Reasoning & English';
-    }
-    return "Mark what you studied or get today's suggestion";
-  }, [activeExam, studyRecords, today]);
+    const coverage = getStudyCoverage(catalog, studyRecords);
+    return { studied: coverage.overall.studied, total: coverage.overall.total };
+  }, [activeExam, studyRecords]);
 
   const quickActions = useMemo(
     () =>
@@ -127,36 +124,75 @@ export default function HomeScreen() {
         <Ionicons name="chevron-forward" size={24} color="#fff" />
       </TouchableOpacity>
 
+      {/* Study Tracker — lavender, calm, progress-first */}
       <TouchableOpacity
         style={styles.studyTrackerCard}
         onPress={() => router.push('/study/tracker' as any)}
         activeOpacity={0.85}
       >
-        <View style={styles.studyTrackerIcon}>
-          <Ionicons name="checkbox-outline" size={26} color={theme.indigo} />
+        <View pointerEvents="none" style={styles.stClip}>
+          <View style={styles.stBlob} />
         </View>
-        <View style={styles.dailyText}>
-          <Text style={styles.studyTrackerTitle}>Study Tracker</Text>
-          <Text style={styles.studyTrackerSub}>{studyTrackerSub}</Text>
+        <View style={styles.stIllustration}>
+          <View style={styles.stIllustrationCircle}>
+            <Ionicons name="clipboard-outline" size={30} color="#7c3aed" />
+          </View>
+          <View style={styles.stIllustrationBadge}>
+            <Ionicons name="checkmark" size={11} color="#fff" />
+          </View>
         </View>
-        <Ionicons name="chevron-forward" size={24} color={theme.indigo} />
+        <View style={styles.stBody}>
+          <Text style={styles.stTitle}>Study Tracker</Text>
+          <Text style={styles.stSub}>Plan, study, revise & track progress</Text>
+          <View style={styles.stProgressRow}>
+            <View style={styles.stProgressTrack}>
+              <View
+                style={[
+                  styles.stProgressFill,
+                  { width: pct(studyProgress.studied, studyProgress.total) },
+                ]}
+              />
+            </View>
+          </View>
+          <Text style={styles.stProgressText}>
+            {studyProgress.total > 0
+              ? `${studyProgress.studied} of ${studyProgress.total} chapters studied`
+              : 'Chapters load with the study content'}
+          </Text>
+          <View style={styles.stCta}>
+            <Text style={styles.stCtaText}>View Plan</Text>
+            <Ionicons name="chevron-forward" size={13} color="#fff" />
+          </View>
+        </View>
       </TouchableOpacity>
 
+      {/* Improve — deep teal, energetic, analytics-first */}
       <TouchableOpacity
         style={styles.improveCard}
         onPress={() => router.push('/improve' as any)}
         activeOpacity={0.85}
       >
-        <View style={styles.improveIcon}>
-          <Ionicons name="trending-up" size={26} color={theme.teal} />
+        <View pointerEvents="none" style={styles.improveClip}>
+          <View style={styles.improveGlow} />
+          <View style={styles.improveGlowTop} />
         </View>
-        <View style={styles.dailyText}>
+        <View style={styles.improveGraphic}>
+          <Ionicons name="trending-up" size={22} color="#fbbf24" style={styles.improveArrow} />
+          <View style={styles.improveBars}>
+            <View style={[styles.improveBar, { height: 14, backgroundColor: '#2dd4bf' }]} />
+            <View style={[styles.improveBar, { height: 24, backgroundColor: '#34d399' }]} />
+            <View style={[styles.improveBar, { height: 36, backgroundColor: '#6ee7b7' }]} />
+            <View style={[styles.improveBar, { height: 46, backgroundColor: '#a7f3d0' }]} />
+          </View>
+        </View>
+        <View style={styles.improveBody}>
           <Text style={styles.improveTitle}>Improve</Text>
-          <Text style={styles.improveSub}>
-            Weak areas · Exam pattern · Shortcuts · Today’s focus
-          </Text>
+          <Text style={styles.improveSub}>Weak areas · Exam pattern · Shortcuts</Text>
+          <View style={styles.improveCta}>
+            <Text style={styles.improveCtaText}>Focus Now</Text>
+            <Ionicons name="chevron-forward" size={13} color="#065f46" />
+          </View>
         </View>
-        <Ionicons name="chevron-forward" size={24} color={theme.teal} />
       </TouchableOpacity>
 
       <View style={styles.section}>
@@ -218,20 +254,70 @@ const createStyles = (t: AppTheme) => ({
   statValue: { fontSize: 20, fontWeight: '700' as const, color: t.text },
   searchBar: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, marginBottom: 16 },
   searchPlaceholder: { flex: 1, fontSize: 14, color: t.textMuted },
-  dailyCard: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 16, backgroundColor: t.primary, borderRadius: 14, marginBottom: 24 },
+  dailyCard: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 16, backgroundColor: t.primary, borderRadius: 18, marginBottom: 16 },
   dailyCardDone: { backgroundColor: t.success },
   dailyIcon: { marginRight: 12 },
   dailyText: { flex: 1 },
   dailyTitle: { fontSize: 16, fontWeight: '700' as const, color: '#fff' },
   dailySub: { fontSize: 13, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
-  improveCard: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.tealSoft, borderRadius: 14, borderWidth: 1, borderColor: t.tealBorder, marginTop: -12, marginBottom: 24 },
-  improveIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12, backgroundColor: t.card },
-  improveTitle: { fontSize: 16, fontWeight: '700' as const, color: t.teal },
-  improveSub: { fontSize: 12, color: t.teal, marginTop: 2 },
-  studyTrackerCard: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.indigoSoft, borderRadius: 14, borderWidth: 1, borderColor: t.indigo, marginBottom: 12 },
-  studyTrackerIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12, backgroundColor: t.card },
-  studyTrackerTitle: { fontSize: 16, fontWeight: '700' as const, color: t.indigo },
-  studyTrackerSub: { fontSize: 12, color: t.indigo, marginTop: 2 },
+  // Study Tracker: lavender, horizontal, progress-first.
+  studyTrackerCard: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    padding: 16,
+    backgroundColor: '#f3efff',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#c4b5fd',
+    marginBottom: 16,
+    shadowColor: '#7c3aed',
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
+  stClip: { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, borderRadius: 18, overflow: 'hidden' as const },
+  stBlob: { position: 'absolute' as const, top: -36, right: -36, width: 130, height: 130, borderRadius: 65, backgroundColor: '#e9e0ff' },
+  stIllustration: { width: 64, height: 64, marginRight: 14, alignItems: 'center' as const, justifyContent: 'center' as const },
+  stIllustrationCircle: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#e9e0ff', alignItems: 'center' as const, justifyContent: 'center' as const, borderWidth: 1, borderColor: '#d8ccff' },
+  stIllustrationBadge: { position: 'absolute' as const, right: 0, bottom: 0, width: 20, height: 20, borderRadius: 10, backgroundColor: '#7c3aed', alignItems: 'center' as const, justifyContent: 'center' as const, borderWidth: 2, borderColor: '#f3efff' },
+  stBody: { flex: 1, minWidth: 0 },
+  stTitle: { fontSize: 16, fontWeight: '800' as const, color: '#4c1d95' },
+  stSub: { fontSize: 12, color: '#6d5b9e', marginTop: 2, lineHeight: 16 },
+  stProgressRow: { marginTop: 10 },
+  stProgressTrack: { height: 6, borderRadius: 3, backgroundColor: '#e4dbfa', overflow: 'hidden' as const },
+  stProgressFill: { height: '100%' as const, borderRadius: 3, backgroundColor: '#7c3aed' },
+  stProgressText: { fontSize: 11, fontWeight: '600' as const, color: '#6d5b9e', marginTop: 5 },
+  stCta: { flexDirection: 'row' as const, alignItems: 'center' as const, alignSelf: 'flex-start' as const, gap: 3, backgroundColor: '#7c3aed', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginTop: 10 },
+  stCtaText: { fontSize: 12, fontWeight: '700' as const, color: '#fff' },
+  // Improve: deep teal, graphic left, text + CTA right.
+  improveCard: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    padding: 16,
+    backgroundColor: '#0b3b36',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#115e59',
+    marginBottom: 24,
+    shadowColor: '#0f766e',
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  improveClip: { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, borderRadius: 18, overflow: 'hidden' as const },
+  improveGlow: { position: 'absolute' as const, right: -50, bottom: -60, width: 200, height: 160, borderRadius: 100, backgroundColor: 'rgba(16,185,129,0.18)' },
+  improveGlowTop: { position: 'absolute' as const, left: -40, top: -50, width: 140, height: 120, borderRadius: 70, backgroundColor: 'rgba(45,212,191,0.10)' },
+  improveGraphic: { width: 76, height: 64, marginRight: 14, justifyContent: 'flex-end' as const },
+  improveArrow: { position: 'absolute' as const, top: 0, right: 4 },
+  improveBars: { flexDirection: 'row' as const, alignItems: 'flex-end' as const, gap: 4 },
+  improveBar: { width: 10, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
+  improveBody: { flex: 1, minWidth: 0 },
+  improveTitle: { fontSize: 17, fontWeight: '800' as const, color: '#ffffff' },
+  improveSub: { fontSize: 12, color: '#a7f3d0', marginTop: 2, lineHeight: 16 },
+  improveCta: { flexDirection: 'row' as const, alignItems: 'center' as const, alignSelf: 'flex-start' as const, gap: 3, backgroundColor: '#d1fae5', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginTop: 10 },
+  improveCtaText: { fontSize: 12, fontWeight: '800' as const, color: '#065f46' },
   section: { marginBottom: 24 },
   sectionHeader: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, marginBottom: 12 },
   sectionTitle: { fontSize: 18, fontWeight: '700' as const, color: t.text, marginBottom: 12 },
