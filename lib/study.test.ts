@@ -77,6 +77,9 @@ test('getImportance is exam-aware and chapter overrides beat topic weights', () 
   assert.equal(getImportance('english|ch_17', 'ssc_cgl'), 1);
   assert.equal(getImportance('english|ch_17', 'rrb_ntpc_sm'), 2);
   assert.equal(getImportance('computer|ch_1', 'both'), 3);
+  // English is SSC-only content: `both` keeps its SSC weight, never the RRB fallback.
+  assert.equal(getImportance('english|ch_17', 'both'), 1);
+  assert.equal(getImportance('english|ch_4', 'both'), 3);
   assert.equal(getImportance('apt:quant|03_percentage', 'both'), 2);
   assert.equal(getImportance('unknown_topic|ch_1', 'both'), 2);
 });

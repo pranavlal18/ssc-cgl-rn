@@ -216,6 +216,8 @@ function lookupExamImportance(key: string, exam: 'ssc_cgl' | 'rrb_ntpc_sm'): Imp
 /** Exam-aware importance: chapter map → GK topic map → 2; `both` takes the higher. */
 export function getImportance(key: string, activeExam: ActiveExamMode): Importance {
   if (activeExam === 'both') {
+    // English exists only in the SSC catalogue, so in `both` it keeps its SSC weight.
+    if (key.startsWith('english|')) return lookupExamImportance(key, 'ssc_cgl');
     return Math.max(
       lookupExamImportance(key, 'ssc_cgl'),
       lookupExamImportance(key, 'rrb_ntpc_sm')
