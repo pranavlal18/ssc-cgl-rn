@@ -69,7 +69,6 @@ export default function RootLayout() {
         <Stack.Screen name="improve/weak-areas" options={{ title: 'Weak Areas' }} />
         <Stack.Screen name="improve/pattern" options={{ title: 'Exam Pattern' }} />
         <Stack.Screen name="improve/tricks" options={{ title: 'Shortcuts & Tricks' }} />
-        <Stack.Screen name="improve/focus" options={{ title: 'Today’s Focus' }} />
         <Stack.Screen name="improve/history" options={{ title: 'Mock & CBAT History' }} />
 
         <Stack.Screen name="study/tracker/index" options={{ title: 'Study Tracker' }} />

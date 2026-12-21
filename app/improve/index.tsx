@@ -10,9 +10,8 @@ import { useRouter } from 'expo-router';
 import { ExamModeSwitch } from '../../components/ExamModeSwitch';
 import { useAppStore } from '../../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
-import { rankWeakChapters, rankWeakSections } from '../../lib/stats';
-import { TRICKS, getTodayFocus } from '../../lib/strategy';
-import { getTodayISO } from '../../lib/utils';
+import { rankWeakChapters } from '../../lib/stats';
+import { TRICKS } from '../../lib/strategy';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -32,48 +31,18 @@ export default function ImproveScreen() {
   const examHistory = useAppStore(s => s.examHistory);
   const examProfile = useAppStore(s => s.examProfile);
   const cbatHistory = useAppStore(s => s.cbatHistory);
-  const focusDone = useAppStore(s => s.focusDone);
-  const dailyQuizDone = useAppStore(s => s.dailyQuizDone);
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const today = getTodayISO();
 
   const weakChapters = useMemo(
     () => rankWeakChapters({ chapterStats, mistakes }, 50),
     [chapterStats, mistakes]
   );
-  const weakSections = useMemo(() => rankWeakSections(examHistory, 3), [examHistory]);
-  const mistakesCount = useMemo(() => Object.keys(mistakes).length, [mistakes]);
-
-  const focus = useMemo(
-    () =>
-      getTodayFocus({
-        dateISO: today,
-        profile: examProfile,
-        weakChapters,
-        weakSections,
-        mistakesCount,
-        dailyQuizDoneToday: dailyQuizDone === today,
-      }),
-    [today, examProfile, weakChapters, weakSections, mistakesCount, dailyQuizDone]
-  );
-
-  const doneIds = focusDone[today] ?? [];
-  const doneCount = focus.tasks.filter(t => doneIds.includes(t.id)).length;
 
   const weakSubtitle =
     weakChapters.length > 0
       ? `${weakChapters.length} weak chapter${weakChapters.length === 1 ? '' : 's'} found · Smart Drill ready`
       : 'No weak areas yet — practice a quiz or mock to unlock';
-
-  let focusSubtitle = `${doneCount}/${focus.tasks.length} tasks done today`;
-  if (focus.examDatePassed) {
-    focusSubtitle = `Exam date passed · ${doneCount}/${focus.tasks.length} tasks done`;
-  } else if (focus.daysLeft === 0) {
-    focusSubtitle = `Exam day today · ${doneCount}/${focus.tasks.length} tasks done`;
-  } else if (focus.daysLeft !== null && focus.daysLeft > 0) {
-    focusSubtitle = `${focus.daysLeft} day${focus.daysLeft === 1 ? '' : 's'} to exam · ${doneCount}/${focus.tasks.length} tasks done`;
-  }
 
   const cards: HubCard[] = [
     {
@@ -134,14 +103,6 @@ export default function ImproveScreen() {
       color: '#059669',
       route: '/study/speed-math',
     },
-    {
-      key: 'focus',
-      title: 'Today’s Focus',
-      subtitle: focusSubtitle,
-      icon: 'sunny',
-      color: '#059669',
-      route: '/improve/focus',
-    },
   ];
 
   return (
@@ -185,9 +146,9 @@ export default function ImproveScreen() {
           <Text style={styles.infoTitle}>Private by design</Text>
         </View>
         <Text style={styles.infoText}>
-          Weak areas, section scores and today’s tasks are computed only from quizzes, aptitude sets
-          and mock tests stored on your phone. Nothing is uploaded, and we never invent a weakness
-          when there is no practice history.
+          Weak areas and section scores are computed only from quizzes, aptitude sets and mock
+          tests stored on your phone. Nothing is uploaded, and we never invent a weakness when
+          there is no practice history.
         </Text>
       </View>
     </ScrollView>
