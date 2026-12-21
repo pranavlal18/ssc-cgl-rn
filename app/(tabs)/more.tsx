@@ -12,6 +12,7 @@ import { AppTheme, useThemedStyles } from '../../lib/theme';
 type IconName = keyof typeof Ionicons.glyphMap;
 
 const MODULES: { name: string; icon: IconName; route: string; color: string; desc: string }[] = [
+  { name: 'Study Tracker', icon: 'checkbox', route: '/study/tracker', color: '#4f46e5', desc: 'Mark studies, revise & suggestions' },
   { name: 'Search All', icon: 'search', route: '/study/search', color: '#0284c7', desc: 'Chapters, one-liners & Qs' },
   { name: 'Master Notes', icon: 'book', route: '/study/master-notes', color: '#7c3aed', desc: 'Question-bank study notes' },
   { name: 'One-Liners', icon: 'document-text', route: '/study/oneliners', color: '#059669', desc: 'Quick revision facts' },

@@ -12,6 +12,8 @@ import { ExamModeSwitch } from '../../components/ExamModeSwitch';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { flattenCA, getCAData } from '../../lib/caSync';
 import { formatDateISO, formatNumber, getTodayISO } from '../../lib/utils';
+import { getDueItems, getStudyCatalog } from '../../lib/study';
+import { DATA } from '../../lib/data';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -38,6 +40,7 @@ export default function HomeScreen() {
   const coins = useAppStore(s => s.coins);
   const dailyQuizDone = useAppStore(s => s.dailyQuizDone);
   const activeExam = useAppStore(s => s.examProfile.activeExam);
+  const studyRecords = useAppStore(s => s.studyRecords);
   const router = useRouter();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -45,6 +48,24 @@ export default function HomeScreen() {
   const isDailyDone = dailyQuizDone === today;
 
   const latestCA = useMemo(() => flattenCA(getCAData()).slice(0, 3), []);
+
+  const studyTrackerSub = useMemo(() => {
+    if (DATA.bank.topics.length === 0) {
+      return 'Mark what you studied across GK, Maths, Reasoning & English';
+    }
+    const catalog = getStudyCatalog(
+      { bankTopics: DATA.bank.topics, aptSubjects: DATA.aptitude.subjects },
+      activeExam
+    );
+    const dueCount = getDueItems(catalog, studyRecords, today).length;
+    if (dueCount > 0) {
+      return `${dueCount} revision${dueCount === 1 ? '' : 's'} due · mark what you studied or get a suggestion`;
+    }
+    if (Object.keys(studyRecords).length === 0) {
+      return 'Mark what you studied across GK, Maths, Reasoning & English';
+    }
+    return "Mark what you studied or get today's suggestion";
+  }, [activeExam, studyRecords, today]);
 
   const quickActions = useMemo(
     () =>
@@ -96,6 +117,21 @@ export default function HomeScreen() {
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={24} color="#fff" />
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.studyTrackerCard}
+        onPress={() => router.push('/study/tracker' as any)}
+        activeOpacity={0.85}
+      >
+        <View style={styles.studyTrackerIcon}>
+          <Ionicons name="checkbox-outline" size={26} color={theme.indigo} />
+        </View>
+        <View style={styles.dailyText}>
+          <Text style={styles.studyTrackerTitle}>Study Tracker</Text>
+          <Text style={styles.studyTrackerSub}>{studyTrackerSub}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={24} color={theme.indigo} />
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -184,6 +220,10 @@ const createStyles = (t: AppTheme) => ({
   improveIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12, backgroundColor: t.card },
   improveTitle: { fontSize: 16, fontWeight: '700' as const, color: t.teal },
   improveSub: { fontSize: 12, color: t.teal, marginTop: 2 },
+  studyTrackerCard: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.indigoSoft, borderRadius: 14, borderWidth: 1, borderColor: t.indigo, marginBottom: 12 },
+  studyTrackerIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12, backgroundColor: t.card },
+  studyTrackerTitle: { fontSize: 16, fontWeight: '700' as const, color: t.indigo },
+  studyTrackerSub: { fontSize: 12, color: t.indigo, marginTop: 2 },
   section: { marginBottom: 24 },
   sectionHeader: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, marginBottom: 12 },
   sectionTitle: { fontSize: 18, fontWeight: '700' as const, color: t.text, marginBottom: 12 },

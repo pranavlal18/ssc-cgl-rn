@@ -72,6 +72,9 @@ export default function RootLayout() {
         <Stack.Screen name="improve/focus" options={{ title: 'Today’s Focus' }} />
         <Stack.Screen name="improve/history" options={{ title: 'Mock & CBAT History' }} />
 
+        <Stack.Screen name="study/tracker/index" options={{ title: 'Study Tracker' }} />
+        <Stack.Screen name="study/tracker/history" options={{ title: 'Study History' }} />
+
         <Stack.Screen name="study/mistakes/index" options={{ title: 'My Mistakes' }} />
         <Stack.Screen name="study/bookmarks/index" options={{ title: 'Bookmarks' }} />
         <Stack.Screen name="study/current-affairs/index" options={{ title: 'Current Affairs' }} />

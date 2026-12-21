@@ -19,7 +19,6 @@ import {
   getStudySuggestions,
   getSubjectCoverage,
   loggedToday,
-  type StudyCatalog,
   type StudySuggestion,
 } from '../../../lib/study';
 import { formatDateISO, getTodayISO } from '../../../lib/utils';
@@ -59,6 +58,7 @@ export default function StudyTrackerScreen() {
     }, [])
   );
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- tick forces a date refresh on focus
   const todayISO = useMemo(() => getTodayISO(), [tick]);
 
   const catalog = useMemo(
