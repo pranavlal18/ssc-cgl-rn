@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { DATA } from '../lib/data';
@@ -165,7 +165,10 @@ export function StudyChapterPicker({ visible, today, onClose }: StudyChapterPick
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
         <View style={styles.sheet}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>Pick a chapter</Text>
@@ -259,6 +262,7 @@ export function StudyChapterPicker({ visible, today, onClose }: StudyChapterPick
               keyExtractor={ch => ch.key}
               renderItem={({ item }) => renderChapter(item, true)}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               ListEmptyComponent={<Text style={styles.empty}>No chapters match this filter.</Text>}
               style={styles.list}
             />
@@ -291,7 +295,7 @@ export function StudyChapterPicker({ visible, today, onClose }: StudyChapterPick
             />
           )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
