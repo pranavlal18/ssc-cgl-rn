@@ -551,6 +551,50 @@ export function getSubjectCoverage(
   });
 }
 
+export interface PriorityCoverage {
+  importance: Importance;
+  total: number;
+  studied: number;
+  revised: number;
+}
+
+export interface StudyCoverage {
+  overall: { total: number; studied: number; revised: number };
+  byPriority: PriorityCoverage[];
+  bySubject: SubjectCoverage[];
+}
+
+/** Coverage split by overall, priority tier (High/Medium/Normal) and subject. */
+export function getStudyCoverage(
+  catalog: StudyCatalog,
+  records: Record<string, StudyRecord>
+): StudyCoverage {
+  const overall = { total: 0, studied: 0, revised: 0 };
+  const tiers: Record<Importance, PriorityCoverage> = {
+    3: { importance: 3, total: 0, studied: 0, revised: 0 },
+    2: { importance: 2, total: 0, studied: 0, revised: 0 },
+    1: { importance: 1, total: 0, studied: 0, revised: 0 },
+  };
+  for (const ch of catalog.chapters) {
+    overall.total += 1;
+    const row = tiers[ch.importance];
+    row.total += 1;
+    const record = records[ch.key];
+    if (!record) continue;
+    overall.studied += 1;
+    row.studied += 1;
+    if (record.revisions >= 1) {
+      overall.revised += 1;
+      row.revised += 1;
+    }
+  }
+  return {
+    overall,
+    byPriority: [tiers[3], tiers[2], tiers[1]],
+    bySubject: getSubjectCoverage(catalog, records),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Day log + sanitizers
 // ---------------------------------------------------------------------------
@@ -561,6 +605,8 @@ export interface StudyLogEntry {
   key: string;
   kind: StudyActionKind;
   at: number;
+  /** Record before this action (`null` = none); kept for same-day undo. */
+  prevRecord?: StudyRecord | null;
 }
 
 /** dateISO -> entries (oldest-first within the day). */
@@ -618,6 +664,48 @@ export function removeItemFromDayLog(log: StudyLog, todayISO: string, key: strin
   return next;
 }
 
+/**
+ * Undo one chapter's mark made today: removes the day-log entry and restores
+ * the record it replaced (`prevRecord`). Legacy entries without `prevRecord`
+ * fall back to a best-effort rollback.
+ */
+export function undoStudyMark(
+  records: Record<string, StudyRecord>,
+  log: StudyLog,
+  todayISO: string,
+  key: string
+): { records: Record<string, StudyRecord>; log: StudyLog; undone: boolean } {
+  const entries = log[todayISO];
+  if (!Array.isArray(entries)) return { records, log, undone: false };
+  let index = -1;
+  for (let i = entries.length - 1; i >= 0; i--) {
+    if (entries[i]?.key === key) {
+      index = i;
+      break;
+    }
+  }
+  if (index === -1) return { records, log, undone: false };
+
+  const entry = entries[index];
+  const remaining = entries.filter((_, i) => i !== index);
+  const nextLog: StudyLog = { ...log };
+  if (remaining.length === 0) delete nextLog[todayISO];
+  else nextLog[todayISO] = remaining;
+
+  const nextRecords: Record<string, StudyRecord> = { ...records };
+  if (entry.prevRecord === null) {
+    delete nextRecords[key];
+  } else if (entry.prevRecord !== undefined) {
+    nextRecords[key] = entry.prevRecord;
+  } else if (entry.kind === 'study') {
+    if (nextRecords[key] && nextRecords[key].revisions === 0) delete nextRecords[key];
+  } else if (nextRecords[key] && nextRecords[key].revisions > 0) {
+    // Legacy revise entry: the exact prior dates are unknown.
+    nextRecords[key] = { ...nextRecords[key], revisions: nextRecords[key].revisions - 1 };
+  }
+  return { records: nextRecords, log: nextLog, undone: true };
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -647,6 +735,26 @@ export function sanitizeStudyRecords(raw: unknown): Record<string, StudyRecord> 
   return out;
 }
 
+function sanitizePrevRecord(raw: unknown): StudyRecord | null | undefined {
+  if (raw === null) return null;
+  if (!isPlainObject(raw)) return undefined;
+  const { studiedOn, lastOn, nextReviewOn, revisions } = raw;
+  if (
+    !isValidISODateLocal(studiedOn) ||
+    !isValidISODateLocal(lastOn) ||
+    !isValidISODateLocal(nextReviewOn)
+  ) {
+    return undefined;
+  }
+  if (typeof revisions !== 'number' || !Number.isFinite(revisions)) return undefined;
+  return {
+    studiedOn,
+    lastOn,
+    revisions: Math.min(MAX_REVISIONS, Math.max(0, Math.floor(revisions))),
+    nextReviewOn,
+  };
+}
+
 export function sanitizeStudyLog(raw: unknown): StudyLog {
   const out: StudyLog = {};
   if (!isPlainObject(raw)) return out;
@@ -654,6 +762,9 @@ export function sanitizeStudyLog(raw: unknown): StudyLog {
     .filter((date) => isValidISODateLocal(date) && Array.isArray(raw[date]))
     .sort()
     .slice(-MAX_LOG_DAYS);
+  // Undo only applies to today, so prevRecord is kept on the newest day only
+  // (bounds the persisted size).
+  const newestDate = validDates[validDates.length - 1];
   for (const date of validDates) {
     const list = raw[date] as unknown[];
     const entries: StudyLogEntry[] = [];
@@ -664,7 +775,13 @@ export function sanitizeStudyLog(raw: unknown): StudyLog {
       if (!isValidStudyKey(key)) continue;
       if (kind !== 'study' && kind !== 'revise') continue;
       if (typeof at !== 'number' || !Number.isFinite(at) || at <= 0) continue;
-      entries.push({ key, kind, at });
+      const prevRecord = date === newestDate ? sanitizePrevRecord(item.prevRecord) : undefined;
+      entries.push({
+        key,
+        kind,
+        at,
+        ...(prevRecord !== undefined ? { prevRecord } : {}),
+      });
     }
     if (entries.length > 0) out[date] = entries;
   }
@@ -786,31 +903,33 @@ function weakReason(w: WeakReasonInput): string {
   return 'Weak area';
 }
 
-export function getStudySuggestions(input: StudySuggestionInput, limit = 3): StudySuggestion[] {
-  const { todayISO, records, log, catalog, weakChapters, roll } = input;
-  if (limit <= 0) return [];
+interface StudyPools {
+  due: StudySuggestion[];
+  weak: StudySuggestion[];
+  new: StudySuggestion[];
+  fallback: StudySuggestion[];
+}
 
-  // 1. Due pool
-  const duePool = rotateTiers(
-    getDueItems(catalog, records, todayISO)
-      .filter((item) => !loggedToday(log, todayISO, item.key))
-      .map((item) => ({
-        importance: item.importance,
-        suggestion: toSuggestion(
-          item,
-          'due',
-          item.daysOverdue === 0
-            ? 'Due for revision · due today'
-            : `Due for revision · ${item.daysOverdue} day${item.daysOverdue === 1 ? '' : 's'} overdue`,
-          'revise',
-          getStudyStatus(item.record, todayISO).label
-        ),
-      })),
-    (x) => x.importance,
-    roll
-  ).map((x) => x.suggestion);
+/** Unrotated candidate pools in base order (shared by suggestions and the daily plan). */
+function buildStudyPools(input: StudySuggestionInput): StudyPools {
+  const { todayISO, records, log, catalog, weakChapters } = input;
 
-  // 2. Weak pool (preserve input order inside a tier, importance desc first)
+  // 1. Due pool: importance desc -> most overdue -> key (getDueItems sorts).
+  const duePool = getDueItems(catalog, records, todayISO)
+    .filter((item) => !loggedToday(log, todayISO, item.key))
+    .map((item) =>
+      toSuggestion(
+        item,
+        'due',
+        item.daysOverdue === 0
+          ? 'Due for revision · due today'
+          : `Due for revision · ${item.daysOverdue} day${item.daysOverdue === 1 ? '' : 's'} overdue`,
+        'revise',
+        getStudyStatus(item.record, todayISO).label
+      )
+    );
+
+  // 2. Weak pool (preserve input order inside a tier, importance desc first).
   const weakSeen = new Set<string>();
   const weakItems: { importance: Importance; suggestion: StudySuggestion }[] = [];
   for (const w of weakChapters) {
@@ -832,9 +951,9 @@ export function getStudySuggestions(input: StudySuggestionInput, limit = 3): Stu
     });
   }
   weakItems.sort((a, b) => b.importance - a.importance);
-  const weakPool = rotateTiers(weakItems, (x) => x.importance, roll).map((x) => x.suggestion);
+  const weakPool = weakItems.map((x) => x.suggestion);
 
-  // 3. New pool: not studied, not logged, tier first, balanced across subjects
+  // 3. New pool: not studied, not logged, tier first, balanced across subjects.
   const newByTier: Record<Importance, StudySuggestion[]> = { 3: [], 2: [], 1: [] };
   for (const tier of [3, 2, 1] as const) {
     const queues = catalog.subjects
@@ -869,10 +988,9 @@ export function getStudySuggestions(input: StudySuggestionInput, limit = 3): Stu
       }
     }
   }
-  const newFlat = [...newByTier[3], ...newByTier[2], ...newByTier[1]];
-  const newPool = rotateTiers(newFlat, (x) => x.importance, roll);
+  const newPool = [...newByTier[3], ...newByTier[2], ...newByTier[1]];
 
-  // 4. Fallback pool: studied items not yet logged today, oldest review first
+  // 4. Fallback pool: studied items not yet logged today, oldest review first.
   const fallbackItems = catalog.chapters
     .filter((ch) => records[ch.key] && !loggedToday(log, todayISO, ch.key))
     .map((ch) => ({ importance: ch.importance, chapter: ch, record: records[ch.key] }))
@@ -882,24 +1000,34 @@ export function getStudySuggestions(input: StudySuggestionInput, limit = 3): Stu
         cmpStr(a.record.lastOn, b.record.lastOn) ||
         cmpStr(a.chapter.key, b.chapter.key)
     );
-  const fallbackPool = rotateTiers(fallbackItems, (x) => x.importance, roll).map(
-    ({ chapter, record }) => {
-      const daysAgo = daysBetweenISO(record.lastOn, todayISO);
-      const reason =
-        daysAgo <= 0
-          ? 'Last revised today'
-          : `Last revised ${daysAgo} day${daysAgo === 1 ? '' : 's'} ago`;
-      return toSuggestion(
-        chapter,
-        'fallback',
-        reason,
-        'revise',
-        getStudyStatus(record, todayISO).label
-      );
-    }
-  );
+  const fallbackPool = fallbackItems.map(({ chapter, record }) => {
+    const daysAgo = daysBetweenISO(record.lastOn, todayISO);
+    const reason =
+      daysAgo <= 0
+        ? 'Last revised today'
+        : `Last revised ${daysAgo} day${daysAgo === 1 ? '' : 's'} ago`;
+    return toSuggestion(
+      chapter,
+      'fallback',
+      reason,
+      'revise',
+      getStudyStatus(record, todayISO).label
+    );
+  });
 
-  const pools = { due: duePool, weak: weakPool, new: newPool, fallback: fallbackPool };
+  return { due: duePool, weak: weakPool, new: newPool, fallback: fallbackPool };
+}
+
+export function getStudySuggestions(input: StudySuggestionInput, limit = 3): StudySuggestion[] {
+  if (limit <= 0) return [];
+  const { roll } = input;
+  const base = buildStudyPools(input);
+  const pools = {
+    due: rotateTiers(base.due, (x) => x.importance, roll),
+    weak: rotateTiers(base.weak, (x) => x.importance, roll),
+    new: rotateTiers(base.new, (x) => x.importance, roll),
+    fallback: rotateTiers(base.fallback, (x) => x.importance, roll),
+  };
   const used = new Set<string>();
   const takeUnused = (pool: StudySuggestion[]): StudySuggestion | undefined => {
     while (pool.length > 0) {
@@ -927,4 +1055,119 @@ export function getStudySuggestions(input: StudySuggestionInput, limit = 3): Stu
     out.push(pick);
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Daily plan (budget-aware, balanced)
+// ---------------------------------------------------------------------------
+
+// Minutes are estimates per item kind. Bounds mirror DAILY_MINUTES_MIN /
+// DAILY_MINUTES_MAX in lib/limits.ts (kept local to stay import-free).
+export const PLAN_ITEM_MINUTES: Record<StudySuggestionKind, number> = {
+  due: 10,
+  weak: 15,
+  new: 20,
+  fallback: 10,
+};
+export const PLAN_MIN_BUDGET_MINUTES = 10;
+export const PLAN_MAX_BUDGET_MINUTES = 720;
+export const PLAN_MAX_ITEMS = 60;
+export const PLAN_DUE_CAP_MIN_BUDGET = 45;
+export const PLAN_DUE_BUDGET_RATIO = 0.6;
+
+export interface DailyPlanItem {
+  suggestion: StudySuggestion;
+  estMinutes: number;
+}
+
+export interface DailyPlanResult {
+  items: DailyPlanItem[];
+  plannedMinutes: number;
+  deferredDueCount: number;
+}
+
+/**
+ * Fill a day's plan to the time budget: due revisions first (capped on roomy
+ * budgets so weak/new chapters aren't starved), then weak, then new by
+ * importance tier, backfilling leftover time only when those run out.
+ */
+export function getDailyPlan(input: StudySuggestionInput, budgetMinutes: number): DailyPlanResult {
+  const raw = Number.isFinite(budgetMinutes) ? budgetMinutes : 45;
+  const budget = Math.round(
+    Math.min(PLAN_MAX_BUDGET_MINUTES, Math.max(PLAN_MIN_BUDGET_MINUTES, raw))
+  );
+  const base = buildStudyPools(input);
+  const rotate = (list: StudySuggestion[]): StudySuggestion[] =>
+    input.roll > 0 ? rotateTiers(list, (x) => x.importance, input.roll) : list;
+
+  // Dedupe in priority order: due -> weak -> new -> fallback (first wins).
+  const seen = new Set<string>();
+  const dedupe = (list: StudySuggestion[]) =>
+    list.filter((s) => {
+      if (seen.has(s.key)) return false;
+      seen.add(s.key);
+      return true;
+    });
+  const dueItems = dedupe(rotate(base.due));
+  const weakItems = dedupe(rotate(base.weak));
+  const newItems = dedupe(rotate(base.new));
+  const fallbackItems = dedupe(rotate(base.fallback));
+
+  const items: DailyPlanItem[] = [];
+  let plannedMinutes = 0;
+  const take = (s: StudySuggestion) => {
+    const estMinutes = PLAN_ITEM_MINUTES[s.kind];
+    items.push({ suggestion: s, estMinutes });
+    plannedMinutes += estMinutes;
+  };
+
+  // Pass 1: due revisions, capped on roomy budgets so weak/new items fit.
+  const primaryNonDue = [...weakItems, ...newItems];
+  let dueBudgetLimit = budget;
+  if (budget >= PLAN_DUE_CAP_MIN_BUDGET && primaryNonDue.length > 0) {
+    const reserve = PLAN_ITEM_MINUTES[primaryNonDue[0].kind];
+    dueBudgetLimit = Math.max(
+      PLAN_ITEM_MINUTES.due,
+      Math.min(Math.floor(budget * PLAN_DUE_BUDGET_RATIO), budget - reserve)
+    );
+  }
+  let dueIndex = 0;
+  while (dueIndex < dueItems.length && items.length < PLAN_MAX_ITEMS) {
+    const est = PLAN_ITEM_MINUTES[dueItems[dueIndex].kind];
+    if (items.length > 0 && plannedMinutes + est > dueBudgetLimit) break;
+    take(dueItems[dueIndex]);
+    dueIndex += 1;
+  }
+
+  // Pass 2: weak, then new. Stop on the first item that does not fit.
+  let nonDueExhausted = true;
+  for (const s of primaryNonDue) {
+    if (items.length >= PLAN_MAX_ITEMS) {
+      nonDueExhausted = false;
+      break;
+    }
+    const est = PLAN_ITEM_MINUTES[s.kind];
+    if (items.length > 0 && plannedMinutes + est > budget) {
+      nonDueExhausted = false;
+      break;
+    }
+    take(s);
+  }
+
+  // Pass 3: backfill leftover budget only when nothing non-due is left.
+  if (nonDueExhausted) {
+    for (const s of [...dueItems.slice(dueIndex), ...fallbackItems]) {
+      if (items.length >= PLAN_MAX_ITEMS) break;
+      const est = PLAN_ITEM_MINUTES[s.kind];
+      if (plannedMinutes + est > budget) break;
+      take(s);
+    }
+  }
+
+  const shownDue = items.filter((i) => i.suggestion.kind === 'due').length;
+  return {
+    items,
+    plannedMinutes,
+    deferredDueCount: dueItems.length - shownDue,
+  };
 }

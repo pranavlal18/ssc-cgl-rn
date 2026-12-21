@@ -4,6 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  PLAN_MAX_BUDGET_MINUTES,
+  PLAN_MAX_ITEMS,
+  PLAN_MIN_BUDGET_MINUTES,
   RRB_CHAPTER_IMPORTANCE,
   RRB_TOPIC_IMPORTANCE,
   SSC_CHAPTER_IMPORTANCE,
@@ -11,9 +14,11 @@ import {
   addDaysISO,
   appendStudyLog,
   daysBetweenISO,
+  getDailyPlan,
   getDueItems,
   getImportance,
   getStudyCatalog,
+  getStudyCoverage,
   getStudyStatus,
   getStudySuggestions,
   getSubjectCoverage,
@@ -24,11 +29,13 @@ import {
   removeItemFromDayLog,
   sanitizeStudyLog,
   sanitizeStudyRecords,
+  undoStudyMark,
   type StudyCatalog,
   type StudyCatalogSource,
   type StudyLog,
   type StudyRecord,
 } from './study.ts';
+import { DAILY_MINUTES_MAX, DAILY_MINUTES_MIN } from './limits.ts';
 import type { WeakChapter } from './stats.ts';
 
 const fixture: StudyCatalogSource = {
@@ -413,4 +420,126 @@ test('fallback suggests oldest high-importance studied item; all caught up retur
   const allLogged: StudyLog = { [D]: Object.keys(records).map((key, i) => ({ key, kind: 'revise', at: i + 1 })) };
   const none = getStudySuggestions({ todayISO: D, records, log: allLogged, catalog: smallCat, weakChapters: [], roll: 0 }, 3);
   assert.deepEqual(none, []);
+});
+
+// ---------------------------------------------------------------------------
+// Coverage, balanced daily plan, undo
+// ---------------------------------------------------------------------------
+
+test('getStudyCoverage splits overall counts by priority tier and subject', () => {
+  const cat = getStudyCatalog(fixture, 'ssc_cgl');
+  const records = {
+    'polity|ch_1': markStudied('2026-12-21'),                                        // High (topic polity=3)
+    'apt:quant|03_percentage': markRevised(markStudied('2026-12-21'), '2026-12-21'), // Medium
+    'english|ch_17': markStudied('2026-12-21'),                                      // Normal
+    'not_in_catalogue|ch_1': markStudied('2026-12-21'),                              // ignored
+  };
+  const cov = getStudyCoverage(cat, records);
+  assert.deepEqual(cov.overall, { total: 7, studied: 3, revised: 1 });
+  assert.deepEqual(cov.byPriority.map(p => p.importance), [3, 2, 1]);
+  assert.equal(cov.byPriority[0].studied, 1);
+  assert.equal(cov.byPriority[1].revised, 1);
+  assert.equal(cov.byPriority.reduce((n, p) => n + p.total, 0), 7);
+  for (const p of cov.byPriority) assert.ok(p.studied <= p.total && p.revised <= p.studied);
+  assert.deepEqual(cov.bySubject.map(s => s.subjectId), ['gk', 'maths', 'reasoning', 'english']);
+  const rrb = getStudyCoverage(getStudyCatalog(fixture, 'rrb_ntpc_sm'), records);
+  assert.equal(rrb.bySubject.length, 3);
+  assert.equal(rrb.overall.studied, 2);
+  assert.equal(getStudyCoverage(cat, {}).overall.studied, 0);
+});
+
+test('getDailyPlan balances due revisions, weak, and new items without starvation', () => {
+  const records = {
+    'polity|p1': rec('2026-12-01', '2026-12-01', 1, '2026-12-15'), // due, High, 10m
+    'polity|p2': rec('2026-12-01', '2026-12-01', 1, '2026-12-16'), // due, High, 10m
+    'history|h1': rec('2026-12-01', '2026-12-01', 1, '2026-12-17'), // due, High, 10m
+    'books_authors|b1': rec('2026-12-01', '2026-12-01', 1, '2026-12-18'), // due, Medium, 10m
+  };
+  const weak = [weakOf('apt:quant|03_percentage', 45, 1)]; // weak unstudied, 15m
+  const base = { todayISO: D, records, log: {}, catalog: sugCat, weakChapters: weak, roll: 0 };
+
+  // 45m budget: due capped -> 2 due (20m) + 1 weak (15m) = 35m, 2 due deferred
+  const plan45 = getDailyPlan(base, 45);
+  assert.deepEqual(plan45.items.map(i => i.suggestion.key), ['polity|p1', 'polity|p2', 'apt:quant|03_percentage']);
+  assert.equal(plan45.plannedMinutes, 35);
+  assert.equal(plan45.deferredDueCount, 2);
+
+  // 45m with no weak chapters still reserves room for a 20m new chapter
+  const planNoWeak = getDailyPlan({ ...base, weakChapters: [] }, 45);
+  assert.equal(planNoWeak.items.filter(i => i.suggestion.kind === 'due').length, 2);
+  assert.equal(planNoWeak.items.some(i => i.suggestion.kind === 'new'), true);
+  assert.equal(planNoWeak.deferredDueCount, 2);
+
+  // Short budgets (<45m): no cap; minimum 1 item even when budget < first estimate
+  assert.equal(getDailyPlan(base, 25).items.length, 2);
+  assert.equal(getDailyPlan(base, 10).items.length, 1);
+  assert.equal(getDailyPlan({ ...base, records: {}, weakChapters: [] }, 10).items.length, 1);
+
+  // Large budget expands up to PLAN_MAX_ITEMS and deduplicates weak/new overlap
+  const planMax = getDailyPlan(base, 720);
+  assert.ok(planMax.items.length > plan45.items.length);
+  assert.ok(planMax.items.length <= PLAN_MAX_ITEMS);
+  const keys = planMax.items.map(i => i.suggestion.key);
+  assert.equal(new Set(keys).size, keys.length);
+
+  // Logged-today items excluded
+  const log = { [D]: [{ key: 'polity|p1', kind: 'revise' as const, at: 1 }] };
+  assert.equal(getDailyPlan({ ...base, log }, 45).items.some(i => i.suggestion.key === 'polity|p1'), false);
+
+  // Empty catalogue returns empty result
+  const empty = getStudyCatalog({ bankTopics: [], aptSubjects: [] }, 'ssc_cgl');
+  assert.deepEqual(
+    getDailyPlan({ ...base, records: {}, weakChapters: [], catalog: empty }, 45),
+    { items: [], plannedMinutes: 0, deferredDueCount: 0 }
+  );
+});
+
+test('undoStudyMark reverts newly studied and revised marks cleanly', () => {
+  const d = '2026-12-21';
+  // Undo a brand-new study mark (prevRecord: null -> record deleted)
+  const r1 = { 'polity|p1': markStudied(d) };
+  const l1 = { [d]: [{ key: 'polity|p1', kind: 'study' as const, at: 1, prevRecord: null }] };
+  const u1 = undoStudyMark(r1, l1, d, 'polity|p1');
+  assert.equal(u1.undone, true);
+  assert.equal(u1.records['polity|p1'], undefined);
+  assert.equal(loggedToday(u1.log, d, 'polity|p1'), false);
+
+  // Undo a revision (restores exact prior StudyRecord)
+  const prev = markStudied('2026-12-10');
+  const r2 = { 'polity|p1': markRevised(prev, d) };
+  const l2 = { [d]: [{ key: 'polity|p1', kind: 'revise' as const, at: 2, prevRecord: prev }] };
+  const u2 = undoStudyMark(r2, l2, d, 'polity|p1');
+  assert.equal(u2.undone, true);
+  assert.deepEqual(u2.records['polity|p1'], prev);
+  assert.equal(loggedToday(u2.log, d, 'polity|p1'), false);
+
+  // Legacy log entry without prevRecord still rolls back safely
+  const r3 = { 'polity|p1': markStudied(d) };
+  const l3 = { [d]: [{ key: 'polity|p1', kind: 'study' as const, at: 3 }] };
+  const u3 = undoStudyMark(r3, l3, d, 'polity|p1');
+  assert.equal(u3.undone, true);
+  assert.equal(u3.records['polity|p1'], undefined);
+
+  // No-op when not logged today
+  const u4 = undoStudyMark(r1, {}, d, 'polity|p1');
+  assert.equal(u4.undone, false);
+});
+
+test('sanitizeStudyLog keeps validated prevRecord only on the newest day', () => {
+  const d = '2026-12-21';
+  const kept = sanitizeStudyLog({ [d]: [{ key: 'polity|p1', kind: 'study', at: 5, prevRecord: markStudied('2026-12-01') }] });
+  assert.deepEqual(kept[d][0].prevRecord, markStudied('2026-12-01'));
+  const dropped = sanitizeStudyLog({ [d]: [{ key: 'polity|p1', kind: 'study', at: 5, prevRecord: { studiedOn: 'nope' } }] });
+  assert.equal(dropped[d][0].prevRecord, undefined);
+  const twoDays = sanitizeStudyLog({
+    '2026-12-20': [{ key: 'polity|p1', kind: 'study', at: 5, prevRecord: null }],
+    [d]: [{ key: 'polity|p1', kind: 'revise', at: 6, prevRecord: null }],
+  });
+  assert.equal(twoDays['2026-12-20'][0].prevRecord, undefined);
+  assert.equal(twoDays[d][0].prevRecord, null);
+});
+
+test('plan budget bounds mirror the daily-minutes limits', () => {
+  assert.equal(PLAN_MIN_BUDGET_MINUTES, DAILY_MINUTES_MIN);
+  assert.equal(PLAN_MAX_BUDGET_MINUTES, DAILY_MINUTES_MAX);
 });
