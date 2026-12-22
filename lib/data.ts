@@ -964,7 +964,7 @@ export interface PyqPaperScheme {
 const PYQ_PAPER_SCHEMES: Record<string, PyqPaperScheme> = {
   ssc_cgl: { perSection: { quant: 25, reasoning: 25, english: 25, ga: 25 } },
   ssc_chsl: { perSection: { quant: 25, reasoning: 25, english: 25, ga: 25 } },
-  rrb_ntpc: { perSection: { ga: 40, quant: 30, reasoning: 30 } },
+  rrb_ntpc: { perSection: { quant: 30, reasoning: 30, ga: 40 } },
 };
 
 /**
@@ -1087,6 +1087,15 @@ export function getPyqPaper(examId: string, paperIndex: number): PYQPaper | null
         questions: aptitudeSectionQuestions(e.subjectId, target, paperIndex * target),
       });
     }
+  }
+  if (scheme) {
+    // Section order follows the scheme's key order (RRB: Maths, Reasoning, GA).
+    const order = Object.keys(scheme.perSection);
+    sections.sort(
+      (a, b) =>
+        (order.indexOf(a.id) === -1 ? order.length : order.indexOf(a.id)) -
+        (order.indexOf(b.id) === -1 ? order.length : order.indexOf(b.id))
+    );
   }
   return {
     index: paperIndex,
