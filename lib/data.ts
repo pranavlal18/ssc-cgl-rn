@@ -1001,28 +1001,75 @@ function composeSectionCount(setIndices: number[], paperIndex: number, target: n
   return target > 0 ? Math.min(target, sum) : sum;
 }
 
-/** All aptitude questions of one subject (used to complete RRB papers). */
-function aptitudePool(subjectId: string): Question[] {
+/** Flat list of every aptitude set of a subject, in pool order (metadata only, loads no questions). */
+function aptitudePoolSets(subjectId: string): AptitudeSet[] {
   const subject = DATA.aptitude.subjects.find(s => s.id === subjectId);
-  const pool: Question[] = [];
+  const sets: AptitudeSet[] = [];
   if (subject) {
     for (const ch of subject.chapters) {
       for (const ty of ch.types) {
-        for (const set of ty.sets) pool.push(...set.questions);
-        for (const lv of ty.levels) for (const set of lv.sets) pool.push(...set.questions);
+        for (const set of ty.sets) sets.push(set);
+        for (const lv of ty.levels) for (const set of lv.sets) sets.push(set);
       }
     }
   }
-  return pool;
+  return sets;
 }
 
+function aptitudeSetCount(set: AptitudeSet): number {
+  return typeof set.questionCount === 'number' && set.questionCount >= 0
+    ? set.questionCount
+    : set.questions.length;
+}
+
+/** Total questions in an aptitude subject's pool, from set metadata only. */
+function aptitudePoolLength(subjectId: string): number {
+  let total = 0;
+  for (const set of aptitudePoolSets(subjectId)) total += aptitudeSetCount(set);
+  return total;
+}
+
+/**
+ * Pick `target` questions starting at `offset` in the subject's pool (wrapping
+ * around, deduped by question text). Walks set metadata first and only loads
+ * the few sets the slice actually touches — never builds the full pool.
+ */
 function aptitudeSectionQuestions(subjectId: string, target: number, offset: number): Question[] {
-  const pool = aptitudePool(subjectId);
-  if (pool.length === 0 || target <= 0) return [];
+  if (target <= 0) return [];
+  const sets: AptitudeSet[] = [];
+  const counts: number[] = [];
+  let total = 0;
+  for (const set of aptitudePoolSets(subjectId)) {
+    const count = aptitudeSetCount(set);
+    if (count <= 0) continue;
+    sets.push(set);
+    counts.push(count);
+    total += count;
+  }
+  if (total === 0) return [];
+
+  const startPos = ((offset % total) + total) % total;
+  let setCursor = 0;
+  let setStart = 0;
+  while (setCursor < sets.length - 1 && setStart + counts[setCursor] <= startPos) {
+    setStart += counts[setCursor];
+    setCursor++;
+  }
+
   const out: Question[] = [];
   const seen = new Set<string>();
-  for (let i = 0; i < pool.length * 2 && out.length < target; i++) {
-    const q = pool[(offset + i) % pool.length];
+  for (let step = 0; step < total * 2 && out.length < target; step++) {
+    const pos = (startPos + step) % total;
+    if (pos < setStart) {
+      // Wrapped back to the start of the pool.
+      setCursor = 0;
+      setStart = 0;
+    }
+    while (setCursor < sets.length - 1 && pos >= setStart + counts[setCursor]) {
+      setStart += counts[setCursor];
+      setCursor++;
+    }
+    const q = sets[setCursor].questions[pos - setStart];
     if (!q || seen.has(q.q)) continue;
     seen.add(q.q);
     out.push(q);
@@ -1042,9 +1089,12 @@ export function getPyqPaperMetas(examId: string): { index: number; sectionCount:
   const count = sections.length === 0 ? 0 : Math.min(...sections.map(s => s.setIndices.length));
   const scheme = PYQ_PAPER_SCHEMES[examId];
   const extras = examId === 'rrb_ntpc' && scheme ? RRB_EXTRA_SECTIONS.filter(e => !sections.some(s => s.id === e.id)) : [];
+  // Extra-section question counts are constant across papers — compute once from metadata.
+  const extraCounts = extras.map(e => Math.min(scheme?.perSection[e.id] ?? 0, aptitudePoolLength(e.subjectId)));
+  const extraQuestionCount = extraCounts.reduce((sum, n) => sum + n, 0);
   const out: { index: number; sectionCount: number; questionCount: number }[] = [];
   for (let n = 0; n < count; n++) {
-    let questionCount = sections.reduce((sum, s) => {
+    const questionCount = sections.reduce((sum, s) => {
       const target = scheme ? (scheme.perSection[s.id] ?? 0) : 0;
       return (
         sum +
@@ -1053,10 +1103,11 @@ export function getPyqPaperMetas(examId: string): { index: number; sectionCount:
           : getPyqSetQuestionCount(s.setIndices[n]))
       );
     }, 0);
-    for (const e of extras) {
-      questionCount += Math.min(scheme?.perSection[e.id] ?? 0, aptitudePool(e.subjectId).length);
-    }
-    out.push({ index: n, sectionCount: sections.length + extras.length, questionCount });
+    out.push({
+      index: n,
+      sectionCount: sections.length + extras.length,
+      questionCount: questionCount + extraQuestionCount,
+    });
   }
   return out;
 }
