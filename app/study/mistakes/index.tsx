@@ -11,7 +11,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { isMistakeDue, useAppStore } from '../../../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
-import { getQuestionByQid } from '../../../lib/data';
+import { getQuestionsByQids, type ResolvedQuestion } from '../../../lib/data';
 
 interface MistakeRow {
   qid: string;
@@ -41,8 +41,10 @@ export default function MistakesScreen() {
 
   const rows = useMemo<MistakeRow[]>(() => {
     const out: MistakeRow[] = [];
-    for (const [qid, entry] of Object.entries(mistakes)) {
-      const resolved = getQuestionByQid(qid);
+    const entries = Object.entries(mistakes);
+    const resolvedMap = getQuestionsByQids(entries.map(([qid]) => qid));
+    for (const [qid, entry] of entries) {
+      const resolved = resolvedMap.get(qid);
       if (!resolved) continue;
       const { question, topic, chapter } = resolved;
       out.push({
@@ -94,12 +96,12 @@ export default function MistakesScreen() {
   const startRetest = (qids: string[]) => {
     if (qids.length === 0) return;
     const unique = Array.from(new Set(qids));
-    const resolved = unique
-      .map(qid => ({ qid, res: getQuestionByQid(qid) }))
-      .filter(
-        (x): x is { qid: string; res: NonNullable<ReturnType<typeof getQuestionByQid>> } =>
-          x.res !== null
-      );
+    const resolvedMap = getQuestionsByQids(unique);
+    const resolved: { qid: string; res: ResolvedQuestion }[] = [];
+    for (const qid of unique) {
+      const res = resolvedMap.get(qid);
+      if (res) resolved.push({ qid, res });
+    }
     if (resolved.length === 0) return;
     useAppStore.getState().startCustomQuiz({
       mode: 'retest',

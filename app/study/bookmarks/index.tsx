@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAppStore } from '../../../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
-import { getQuestionByQid } from '../../../lib/data';
+import { getQuestionsByQids, type ResolvedQuestion } from '../../../lib/data';
 
 interface BookmarkRow {
   qid: string;
@@ -28,8 +28,9 @@ export default function BookmarksScreen() {
 
   const rows = useMemo<BookmarkRow[]>(() => {
     const out: BookmarkRow[] = [];
+    const resolvedMap = getQuestionsByQids(bookmarks);
     for (const qid of bookmarks) {
-      const resolved = getQuestionByQid(qid);
+      const resolved = resolvedMap.get(qid);
       if (!resolved) continue;
       out.push({
         qid,
@@ -45,12 +46,12 @@ export default function BookmarksScreen() {
   const openQuiz = (qids: string[]) => {
     if (qids.length === 0) return;
     const unique = Array.from(new Set(qids));
-    const resolved = unique
-      .map(qid => ({ qid, res: getQuestionByQid(qid) }))
-      .filter(
-        (x): x is { qid: string; res: NonNullable<ReturnType<typeof getQuestionByQid>> } =>
-          x.res !== null
-      );
+    const resolvedMap = getQuestionsByQids(unique);
+    const resolved: { qid: string; res: ResolvedQuestion }[] = [];
+    for (const qid of unique) {
+      const res = resolvedMap.get(qid);
+      if (res) resolved.push({ qid, res });
+    }
     if (resolved.length === 0) return;
     useAppStore.getState().startCustomQuiz({
       mode: 'bookmarks',

@@ -407,6 +407,25 @@ def main():
         pyq_q_rows,
     )
 
+    # FTS5 word indexes for search (content is read from the base tables).
+    cur.executescript(
+        """
+        CREATE VIRTUAL TABLE oneliner_fts USING fts5(
+            q, a,
+            content='oneliner_items', content_rowid='id',
+            tokenize='unicode61'
+        );
+        INSERT INTO oneliner_fts(rowid, q, a) SELECT id, q, a FROM oneliner_items;
+
+        CREATE VIRTUAL TABLE bank_q_fts USING fts5(
+            q,
+            content='bank_questions', content_rowid='id',
+            tokenize='unicode61'
+        );
+        INSERT INTO bank_q_fts(rowid, q) SELECT id, q FROM bank_questions;
+        """
+    )
+
     cur.executescript(
         """
         CREATE INDEX idx_bank_q_ch ON bank_questions(chapter_pk, q_idx);

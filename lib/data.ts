@@ -179,6 +179,7 @@ const aptSetCache = new Map<number, Question[]>();
 const onelinerCache = new Map<number, [string, string][]>();
 const pyqSetCache = new Map<number, Question[]>();
 const poolIdCache = new Map<string, number[]>();
+let searchFtsAvailable: boolean | null = null;
 
 const MAX_BANK_CH_CACHE = 40;
 const MAX_APT_SET_CACHE = 60;
@@ -297,6 +298,7 @@ export function initContentDb(db: SQLiteDatabase): void {
   onelinerCache.clear();
   pyqSetCache.clear();
   poolIdCache.clear();
+  searchFtsAvailable = null;
 
   // Meta
   const metaRow = db.getFirstSync<{ value: string }>(
@@ -631,6 +633,87 @@ export function getQuestionByQid(qid: string): ResolvedQuestion | null {
   return { qid, question, topic, chapter, qIndex: parsed.qIndex };
 }
 
+/**
+ * Resolve many qids at once, grouped by chapter: at most one SQLite query per
+ * chapter (or a chapter-LRU hit) instead of one query per qid.
+ */
+export function getQuestionsByQids(qids: string[]): Map<string, ResolvedQuestion> {
+  const out = new Map<string, ResolvedQuestion>();
+  if (qids.length === 0) return out;
+
+  const seen = new Set<string>();
+  const groups = new Map<
+    string,
+    { chPk: number; topic: Topic; chapter: Chapter; items: { qid: string; qIndex: number }[] }
+  >();
+  for (const qid of qids) {
+    if (seen.has(qid)) continue;
+    seen.add(qid);
+    const parsed = parseQid(qid);
+    if (!parsed) continue;
+    const topic = getTopic(parsed.topicId);
+    const chapter = topic?.chapters.find(c => c.id === parsed.chapterId);
+    if (!topic || !chapter) continue;
+    const chKey = `${parsed.topicId}|${parsed.chapterId}`;
+    const chPk = bankChapterPkMap.get(chKey);
+    if (chPk === undefined || !activeDb) {
+      const question = chapter.questions[parsed.qIndex];
+      if (question) {
+        out.set(qid, { qid, question, topic, chapter, qIndex: parsed.qIndex });
+      }
+      continue;
+    }
+    let group = groups.get(chKey);
+    if (!group) {
+      group = { chPk, topic, chapter, items: [] };
+      groups.set(chKey, group);
+    }
+    group.items.push({ qid, qIndex: parsed.qIndex });
+  }
+
+  for (const group of groups.values()) {
+    const cached = getLru(bankChapterCache, group.chPk);
+    if (cached) {
+      for (const item of group.items) {
+        const question = cached[item.qIndex];
+        if (question) {
+          out.set(item.qid, {
+            qid: item.qid,
+            question,
+            topic: group.topic,
+            chapter: group.chapter,
+            qIndex: item.qIndex,
+          });
+        }
+      }
+      continue;
+    }
+
+    const indices = Array.from(new Set(group.items.map(i => i.qIndex)));
+    const placeholders = indices.map(() => '?').join(',');
+    const rows = requireDb().getAllSync<RawQuestionRow & { q_idx: number }>(
+      `SELECT q_idx, q, options_json, answer, explain, passage, passage_group FROM bank_questions WHERE chapter_pk = ? AND q_idx IN (${placeholders})`,
+      [group.chPk, ...indices]
+    );
+    const byIndex = new Map<number, Question>();
+    for (const row of rows) byIndex.set(row.q_idx, rowToQuestion(row));
+    for (const item of group.items) {
+      const question = byIndex.get(item.qIndex);
+      if (question) {
+        out.set(item.qid, {
+          qid: item.qid,
+          question,
+          topic: group.topic,
+          chapter: group.chapter,
+          qIndex: item.qIndex,
+        });
+      }
+    }
+  }
+
+  return out;
+}
+
 export interface QuestionEntry {
   question: Question;
   qid: string;
@@ -784,13 +867,77 @@ export function pickMockPoolQuestions(
   return out;
 }
 
-/** Fast SQLite LIKE search for questions (excludes English in Railway mode). */
+/** True when the bundled DB has the FTS5 search index (older DBs fall back to LIKE). */
+function hasSearchFts(): boolean {
+  if (searchFtsAvailable !== null) return searchFtsAvailable;
+  try {
+    const db = requireDb();
+    const row = db.getFirstSync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'oneliner_fts' LIMIT 1"
+    );
+    if (!row) {
+      searchFtsAvailable = false;
+      return false;
+    }
+    // Probe the virtual table so a SQLite build without FTS5 falls back too.
+    db.getAllSync('SELECT rowid FROM oneliner_fts LIMIT 1');
+    searchFtsAvailable = true;
+  } catch {
+    searchFtsAvailable = false;
+  }
+  return searchFtsAvailable;
+}
+
+const FTS_QUERY_RE =
+  /^[A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF\u0600-\u06FF\u0900-\u097F\u0980-\u09FF\u0A00-\u0A7F\u0B80-\u0BFF\u0C00-\u0C7F\u0D00-\u0D7F\s]+$/;
+
+/**
+ * FTS5 MATCH query for simple word/phrase searches (prefix match on the last
+ * word). Returns null for short or punctuation-heavy input so those keep the
+ * exact LIKE substring behaviour.
+ */
+function ftsMatchQuery(clean: string): string | null {
+  if (clean.length < 3 || !FTS_QUERY_RE.test(clean)) return null;
+  return `"${clean.replace(/"/g, '""')}"*`;
+}
+
+/** Fast search for questions: FTS5 prefix index with a LIKE fallback for substring hits. */
 export function searchBankQuestions(
   query: string,
   options: { excludeEnglish?: boolean; limit?: number } = {}
 ): QuestionEntry[] {
   const { excludeEnglish = false, limit = 25 } = options;
-  const pattern = `%${query.trim()}%`;
+  const clean = query.trim();
+  const match = hasSearchFts() ? ftsMatchQuery(clean) : null;
+  if (match) {
+    try {
+      const rows = requireDb().getAllSync<BankJoinedRow>(
+        excludeEnglish
+          ? `SELECT c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+             FROM bank_q_fts
+             JOIN bank_questions q ON q.id = bank_q_fts.rowid
+             JOIN bank_chapters c ON c.rowid = q.chapter_pk
+             WHERE bank_q_fts MATCH ? AND c.topic_id != 'english'
+             LIMIT ?`
+          : `SELECT c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+             FROM bank_q_fts
+             JOIN bank_questions q ON q.id = bank_q_fts.rowid
+             JOIN bank_chapters c ON c.rowid = q.chapter_pk
+             WHERE bank_q_fts MATCH ?
+             LIMIT ?`,
+        [match, limit]
+      );
+      if (rows.length > 0) {
+        return rows.map(r => ({
+          qid: makeQid(r.topic_id, r.chapter_id, r.q_idx),
+          question: rowToQuestion(r),
+        }));
+      }
+    } catch {
+      searchFtsAvailable = false;
+    }
+  }
+  const pattern = `%${clean}%`;
   const rows = requireDb().getAllSync<BankJoinedRow>(
     excludeEnglish
       ? `SELECT c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
@@ -820,9 +967,27 @@ export interface OneLinerSearchHit {
   idx: number;
 }
 
-/** Fast SQLite LIKE search across all 38k+ one-liner facts. */
+/** Fast search across one-liner facts: FTS5 prefix index with a LIKE fallback. */
 export function searchOneLinerItems(query: string, limit = 25): OneLinerSearchHit[] {
-  const pattern = `%${query.trim()}%`;
+  const clean = query.trim();
+  const match = hasSearchFts() ? ftsMatchQuery(clean) : null;
+  if (match) {
+    try {
+      const rows = requireDb().getAllSync<OneLinerSearchHit>(
+        `SELECT c.subject_id AS subjectId, c.id AS chapterId, c.title AS chapterTitle, i.q, i.a, i.item_idx AS idx
+         FROM oneliner_fts
+         JOIN oneliner_items i ON i.id = oneliner_fts.rowid
+         JOIN oneliner_chapters c ON c.pk = i.chapter_pk
+         WHERE oneliner_fts MATCH ?
+         LIMIT ?`,
+        [match, limit]
+      );
+      if (rows.length > 0) return rows;
+    } catch {
+      searchFtsAvailable = false;
+    }
+  }
+  const pattern = `%${clean}%`;
   return requireDb().getAllSync<OneLinerSearchHit>(
     `SELECT c.subject_id AS subjectId, c.id AS chapterId, c.title AS chapterTitle, i.q, i.a, i.item_idx AS idx
      FROM oneliner_items i

@@ -12,6 +12,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { rankWeakChapters, rankWeakSections, WeakChapter } from '../../lib/stats';
 import {
+  AptitudeSet,
   getAptitudeChapter,
   getChapter,
   makeQid,
@@ -30,30 +31,64 @@ function coverageWidth(coverage: number): `${number}%` {
   return `${pct}%`;
 }
 
-/** All questions (with bank qids when available) from one weak chapter. */
-function collectChapterEntries(wc: WeakChapter): { question: Question; qid: string | null }[] {
+interface DrillEntry {
+  question: Question;
+  qid: string | null;
+}
+
+/** Lazy view over one weak chapter's questions; aptitude sets load only when read. */
+interface ChapterQuestionSource {
+  length: number;
+  get(index: number): DrillEntry | null;
+}
+
+function chapterQuestionSource(wc: WeakChapter): ChapterQuestionSource | null {
   if (wc.kind === 'bank') {
     const chapter = getChapter(wc.topicId, wc.chapterId);
-    if (!chapter) return [];
-    return chapter.questions.map((question, i) => ({
-      question,
-      qid: makeQid(wc.topicId, wc.chapterId, i),
-    }));
+    if (!chapter) return null;
+    const questions = chapter.questions;
+    return {
+      length: questions.length,
+      get: i => {
+        const question = questions[i];
+        return question ? { question, qid: makeQid(wc.topicId, wc.chapterId, i) } : null;
+      },
+    };
   }
   const chapter = getAptitudeChapter(wc.topicId, wc.chapterId);
-  if (!chapter) return [];
-  const out: { question: Question; qid: string | null }[] = [];
+  if (!chapter) return null;
+  const sets: AptitudeSet[] = [];
+  const starts: number[] = [];
+  let total = 0;
+  const addSet = (set: AptitudeSet) => {
+    const count =
+      typeof set.questionCount === 'number' && set.questionCount >= 0
+        ? set.questionCount
+        : set.questions.length;
+    if (count <= 0) return;
+    sets.push(set);
+    starts.push(total);
+    total += count;
+  };
   for (const type of chapter.types) {
-    for (const set of type.sets) {
-      for (const q of set.questions) out.push({ question: q, qid: null });
-    }
-    for (const level of type.levels) {
-      for (const set of level.sets) {
-        for (const q of set.questions) out.push({ question: q, qid: null });
-      }
-    }
+    for (const set of type.sets) addSet(set);
+    for (const level of type.levels) for (const set of level.sets) addSet(set);
   }
-  return out;
+  return {
+    length: total,
+    get: i => {
+      if (i < 0 || i >= total) return null;
+      let lo = 0;
+      let hi = sets.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (starts[mid] <= i) lo = mid;
+        else hi = mid - 1;
+      }
+      const question = sets[lo].questions[i - starts[lo]];
+      return question ? { question, qid: null } : null;
+    },
+  };
 }
 
 export default function WeakAreasScreen() {
@@ -83,26 +118,36 @@ export default function WeakAreasScreen() {
 
   const startSmartDrill = () => {
     if (top3.length === 0) return;
-    const seen = new Set<string>();
-    const pool: { question: Question; qid: string | null }[] = [];
-    for (const wc of top3) {
-      for (const item of collectChapterEntries(wc)) {
-        const key = item.question.q;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        pool.push(item);
-      }
-    }
-    if (pool.length === 0) {
+    const sources = top3
+      .map(chapterQuestionSource)
+      .filter((s): s is ChapterQuestionSource => s !== null && s.length > 0);
+    const total = sources.reduce((sum, s) => sum + s.length, 0);
+    if (total === 0) {
       Alert.alert('Nothing to drill yet', 'Open a chapter and practise a few questions first.');
       return;
     }
-    const count = Math.min(10, pool.length);
-    const step = Math.max(1, Math.floor(pool.length / count));
-    const picked: { question: Question; qid: string | null }[] = [];
-    for (let i = 0; i < count; i++) {
-      const item = pool[(i * step) % pool.length];
-      if (item && !picked.includes(item)) picked.push(item);
+    const entryAt = (pos: number): DrillEntry | null => {
+      let offset = pos;
+      for (const source of sources) {
+        if (offset < source.length) return source.get(offset);
+        offset -= source.length;
+      }
+      return null;
+    };
+    const count = Math.min(10, total);
+    const step = Math.max(1, Math.floor(total / count));
+    const picked: DrillEntry[] = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < count && picked.length < count; i++) {
+      const base = (i * step) % total;
+      // Walk forward from the strided position if it repeats a question text.
+      for (let attempt = 0; attempt < total; attempt++) {
+        const entry = entryAt((base + attempt) % total);
+        if (!entry || seen.has(entry.question.q)) continue;
+        seen.add(entry.question.q);
+        picked.push(entry);
+        break;
+      }
     }
     if (picked.length === 0) return;
     startCustomQuiz({
