@@ -955,27 +955,139 @@ export function getPyqPaperCount(examId: string): number {
   return Math.min(...sections.map(s => s.setIndices.length));
 }
 
-/** Per-paper meta for the paper picker. */
-export function getPyqPaperMetas(examId: string): { index: number; sectionCount: number; questionCount: number }[] {
-  const sections = getPyqExamSections(examId);
-  const count = sections.length === 0 ? 0 : Math.min(...sections.map(s => s.setIndices.length));
-  const out: { index: number; sectionCount: number; questionCount: number }[] = [];
-  for (let n = 0; n < count; n++) {
-    const questionCount = sections.reduce((sum, s) => sum + getPyqSetQuestionCount(s.setIndices[n]), 0);
-    out.push({ index: n, sectionCount: sections.length, questionCount });
+/** Questions per section that a full paper should follow. */
+export interface PyqPaperScheme {
+  perSection: Record<string, number>;
+}
+
+/** Official Tier-1 / CBT-1 question counts for the exams whose papers are bundled. */
+const PYQ_PAPER_SCHEMES: Record<string, PyqPaperScheme> = {
+  ssc_cgl: { perSection: { quant: 25, reasoning: 25, english: 25, ga: 25 } },
+  ssc_chsl: { perSection: { quant: 25, reasoning: 25, english: 25, ga: 25 } },
+  rrb_ntpc: { perSection: { ga: 40, quant: 30, reasoning: 30 } },
+};
+
+/**
+ * Compose one section of a full paper to `target` questions by walking its
+ * sets from `paperIndex` (wrapping once), deduping by question text.
+ */
+function composeSectionQuestions(
+  setIndices: number[],
+  paperIndex: number,
+  target: number
+): Question[] {
+  if (setIndices.length === 0) return [];
+  const out: Question[] = [];
+  const seen = new Set<string>();
+  const limit = target > 0 ? target : Infinity;
+  for (let i = 0; i < setIndices.length * 2 && out.length < limit; i++) {
+    const setIdx = setIndices[(paperIndex + i) % setIndices.length];
+    for (const q of getPyqSetQuestions(setIdx)) {
+      if (out.length >= limit) break;
+      if (seen.has(q.q)) continue;
+      seen.add(q.q);
+      out.push(q);
+    }
   }
   return out;
 }
 
-/** Paper n = the n-th set from every section that has one. */
+/** Set-count-based estimate for the paper picker (no question loading). */
+function composeSectionCount(setIndices: number[], paperIndex: number, target: number): number {
+  let sum = 0;
+  for (let i = 0; i < setIndices.length && sum < target; i++) {
+    sum += getPyqSetQuestionCount(setIndices[(paperIndex + i) % setIndices.length]);
+  }
+  return target > 0 ? Math.min(target, sum) : sum;
+}
+
+/** All aptitude questions of one subject (used to complete RRB papers). */
+function aptitudePool(subjectId: string): Question[] {
+  const subject = DATA.aptitude.subjects.find(s => s.id === subjectId);
+  const pool: Question[] = [];
+  if (subject) {
+    for (const ch of subject.chapters) {
+      for (const ty of ch.types) {
+        for (const set of ty.sets) pool.push(...set.questions);
+        for (const lv of ty.levels) for (const set of lv.sets) pool.push(...set.questions);
+      }
+    }
+  }
+  return pool;
+}
+
+function aptitudeSectionQuestions(subjectId: string, target: number, offset: number): Question[] {
+  const pool = aptitudePool(subjectId);
+  if (pool.length === 0 || target <= 0) return [];
+  const out: Question[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < pool.length * 2 && out.length < target; i++) {
+    const q = pool[(offset + i) % pool.length];
+    if (!q || seen.has(q.q)) continue;
+    seen.add(q.q);
+    out.push(q);
+  }
+  return out;
+}
+
+/** Extra RRB sections the PYQ bank does not carry (Maths, Reasoning from aptitude). */
+const RRB_EXTRA_SECTIONS: { id: string; name: string; subjectId: string }[] = [
+  { id: 'quant', name: 'Mathematics', subjectId: 'quant' },
+  { id: 'reasoning', name: 'General Intelligence & Reasoning', subjectId: 'reasoning' },
+];
+
+/** Per-paper meta for the paper picker. */
+export function getPyqPaperMetas(examId: string): { index: number; sectionCount: number; questionCount: number }[] {
+  const sections = getPyqExamSections(examId);
+  const count = sections.length === 0 ? 0 : Math.min(...sections.map(s => s.setIndices.length));
+  const scheme = PYQ_PAPER_SCHEMES[examId];
+  const extras = examId === 'rrb_ntpc' && scheme ? RRB_EXTRA_SECTIONS.filter(e => !sections.some(s => s.id === e.id)) : [];
+  const out: { index: number; sectionCount: number; questionCount: number }[] = [];
+  for (let n = 0; n < count; n++) {
+    let questionCount = sections.reduce((sum, s) => {
+      const target = scheme ? (scheme.perSection[s.id] ?? 0) : 0;
+      return (
+        sum +
+        (target > 0
+          ? composeSectionCount(s.setIndices, n, target)
+          : getPyqSetQuestionCount(s.setIndices[n]))
+      );
+    }, 0);
+    for (const e of extras) {
+      questionCount += Math.min(scheme?.perSection[e.id] ?? 0, aptitudePool(e.subjectId).length);
+    }
+    out.push({ index: n, sectionCount: sections.length + extras.length, questionCount });
+  }
+  return out;
+}
+
+/** Paper n = the n-th set from every section, composed to the exam scheme. */
 export function getPyqPaper(examId: string, paperIndex: number): PYQPaper | null {
   const count = getPyqPaperCount(examId);
   if (paperIndex < 0 || paperIndex >= count) return null;
-  const sections: PYQPaperSection[] = getPyqExamSections(examId).map(s => ({
-    id: s.id,
-    name: s.name,
-    questions: getPyqSetQuestions(s.setIndices[paperIndex]),
-  }));
+  const scheme = PYQ_PAPER_SCHEMES[examId];
+  const sections: PYQPaperSection[] = getPyqExamSections(examId).map(s => {
+    const target = scheme ? (scheme.perSection[s.id] ?? 0) : 0;
+    return {
+      id: s.id,
+      name: s.name,
+      questions:
+        target > 0
+          ? composeSectionQuestions(s.setIndices, paperIndex, target)
+          : getPyqSetQuestions(s.setIndices[paperIndex]),
+    };
+  });
+  if (examId === 'rrb_ntpc' && scheme) {
+    for (const e of RRB_EXTRA_SECTIONS) {
+      if (sections.some(s => s.id === e.id)) continue;
+      const target = scheme.perSection[e.id] ?? 0;
+      sections.push({
+        id: e.id,
+        name: e.name,
+        questions: aptitudeSectionQuestions(e.subjectId, target, paperIndex * target),
+      });
+    }
+  }
   return {
     index: paperIndex,
     sections,
