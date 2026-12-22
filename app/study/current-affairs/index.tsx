@@ -165,7 +165,14 @@ export default function CurrentAffairsScreen() {
       </View>
       {lastSync ? <Text style={styles.syncText}>Checked at {lastSync}</Text> : null}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterBar}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        nestedScrollEnabled
+        directionalLockEnabled
+        style={styles.filterScroll}
+        contentContainerStyle={styles.filterBar}
+      >
         {[
           { id: 'all', label: 'All' },
           { id: 'saved', label: `Saved (${caBookmarks.length})` },
@@ -188,7 +195,14 @@ export default function CurrentAffairsScreen() {
       </ScrollView>
 
       {availableDates.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dateBar}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          nestedScrollEnabled
+          directionalLockEnabled
+          style={styles.filterScroll}
+          contentContainerStyle={styles.dateBar}
+        >
           <TouchableOpacity
             style={[styles.dateChip, selectedDate === 'all' && styles.dateChipActive]}
             onPress={() => setSelectedDate('all')}
@@ -267,13 +281,14 @@ const createStyles = (t: AppTheme) => ({
   emptyState: { alignItems: 'center' as const, padding: 40 },
   emptyText: { fontSize: 18, fontWeight: '600' as const, color: t.text, marginTop: 12 },
   emptySub: { fontSize: 13, color: t.textSub, marginTop: 4, textAlign: 'center' as const },
-  filterBar: { paddingHorizontal: 16, paddingBottom: 6, gap: 6, alignItems: 'center' as const },
-  filterChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: t.card, borderWidth: 1, borderColor: t.border },
+  filterScroll: { flexGrow: 0, flexShrink: 0 },
+  filterBar: { paddingLeft: 16, paddingRight: 24, paddingBottom: 6, gap: 6, alignItems: 'center' as const },
+  filterChip: { flexShrink: 0, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: t.card, borderWidth: 1, borderColor: t.border },
   filterChipActive: { backgroundColor: t.primary, borderColor: t.primary },
   filterChipText: { fontSize: 12, fontWeight: '600' as const, color: t.textSub, textTransform: 'capitalize' as const },
   filterChipTextActive: { color: '#fff' },
-  dateBar: { paddingHorizontal: 16, paddingBottom: 6, gap: 6, alignItems: 'center' as const },
-  dateChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: t.elevated },
+  dateBar: { paddingLeft: 16, paddingRight: 24, paddingBottom: 6, gap: 6, alignItems: 'center' as const },
+  dateChip: { flexShrink: 0, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: t.elevated },
   dateChipActive: { backgroundColor: t.primarySoft, borderWidth: 1, borderColor: t.primaryBorder },
   dateChipText: { fontSize: 11, fontWeight: '600' as const, color: t.textSub },
   dateChipTextActive: { color: t.primary },
