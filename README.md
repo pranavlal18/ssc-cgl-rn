@@ -15,7 +15,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" />
   <img alt="Platforms" src="https://img.shields.io/badge/Platforms-Android%20%7C%20iOS-3ddc84?logo=android&logoColor=white" />
   <img alt="Offline first" src="https://img.shields.io/badge/Offline-first-2563eb" />
-  <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-138808" />
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-138808" /></a>
 </p>
 
 ---
@@ -23,7 +23,6 @@
 ## Table of Contents
 
 - [About](#about)
-- [Content at a Glance](#content-at-a-glance)
 - [Features](#features)
   - [Exam Tracks & Modes](#exam-tracks--modes)
   - [Practice & Tests](#practice--tests)
@@ -49,23 +48,6 @@
 **SSC Mock** is a cross-platform React Native app built with Expo Router. It bundles the complete question bank, notes and previous-year papers as a local SQLite database so every feature works with zero network connection. The only online features are optional refreshes of Current Affairs and dated official exam papers, plus over-the-air app updates.
 
 The app is built around one idea: **know exactly what to study today**. Practice results feed an on-device analytics layer that ranks weak chapters, schedules revisions and composes a day-by-day study plan that respects your exam date, available time and manual picks.
-
-## Content at a Glance
-
-| Content | Size |
-| --- | --- |
-| GK, English & topic-wise question bank | **38,863 questions** across **27 topics** and **439 chapters** |
-| Quantitative Aptitude + Reasoning | **10,794 questions** across **48 chapters**, **322 exercise types** and **1,132 practice sets** |
-| Previous-year papers (PYQ) | **13,859 questions** in **628 sets** — **130 full papers** across **SSC CGL, SSC CHSL, SSC MTS, SSC CPO and RRB NTPC** |
-| One-Liners | **38,513 quick-revision facts** across **37 subjects** and **496 chapters** |
-| Current Affairs | Daily news highlights generated from The Hindu + PIB, refreshed twice a day |
-| Exam patterns & shortcuts | **5 pattern guides** (SSC CGL Tier-I/II, RRB CBT-1, CBT-2 Station Master, SM CBAT) and **59 curated tricks** |
-| Official dated papers | Downloadable real exam papers (e.g. SSC CGL Tier-I 30 Sep 2026 Shift 2 · 100 Q) |
-| Mock tests | SSC CGL quick mocks, full 100-question mocks, RRB NTPC CBT-1 and Station Master CBT-2 mocks |
-| Station Master CBAT | 5 psycho-test batteries with short-drill and real-exam-length modes |
-| Speed Math drills | 5 timed mental-math modes: squares, cubes, % ↔ fraction, tables, mixed |
-
----
 
 ## Features
 
@@ -290,25 +272,6 @@ npx eas-cli@latest update --branch production --environment production --platfor
 
 `ca-pipeline/generate.js` is an extended RSS generator (PIB ministry feeds, PRS, newspapers) used for richer daily decks.
 
-### Dated Official Papers
-
-```bash
-# 1. Extract MCQs from an official DigiALM response-sheet PDF to a draft CSV
-python scripts/parse-paper-pdf.py papers/inbox/<file>.pdf --out papers/inbox/<file>.csv
-
-# 2. Validate, de-duplicate and package into papers/<id>.json + papers/index.json
-python scripts/build-paper-pack.py --input papers/inbox/<file>.csv \
-  --exam ssc_cgl --stage tier1 --date 2025-09-12 --shift "Shift 1"
-```
-
-The packer checks every incoming question against the existing content DB and previously published papers (SHA-256 fingerprints), never modifies existing questions, and logs skipped duplicates. Pushing `papers/**` redeploys the manifest so users can download the new paper in-app.
-
-### Content Database
-
-```bash
-npm run build:db   # python scripts/build-content-db.py -> assets/data/sscmock.db
-```
-
 ---
 
 ## Privacy
@@ -328,30 +291,6 @@ SSC Mock is an independent study tool and is not affiliated with the Staff Selec
 
 ## License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for the full text.
-
-```text
-MIT License
-
-Copyright (c) 2026 pranavlal18
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
+This project is licensed under the [MIT License](LICENSE) - click to read the full license text in the [LICENSE](LICENSE) file.
 
 The MIT License covers the application source code. Study content bundled with the app (questions, notes, current affairs summaries and exam pattern data) is provided for personal study and reference only; all trademarks and original source material remain the property of their respective owners.
