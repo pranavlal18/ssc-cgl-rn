@@ -1,4 +1,8 @@
 import { Question, pickMockPoolQuestions } from './data';
+import { RRB_WRONG_MARK } from './marks';
+
+export { computeExamScore, formatMarkValue } from './marks';
+export type { ExamScore } from './marks';
 
 export interface ExamSection {
   id: string;
@@ -210,7 +214,7 @@ export function buildRrbMockPaper(mockId: string): MockPaper | null {
     sections,
     totalQuestions: totalQ,
     correctMark: 1,
-    wrongMark: -0.33,
+    wrongMark: RRB_WRONG_MARK,
     examCategory: 'railway',
   };
 }
@@ -224,41 +228,4 @@ export function getMockPaper(mockId: string): MockPaper | null {
   return buildMockPaper(variant);
 }
 
-export interface ExamScore {
-  correct: number;
-  wrong: number;
-  unattempted: number;
-  total: number;
-  score: number;
-  maxScore: number;
-  accuracy: number;
-}
 
-export function computeExamScore(
-  questions: Question[],
-  answers: (number | null)[],
-  correctMark = 2,
-  wrongMark = -0.5
-): ExamScore {
-  let correct = 0;
-  let wrong = 0;
-  let unattempted = 0;
-  for (let i = 0; i < questions.length; i++) {
-    const a = answers[i];
-    if (a === null || a === undefined) unattempted++;
-    else if (a === questions[i].answer) correct++;
-    else wrong++;
-  }
-  const total = questions.length;
-  const score = correct * correctMark + wrong * wrongMark;
-  const accuracy = questions.length > 0 ? Math.round((correct / questions.length) * 100) : 0;
-  return {
-    correct,
-    wrong,
-    unattempted,
-    total,
-    score: Math.round(score * 100) / 100,
-    maxScore: Math.round(total * correctMark * 100) / 100,
-    accuracy,
-  };
-}

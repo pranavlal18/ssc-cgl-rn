@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ExamPlayer } from '../../../../components/ExamPlayer';
 import { ExamIntro } from '../../../../components/ExamIntro';
 import { getPYQExam, getPyqPaper } from '../../../../lib/data';
+import { RRB_WRONG_MARK, formatMarkValue } from '../../../../lib/marks';
 import { AppTheme, useTheme, useThemedStyles } from '../../../../lib/theme';
 import { param } from '../../../../lib/utils';
 
@@ -39,9 +40,9 @@ export default function PYQPaperScreen() {
   const title = `${exam.name} · Paper ${paper.index + 1}`;
   const isRailway = exam.category === 'railway';
   const correctMark = isRailway ? 1 : 2;
-  const wrongMark = isRailway ? -0.33 : -0.5;
+  const wrongMark = isRailway ? RRB_WRONG_MARK : -0.5;
   const durationMin = isRailway ? 90 : 60;
-  const wrongStr = String(wrongMark).replace('-', '−');
+  const wrongStr = formatMarkValue(wrongMark);
 
   if (!started) {
     return (

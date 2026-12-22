@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   View,
   Text,
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import {
   CBAT_BATTERIES,
   CbatBatteryId,
@@ -53,6 +54,24 @@ export default function CbatPlayScreen() {
     passed: boolean;
   } | null>(null);
   const submittedRef = useRef(false);
+
+  usePreventRemove(!finished, ({ repeat }) => {
+    Alert.alert(
+      'Leave CBAT drill?',
+      'This attempt will be discarded and not recorded.',
+      [
+        { text: 'Stay', style: 'cancel' },
+        {
+          text: 'Leave',
+          style: 'destructive',
+          onPress: () => {
+            setFinished(true);
+            repeat();
+          },
+        },
+      ]
+    );
+  });
 
   useEffect(() => {
     if (finished) return;
@@ -130,12 +149,17 @@ export default function CbatPlayScreen() {
             ]}
           >
             <Text style={styles.resultBadge}>
-              {finalStats.passed ? 'QUALIFIED (EST. T ≥ 42)' : 'NEEDS MORE SPEED / ACCURACY'}
+              {finalStats.passed
+                ? 'PRACTICE ESTIMATE ONLY · T ≥ 42'
+                : 'PRACTICE ESTIMATE ONLY · BELOW T 42'}
             </Text>
-            <Text style={styles.resultTScore}>Est. T-Score: {finalStats.tScore}</Text>
+            <Text style={styles.resultTScore}>Practice Est. T-Score: {finalStats.tScore}</Text>
             <Text style={styles.resultSub}>
               {finalStats.correct}/{total} correct ({finalStats.accuracy}%) ·{' '}
               {(finalStats.avgTimeMs / 1000).toFixed(1)}s per item
+            </Text>
+            <Text style={styles.resultNote}>
+              Practice estimate only - not an official SSC T-score.
             </Text>
           </View>
 
@@ -201,6 +225,10 @@ export default function CbatPlayScreen() {
           </Text>
         </View>
       </View>
+
+      <Text style={styles.estimateNote}>
+        Practice estimate only - not an official SSC T-score.
+      </Text>
 
       <ScrollView contentContainerStyle={styles.playContent}>
         <Text style={styles.prompt}>{current.prompt}</Text>
@@ -303,6 +331,8 @@ const createStyles = (t: AppTheme) => ({
   resultBadge: { fontSize: 11, fontWeight: '800' as const, color: 'rgba(255,255,255,0.9)', letterSpacing: 0.6 },
   resultTScore: { fontSize: 28, fontWeight: '800' as const, color: '#fff', marginTop: 6 },
   resultSub: { fontSize: 13, color: 'rgba(255,255,255,0.92)', marginTop: 4 },
+  resultNote: { fontSize: 11, color: 'rgba(255,255,255,0.9)', marginTop: 6, textAlign: 'center' as const },
+  estimateNote: { fontSize: 11, color: t.textMuted, textAlign: 'center' as const, paddingHorizontal: 16, paddingTop: 8 },
   actionsRow: { flexDirection: 'row' as const, gap: 10, marginBottom: 16 },
   retryBtn: { flex: 1, flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: t.primarySoft, borderRadius: 12, paddingVertical: 14, borderWidth: 1, borderColor: t.primaryBorder },
   retryText: { fontSize: 15, fontWeight: '700' as const, color: t.primary },

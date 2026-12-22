@@ -1,4 +1,5 @@
 import { MockPaper } from './mock';
+import { formatMarkValue } from './marks';
 import { mmkv } from './storage';
 
 export const OFFICIAL_PAPERS_BASE_URL = 'https://pranavlal18.github.io/ssc-cgl-rn';
@@ -141,7 +142,7 @@ export function getDownloadedPaperById(id: string): MockPaper | null {
     return {
       id: p.id,
       title: String(p.title || id),
-      subtitle: `${formatPaperDate(String(p.examDate || ''))}${p.shift ? ` · ${p.shift}` : ''} · ${totalQuestions} Q · ${Math.round(durationSec / 60)} min · +${correctMark} / ${wrongMark}`,
+      subtitle: `${formatPaperDate(String(p.examDate || ''))}${p.shift ? ` · ${p.shift}` : ''} · ${totalQuestions} Q · ${Math.round(durationSec / 60)} min · +${correctMark} / ${formatMarkValue(wrongMark)}`,
       durationSec,
       sections: p.sections,
       totalQuestions,

@@ -36,7 +36,8 @@ export default function CbatHubScreen() {
           <View style={styles.heroText}>
             <Text style={styles.heroTitle}>Station Master CBAT (Psycho)</Text>
             <Text style={styles.heroSub}>
-              Qualify ALL 5 batteries with T-Score ≥ 42 individually · Contributes 30% to Level-6 merit.
+              Practice estimate only - not an official SSC T-score. Qualify ALL 5 batteries with
+              practice T-Score ≥ 42 individually · Contributes 30% to Level-6 merit.
             </Text>
           </View>
         </View>
@@ -46,7 +47,7 @@ export default function CbatHubScreen() {
             <Text style={styles.metricValue}>
               {summary.passedCount} / {summary.totalBatteries}
             </Text>
-            <Text style={styles.metricLabel}>Batteries ≥ 42</Text>
+            <Text style={styles.metricLabel}>Est. Batteries ≥ 42</Text>
           </View>
           <View style={styles.metricBox}>
             <Text style={styles.metricValue}>
@@ -66,7 +67,7 @@ export default function CbatHubScreen() {
       <View style={styles.ruleBox}>
         <Ionicons name="information-circle" size={16} color={theme.primaryText} />
         <Text style={styles.ruleText}>
-          No negative marking in CBAT. Work rapidly and accurately—failing even one battery disqualifies for Station Master.
+          Practice estimate only - not an official SSC T-score. No negative marking in CBAT. Work rapidly and accurately—failing even one battery disqualifies for Station Master.
         </Text>
       </View>
 

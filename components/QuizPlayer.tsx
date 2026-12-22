@@ -8,10 +8,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { usePreventRemove, useRouter } from 'expo-router';
 import { fontScaleMultiplier, useAppStore } from '../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../lib/theme';
 import { formatTime } from '../lib/utils';
+import { openQuestionReport } from '../lib/reportQuestion';
 
 interface QuizPlayerProps {
   /** true: remaining time from the quiz's timeLimitSec (auto-submits at 0); false: elapsed stopwatch. */
@@ -42,6 +43,24 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
   const [nowMs, setNowMs] = useState<number | null>(null);
   const finishedRef = useRef(false);
 
+  usePreventRemove(!!quiz && !finished, ({ repeat }) => {
+    Alert.alert(
+      'Leave quiz?',
+      'Your progress in this quiz will not be submitted.',
+      [
+        { text: 'Stay', style: 'cancel' },
+        {
+          text: 'Leave',
+          style: 'destructive',
+          onPress: () => {
+            setFinished(true);
+            repeat();
+          },
+        },
+      ]
+    );
+  });
+
   const quizKey = quiz ? `${quiz.mode}|${quiz.startedAt}|${quiz.questions.length}` : 'none';
   const prevKeyRef = useRef(quizKey);
   useEffect(() => {
@@ -64,30 +83,29 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
     setFinished(true);
     const result = finishQuiz();
     if (!result) {
-      finishedRef.current = false;
-      setFinished(false);
-      router.replace('/(tabs)/home');
+      setTimeout(() => router.replace('/(tabs)/home'), 0);
       return;
     }
-    router.replace({
-      pathname: '/quiz/result',
-      params: {
-        mode: result.mode,
-        coins: String(result.coins),
-        accuracy: String(result.accuracy),
-        correct: String(result.correct),
-        wrong: String(result.wrong),
-        skipped: String(result.skipped),
-        total: String(result.total),
-        timeSpent: String(result.timeSpent),
-        maxStreak: String(result.maxStreak),
-        alreadyCompleted: result.alreadyCompleted ? '1' : '0',
-        breakdown: JSON.stringify(result.breakdown),
-        correctQids: JSON.stringify(result.correctQids),
-        wrongQids: JSON.stringify(result.wrongQids),
-        ...(finishParams ?? {}),
-      },
-    });
+    const params = {
+      mode: result.mode,
+      coins: String(result.coins),
+      accuracy: String(result.accuracy),
+      correct: String(result.correct),
+      wrong: String(result.wrong),
+      skipped: String(result.skipped),
+      total: String(result.total),
+      timeSpent: String(result.timeSpent),
+      maxStreak: String(result.maxStreak),
+      alreadyCompleted: result.alreadyCompleted ? '1' : '0',
+      breakdown: JSON.stringify(result.breakdown),
+      correctQids: JSON.stringify(result.correctQids),
+      wrongQids: JSON.stringify(result.wrongQids),
+      ...(finishParams ?? {}),
+    };
+    // Let the removal guard turn off after `finished` renders before replacing.
+    setTimeout(() => {
+      router.replace({ pathname: '/quiz/result', params });
+    }, 0);
   }, [finishQuiz, router, finishParams]);
 
   const timeLimit = quiz?.timeLimitSec ?? null;
@@ -219,6 +237,26 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
                 </Text>
               </TouchableOpacity>
             ) : null}
+            <TouchableOpacity
+              style={styles.reportBtn}
+              onPress={() =>
+                openQuestionReport(question, {
+                  source: quiz.label,
+                  examId: quiz.mode,
+                  qid: qid ?? undefined,
+                  index: safeIndex,
+                }).catch(() => {
+                  Alert.alert(
+                    'Could not open link',
+                    'Check your browser or internet connection and try again.'
+                  );
+                })
+              }
+              accessibilityLabel="Report this question"
+            >
+              <Ionicons name="flag-outline" size={13} color={theme.textMuted} />
+              <Text style={styles.reportText}>Report</Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -347,6 +385,8 @@ const createStyles = (t: AppTheme) => ({
   bookmarkBtnActive: { backgroundColor: t.primary, borderColor: t.primary },
   bookmarkText: { fontSize: 12, fontWeight: '600' as const, color: t.primary },
   bookmarkTextActive: { color: '#fff' },
+  reportBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, borderWidth: 1, borderColor: t.border, backgroundColor: t.elevated, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 16 },
+  reportText: { fontSize: 11, fontWeight: '600' as const, color: t.textMuted },
   questionText: { fontSize: 16, fontWeight: '600' as const, color: t.text, marginBottom: 14, lineHeight: 24 },
   options: { gap: 10 },
   option: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 10, borderWidth: 1, borderColor: t.border },

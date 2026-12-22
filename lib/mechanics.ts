@@ -180,22 +180,9 @@ export function calculateSessionCoins(
   };
 }
 
-const dailyCache = new Map<string, Question[]>();
-
 /** Deterministic indices for the daily set; changes with the local date. */
 export function pickDailyIndices(dateISO: string, total: number, count = 20): number[] {
   if (total <= 0) return [];
   const seed = (hashString(dateISO) ^ 0x85ebca6b) >>> 0;
   return seededIndices(total, count, seed);
-}
-
-/** Deterministic daily set (20 questions) that changes with the local date. */
-export function getDailyQuizQuestions(dateISO: string, allQuestions: Question[], count = 20): Question[] {
-  if (allQuestions.length === 0) return [];
-  const key = `${dateISO}|${count}`;
-  const cached = dailyCache.get(key);
-  if (cached) return cached;
-  const out = pickDailyIndices(dateISO, allQuestions.length, count).map(i => allQuestions[i]);
-  dailyCache.set(key, out);
-  return out;
 }

@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ExamPlayer } from '../../../../../components/ExamPlayer';
 import { ExamIntro } from '../../../../../components/ExamIntro';
 import { DATA, getPYQExam } from '../../../../../lib/data';
+import { RRB_WRONG_MARK, formatMarkValue } from '../../../../../lib/marks';
 import { AppTheme, useTheme, useThemedStyles } from '../../../../../lib/theme';
 import { param } from '../../../../../lib/utils';
 
@@ -56,8 +57,8 @@ export default function PYQSetScreen() {
   const title = `${exam.name} · ${info.topicName}`;
   const isRailway = exam.category === 'railway';
   const correctMark = isRailway ? 1 : 2;
-  const wrongMark = isRailway ? -0.33 : -0.5;
-  const wrongStr = String(wrongMark).replace('-', '−');
+  const wrongMark = isRailway ? RRB_WRONG_MARK : -0.5;
+  const wrongStr = formatMarkValue(wrongMark);
   const sections = [{ id: `pyq_set:${info.topicName}`, name: info.topicName, questions: info.questions }];
 
   if (!started) {

@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { PATTERNS, STRATEGY_META } from '../../lib/strategy';
 import { simulateScore } from '../../lib/stats';
+import { RRB_WRONG_MARK, formatMarkValue } from '../../lib/marks';
 import { useAppStore } from '../../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 
@@ -45,7 +46,7 @@ export default function ExamPatternScreen() {
   const simMaxMarks = pattern?.id === 'rrb_cbt2' ? 120 : pattern?.id === 'rrb_cbt1' ? 100 : 200;
   const simQuestions = pattern?.id === 'rrb_cbt2' ? 120 : 100;
   const simCorrect = isRrbSim ? 1 : 2;
-  const simWrong = isRrbSim ? -0.33 : -0.5;
+  const simWrong = isRrbSim ? RRB_WRONG_MARK : -0.5;
   const simTarget =
     pattern?.id === 'rrb_cbt2'
       ? examProfile.rrbCbt2Target
@@ -241,7 +242,7 @@ export default function ExamPatternScreen() {
           <View style={styles.simCard}>
             <Text style={styles.simSubtitle}>
               Set a target out of {simMaxMarks} and see how many questions you must attempt at a given
-              accuracy (+{simCorrect} correct · {String(simWrong).replace('-', '−')} wrong).
+              accuracy (+{simCorrect} correct · {formatMarkValue(simWrong)} wrong).
             </Text>
 
             <View style={styles.stepperRow}>

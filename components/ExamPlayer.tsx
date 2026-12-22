@@ -7,8 +7,11 @@ import {
   Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { usePreventRemove, useRouter } from 'expo-router';
 import { ExamSection, ExamScore, computeExamScore } from '../lib/mock';
+import { formatMarkValue } from '../lib/marks';
+import type { Question } from '../lib/data';
+import { openQuestionReport, type QuestionReportContext } from '../lib/reportQuestion';
 import { shuffleExamSections } from '../lib/shuffle';
 import { formatTime } from '../lib/utils';
 import { ExamSectionResult } from '../lib/stats';
@@ -42,6 +45,12 @@ interface FlatQuestion {
   q: ExamSection['questions'][number];
   sectionIndex: number;
   sectionName: string;
+}
+
+function reportQuestion(question: Question, context: QuestionReportContext) {
+  openQuestionReport(question, context).catch(() => {
+    Alert.alert('Could not open link', 'Check your browser or internet connection and try again.');
+  });
 }
 
 export function ExamPlayer({
@@ -107,6 +116,26 @@ export function ExamPlayer({
   const [showReview, setShowReview] = useState(true);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'skipped'>('all');
   const submittedRef = useRef(false);
+
+  usePreventRemove(!finished && total > 0, ({ repeat }) => {
+    Alert.alert(
+      'Leave test?',
+      draftId
+        ? 'Your progress will be saved as a draft so you can resume later.'
+        : 'Your answers will be lost and this attempt will not be scored.',
+      [
+        { text: 'Stay', style: 'cancel' },
+        {
+          text: 'Leave',
+          style: 'destructive',
+          onPress: () => {
+            setFinished(true);
+            repeat();
+          },
+        },
+      ]
+    );
+  });
   const questionTimesRef = useRef<number[]>(
     initialDraft && Array.isArray(initialDraft.questionTimesMs) && initialDraft.questionTimesMs.length === total
       ? [...initialDraft.questionTimesMs]
@@ -399,11 +428,11 @@ export function ExamPlayer({
           <View style={styles.scoreStatsRow}>
             <View style={styles.scoreStat}>
               <Text style={[styles.scoreStatValue, { color: theme.success }]}>{result.correct}</Text>
-              <Text style={styles.scoreStatLabel}>Correct (+{correctMark})</Text>
+              <Text style={styles.scoreStatLabel}>Correct (+{formatMarkValue(correctMark)})</Text>
             </View>
             <View style={styles.scoreStat}>
               <Text style={[styles.scoreStatValue, { color: theme.danger }]}>{result.wrong}</Text>
-              <Text style={styles.scoreStatLabel}>Wrong ({wrongMark})</Text>
+              <Text style={styles.scoreStatLabel}>Wrong ({formatMarkValue(wrongMark)})</Text>
             </View>
             <View style={styles.scoreStat}>
               <Text style={[styles.scoreStatValue, { color: theme.textSub }]}>{result.unattempted}</Text>
@@ -493,9 +522,26 @@ export function ExamPlayer({
                       <Text style={styles.reviewMeta}>
                         Q{i + 1} · {f.sectionName}
                       </Text>
-                      <Text style={[styles.reviewTimeBadge, slow && styles.reviewTimeSlow]}>
-                        {formatTime(qSec)}
-                      </Text>
+                      <View style={styles.reviewMetaRight}>
+                        <TouchableOpacity
+                          style={styles.reviewReportBtn}
+                          onPress={() =>
+                            reportQuestion(q, {
+                              source: examMeta?.title ?? 'Exam',
+                              examId: examMeta?.examId,
+                              qid: q.qid,
+                              index: i,
+                            })
+                          }
+                          accessibilityLabel="Report this question"
+                        >
+                          <Ionicons name="flag-outline" size={12} color={theme.textMuted} />
+                          <Text style={styles.reviewReportText}>Report</Text>
+                        </TouchableOpacity>
+                        <Text style={[styles.reviewTimeBadge, slow && styles.reviewTimeSlow]}>
+                          {formatTime(qSec)}
+                        </Text>
+                      </View>
                     </View>
                     {q.passage ? (
                       <View style={styles.reviewPassage}>
@@ -632,9 +678,26 @@ export function ExamPlayer({
             <Text style={[styles.passageText, { fontSize: fs(14), lineHeight: fs(21) }]}>{current.q.passage}</Text>
           </View>
         ) : null}
-        <Text style={styles.questionNumber}>
-          Q{safeIdx + 1} · {current.sectionName}
-        </Text>
+        <View style={styles.questionHeaderRow}>
+          <Text style={styles.questionNumber}>
+            Q{safeIdx + 1} · {current.sectionName}
+          </Text>
+          <TouchableOpacity
+            style={styles.reportBtn}
+            onPress={() =>
+              reportQuestion(current.q, {
+                source: examMeta?.title ?? 'Exam',
+                examId: examMeta?.examId,
+                qid: current.q.qid,
+                index: safeIdx,
+              })
+            }
+            accessibilityLabel="Report this question"
+          >
+            <Ionicons name="flag-outline" size={13} color={theme.textMuted} />
+            <Text style={styles.reportText}>Report</Text>
+          </TouchableOpacity>
+        </View>
         <Text style={[styles.questionText, { fontSize: fs(16), lineHeight: fs(24) }]}>{current.q.q}</Text>
         <View style={styles.options}>
           {current.q.options.map((opt, i) => {
@@ -657,7 +720,7 @@ export function ExamPlayer({
           })}
         </View>
         <Text style={styles.markingNote}>
-          Marking: +{correctMark} correct · {wrongMark} wrong · 0 unattempted
+          Marking: +{formatMarkValue(correctMark)} correct · {formatMarkValue(wrongMark)} wrong · 0 unattempted
         </Text>
       </ScrollView>
 
@@ -737,7 +800,10 @@ const createStyles = (t: AppTheme) => ({
   passageBox: { backgroundColor: t.primarySoft, borderRadius: 10, padding: 12, marginBottom: 14, borderLeftWidth: 4, borderLeftColor: t.primary },
   passageLabel: { fontSize: 12, fontWeight: '700' as const, color: t.primary, marginBottom: 4 },
   passageText: { fontSize: 14, color: t.primaryText, lineHeight: 21 },
-  questionNumber: { fontSize: 12, fontWeight: '700' as const, color: t.primary, marginBottom: 6 },
+  questionHeaderRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, marginBottom: 6 },
+  questionNumber: { fontSize: 12, fontWeight: '700' as const, color: t.primary },
+  reportBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: t.elevated, borderWidth: 1, borderColor: t.border },
+  reportText: { fontSize: 11, fontWeight: '600' as const, color: t.textMuted },
   questionText: { fontSize: 16, fontWeight: '600' as const, color: t.text, marginBottom: 14, lineHeight: 24 },
   options: { gap: 10 },
   option: { flexDirection: 'row' as const, alignItems: 'center' as const, padding: 14, backgroundColor: t.card, borderRadius: 10, borderWidth: 1, borderColor: t.border },
@@ -794,6 +860,9 @@ const createStyles = (t: AppTheme) => ({
   reviewCard: { backgroundColor: t.card, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: t.border, marginBottom: 12 },
   reviewMetaRow: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, marginBottom: 6 },
   reviewMeta: { fontSize: 11, fontWeight: '700' as const, color: t.primary },
+  reviewMetaRight: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
+  reviewReportBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 3, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 8, backgroundColor: t.elevated, borderWidth: 1, borderColor: t.border },
+  reviewReportText: { fontSize: 10, fontWeight: '600' as const, color: t.textMuted },
   reviewTimeBadge: { fontSize: 11, fontWeight: '700' as const, color: t.textSub, backgroundColor: t.elevated, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, fontVariant: ['tabular-nums' as const] },
   reviewTimeSlow: { color: t.warning, backgroundColor: t.warningSoft },
   reviewPassage: { backgroundColor: t.bg, borderRadius: 8, padding: 8, marginBottom: 8 },

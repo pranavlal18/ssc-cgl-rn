@@ -196,6 +196,7 @@ export default function StudyTrackerScreen() {
     if (daysLeft < 0) {
       countdownHeadline = 'Exam date has passed';
       countdownSub = 'Update your exam date in the plan below.';
+      countdownUrgent = true;
     } else if (daysLeft === 0) {
       countdownHeadline = 'Exam day is today';
       countdownSub = 'Stay calm, revise your mistakes and shortcuts.';
@@ -873,8 +874,8 @@ export default function StudyTrackerScreen() {
         ) : (
           <Text style={styles.helperText}>
             {examProfile.examDate
-              ? `Saved: ${examProfile.examDate}`
-              : 'Not set — no countdown is shown until you add a date.'}
+              ? `Saved: ${examProfile.examDate}${daysLeft !== null && daysLeft < 0 ? ' (date has passed - update it above)' : ''}`
+              : 'Not set - no countdown is shown until you add a date.'}
           </Text>
         )}
         <View style={styles.quickRow}>

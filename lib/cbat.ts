@@ -819,12 +819,14 @@ export function estimateCbatTScore(
   avgTimeMs: number,
   targetMsPerQ: number
 ): number {
-  const acc = Math.max(0, Math.min(100, accuracyPct));
+  const acc = Number.isFinite(accuracyPct) ? Math.max(0, Math.min(100, accuracyPct)) : 0;
+  const avg = Number.isFinite(avgTimeMs) && avgTimeMs > 0 ? avgTimeMs : 0;
+  const target = Number.isFinite(targetMsPerQ) && targetMsPerQ > 0 ? targetMsPerQ : 0;
   const accZ = (acc - 68) / 14;
-  const speedRatio = targetMsPerQ > 0 && avgTimeMs > 0 ? (targetMsPerQ - avgTimeMs) / targetMsPerQ : 0;
+  const speedRatio = target > 0 && avg > 0 ? (target - avg) / target : 0;
   const speedZ = Math.max(-1.2, Math.min(1.5, speedRatio * 1.4));
   const raw = 50 + accZ * 8.5 + speedZ * 4.5;
-  return Math.max(20, Math.min(80, Math.round(raw)));
+  return Math.max(20, Math.min(80, Math.round(Number.isFinite(raw) ? raw : 50)));
 }
 
 export interface CbatReadinessSummary {
@@ -842,6 +844,7 @@ export function summarizeCbatReadiness(
 ): CbatReadinessSummary {
   const latestByBattery: Partial<Record<CbatBatteryId, CbatHistoryEntry>> = {};
   for (const entry of cbatHistory) {
+    if (!entry || typeof entry !== 'object') continue;
     const id = entry.batteryId as CbatBatteryId;
     if (!latestByBattery[id]) latestByBattery[id] = entry;
   }
@@ -852,11 +855,11 @@ export function summarizeCbatReadiness(
   }
 
   const cbt2Entries = examHistory.filter(
-    e => e.examId === 'rrb_ntpc' && e.sourceId.includes('cbt2')
+    e => e && e.examId === 'rrb_ntpc' && typeof e.sourceId === 'string' && e.sourceId.includes('cbt2')
   );
   let cbt2BestPct: number | null = null;
   for (const e of cbt2Entries) {
-    if (e.maxScore > 0) {
+    if (Number.isFinite(e.score) && Number.isFinite(e.maxScore) && e.maxScore > 0) {
       const pct = Math.max(0, Math.min(100, Math.round((e.score / e.maxScore) * 1000) / 10));
       if (cbt2BestPct === null || pct > cbt2BestPct) cbt2BestPct = pct;
     }
@@ -864,7 +867,11 @@ export function summarizeCbatReadiness(
 
   let compositeScorePct: number | null = null;
   if (cbt2BestPct !== null && passedCount > 0) {
-    const sumT = CBAT_BATTERIES.reduce((s, b) => s + (latestByBattery[b.id]?.estimatedTScore ?? 42), 0);
+    const sumT = CBAT_BATTERIES.reduce((s, b) => {
+      const t = latestByBattery[b.id]?.estimatedTScore;
+      const safeT = typeof t === 'number' && Number.isFinite(t) ? Math.max(20, Math.min(80, t)) : 42;
+      return s + safeT;
+    }, 0);
     const avgCbatPct = Math.min(100, Math.max(0, ((sumT / CBAT_BATTERIES.length - 20) / 60) * 100));
     compositeScorePct = Math.round((0.7 * cbt2BestPct + 0.3 * avgCbatPct) * 10) / 10;
   }

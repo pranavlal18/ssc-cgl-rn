@@ -273,6 +273,13 @@ test('sanitizers drop malformed data, clamp revisions, cap log days and entries'
   assert.equal(Object.keys(pruned).length, 90);
   assert.equal(pruned['2026-01-01'], undefined);
   assert.ok(pruned[addDaysISO('2026-01-01', 94)]);
+
+  // The record cap stays above the full catalogue size (currently ~1,000 chapters).
+  const many: Record<string, unknown> = {};
+  for (let i = 0; i < 1500; i++) {
+    many[`topic|ch_${i}`] = { studiedOn: D, lastOn: D, revisions: 0, nextReviewOn: '2026-12-22' };
+  }
+  assert.equal(Object.keys(sanitizeStudyRecords(many)).length, 1500);
 });
 
 // ---------------------------------------------------------------------------
@@ -683,4 +690,26 @@ test('changing target or budget recalculates recommendations but keeps picks', (
   assert.equal(shortBudget.pickedCount, 2);
   assert.ok(shortBudget.recommendedCount < t8.recommendedCount);
   assert.equal(getTodayPlan(base, 60, 8, []).items.length, 3);
+});
+
+test('overdue revision backlog is capped per day and the rest stay deferred', () => {
+  const records = {
+    'polity|p1': rec('2026-12-01', '2026-12-01', 1, '2026-12-15'),
+    'polity|p2': rec('2026-12-01', '2026-12-01', 1, '2026-12-15'),
+    'history|h1': rec('2026-12-01', '2026-12-01', 1, '2026-12-15'),
+    'books_authors|b1': rec('2026-12-01', '2026-12-01', 1, '2026-12-15'),
+    'abbreviations|a1': rec('2026-12-01', '2026-12-01', 1, '2026-12-15'),
+    'apt:quant|03_percentage': rec('2026-12-01', '2026-12-01', 1, '2026-12-15'),
+    'apt:quant|04_profit_loss': rec('2026-12-01', '2026-12-01', 1, '2026-12-15'),
+    'apt:reasoning|R04_analogy': rec('2026-12-01', '2026-12-01', 1, '2026-12-15'),
+  };
+  const plan = getTodayPlan(
+    { todayISO: D, records, log: {}, catalog: sugCat, weakChapters: [], roll: 0 },
+    720,
+    12,
+    []
+  );
+  const dueShown = plan.items.filter(i => i.label === 'Due revision').length;
+  assert.equal(dueShown, 4);
+  assert.ok(plan.deferredDueCount > 0);
 });

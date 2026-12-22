@@ -612,7 +612,9 @@ export interface StudyLogEntry {
 /** dateISO -> entries (oldest-first within the day). */
 export type StudyLog = Record<string, StudyLogEntry[]>;
 
-const MAX_RECORD_KEYS = 1000;
+// Kept well above the current ~1,000 catalogue chapters so content growth
+// never silently drops valid study records during sanitization.
+const MAX_RECORD_KEYS = 10_000;
 const MAX_LOG_DAYS = 90;
 const MAX_LOG_ENTRIES_PER_DAY = 200;
 const MAX_PICKS_PER_DAY = 20;
@@ -1108,6 +1110,8 @@ export const PLAN_MAX_BUDGET_MINUTES = 720;
 export const PLAN_MAX_ITEMS = 12;
 export const PLAN_DUE_CAP_MIN_BUDGET = 45;
 export const PLAN_DUE_BUDGET_RATIO = 0.6;
+/** Maximum overdue revisions in one day's plan; the rest stay deferred. */
+export const PLAN_MAX_DUE_ITEMS = 4;
 
 function clampBudget(budgetMinutes: number): number {
   const raw = Number.isFinite(budgetMinutes) ? budgetMinutes : 45;
@@ -1198,8 +1202,16 @@ function getDailyPlanLimited(
       Math.min(Math.floor(budget * PLAN_DUE_BUDGET_RATIO), budget - reserve)
     );
   }
+  // Cap overdue revisions per day so a backlog never fills the whole plan;
+  // keep at least one slot for weak/new work when it exists.
+  const dueSlotLimit =
+    maxItems <= 0
+      ? 0
+      : primaryNonDue.length > 0
+        ? Math.min(PLAN_MAX_DUE_ITEMS, Math.max(1, maxItems - 1))
+        : Math.min(PLAN_MAX_DUE_ITEMS, maxItems);
   let dueIndex = 0;
-  while (dueIndex < dueItems.length && items.length < maxItems) {
+  while (dueIndex < dueItems.length && items.length < dueSlotLimit) {
     const est = estFor(dueItems[dueIndex]);
     if (items.length > 0 && plannedMinutes + est > dueBudgetLimit) break;
     take(dueItems[dueIndex]);
@@ -1221,13 +1233,17 @@ function getDailyPlanLimited(
     take(s);
   }
 
-  // Pass 3: backfill leftover budget only when nothing non-due is left.
+  // Pass 3: backfill leftover budget only when nothing non-due is left,
+  // while still respecting the daily overdue-revision cap.
   if (nonDueExhausted) {
+    let dueShown = items.filter((i) => i.suggestion.kind === 'due').length;
     for (const s of [...dueItems.slice(dueIndex), ...fallbackItems]) {
       if (items.length >= maxItems) break;
+      if (s.kind === 'due' && dueShown >= PLAN_MAX_DUE_ITEMS) continue;
       const est = estFor(s);
       if (plannedMinutes + est > budget) break;
       take(s);
+      if (s.kind === 'due') dueShown += 1;
     }
   }
 

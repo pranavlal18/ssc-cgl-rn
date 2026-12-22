@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ExamPlayer } from '../../components/ExamPlayer';
 import { ExamIntro } from '../../components/ExamIntro';
 import { getMockPaper } from '../../lib/mock';
+import { formatMarkValue } from '../../lib/marks';
 import { getDownloadedPaperById } from '../../lib/officialPapers';
 import { AppTheme, useTheme, useThemedStyles } from '../../lib/theme';
 import { param } from '../../lib/utils';
@@ -38,7 +39,7 @@ export default function MockTestRoute() {
   }
 
   const durationMin = Math.round(paper.durationSec / 60);
-  const wrongStr = String(paper.wrongMark).replace('-', '−');
+  const wrongStr = formatMarkValue(paper.wrongMark);
 
   if (!started) {
     return (

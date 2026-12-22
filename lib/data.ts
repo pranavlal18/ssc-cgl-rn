@@ -725,23 +725,6 @@ interface BankJoinedRow extends RawQuestionRow {
   q_idx: number;
 }
 
-export function getAllQuestionEntries(): QuestionEntry[] {
-  const rows = requireDb().getAllSync<BankJoinedRow>(
-    `SELECT c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
-     FROM bank_questions q
-     JOIN bank_chapters c ON c.rowid = q.chapter_pk
-     ORDER BY q.id`
-  );
-  return rows.map(r => ({
-    qid: makeQid(r.topic_id, r.chapter_id, r.q_idx),
-    question: rowToQuestion(r),
-  }));
-}
-
-export function getAllQuestions(): Question[] {
-  return getAllQuestionEntries().map(e => e.question);
-}
-
 /** Total bank questions (optionally excluding English for Railway-only prep). */
 export function countBankQuestions(excludeEnglish = false): number {
   const db = requireDb();
