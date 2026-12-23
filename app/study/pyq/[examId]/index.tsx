@@ -348,7 +348,7 @@ export default function PYQExamScreen() {
         <View style={styles.noteBox}>
           <Ionicons name="information-circle" size={16} color={theme.primaryText} />
           <Text style={styles.noteText}>
-            Full papers mix one set from every section. Subject-wise sets are timed at 15 minutes per 20 questions. No coins are awarded for papers.
+            Full papers mix one set from every section. Subject-wise sets are timed at 15 minutes per 20 questions. No points are awarded for papers.
           </Text>
         </View>
       </ScrollView>

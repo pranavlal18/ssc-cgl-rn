@@ -71,7 +71,7 @@ export default function MarathonScreen() {
               <Text style={styles.infoTitle}>5-Minute Marathon</Text>
             </View>
             <Text style={styles.infoDesc}>
-              Answer as many of the 60 questions as you can before the timer runs out. +10 coins per correct answer, −3 per wrong answer, plus streak and accuracy bonuses. Auto-submits when time is up.
+              Answer as many of the 60 questions as you can before the timer runs out. +10 points per correct answer, −3 per wrong answer, plus streak and accuracy bonuses. Auto-submits when time is up.
             </Text>
           </View>
 

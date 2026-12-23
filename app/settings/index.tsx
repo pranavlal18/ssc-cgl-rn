@@ -44,7 +44,7 @@ export default function SettingsScreen() {
   const shuffleOptions = useAppStore(s => s.shuffleOptions);
   const toggleShuffleOptions = useAppStore(s => s.toggleShuffleOptions);
   const streak = useAppStore(s => s.streak);
-  const coins = useAppStore(s => s.coins);
+  const points = useAppStore(s => s.points);
   const bookmarks = useAppStore(s => s.bookmarks);
   const mistakes = useAppStore(s => s.mistakes);
   const resetAllProgress = useAppStore(s => s.resetAllProgress);
@@ -240,7 +240,7 @@ export default function SettingsScreen() {
   const confirmReset = () => {
     Alert.alert(
       'Clear All Progress?',
-      'This removes your bookmarks, mistakes, completed sets, coins, streak and daily quiz status. This cannot be undone.',
+      'This removes your bookmarks, mistakes, completed sets, points, streak and daily quiz status. This cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -337,8 +337,8 @@ export default function SettingsScreen() {
             <Text style={styles.statValue}>🔥 {streak}</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={styles.statLabel}>Coins</Text>
-            <Text style={styles.statValue}>🪙 {formatNumber(coins)}</Text>
+            <Text style={styles.statLabel}>Points</Text>
+            <Text style={styles.statValue}>★ {formatNumber(points)}</Text>
           </View>
           <View style={styles.statCard}>
             <Text style={styles.statLabel}>Bookmarks</Text>
@@ -374,7 +374,7 @@ export default function SettingsScreen() {
           <Text style={styles.dangerBtnText}>Clear All Progress</Text>
         </TouchableOpacity>
         <Text style={styles.helperText}>
-          Export shares or saves a versioned JSON backup (with checksum) of your progress; Restore accepts a backup file or pasted backup text and shows a preview before replacing anything. Clearing removes bookmarks, mistakes, completed sets, coins, streak and daily quiz status.
+          Export shares or saves a versioned JSON backup (with checksum) of your progress; Restore accepts a backup file or pasted backup text and shows a preview before replacing anything. Clearing removes bookmarks, mistakes, completed sets, points, streak and daily quiz status.
         </Text>
       </View>
 
@@ -434,7 +434,7 @@ export default function SettingsScreen() {
         <TouchableOpacity style={[styles.settingRow, styles.settingRowNext]} onPress={() => router.push('/about')}>
           <View style={styles.settingLeft}>
             <Ionicons name="document-text" size={22} color={theme.primary} />
-            <Text style={styles.settingLabel}>Quiz & Coin Rules</Text>
+            <Text style={styles.settingLabel}>Quiz & Point Rules</Text>
           </View>
           <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
         </TouchableOpacity>
@@ -467,8 +467,8 @@ export default function SettingsScreen() {
                       Unmatched old sets kept: {pending.preview.dormantSets}
                     </Text>
                   ) : null}
-                  {pending.preview.coins !== null ? (
-                    <Text style={styles.previewLine}>Coins: {pending.preview.coins}</Text>
+                  {pending.preview.points !== null ? (
+                    <Text style={styles.previewLine}>Points: {pending.preview.points}</Text>
                   ) : null}
                   {pending.preview.streak !== null ? (
                     <Text style={styles.previewLine}>Streak: {pending.preview.streak} days</Text>

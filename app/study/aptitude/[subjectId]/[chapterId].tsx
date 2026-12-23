@@ -108,7 +108,7 @@ export default function AptitudeChapterScreen() {
           <View style={styles.tipBox}>
             <Ionicons name="information-circle" size={16} color={theme.warning} />
             <Text style={styles.tipText}>
-              Aptitude practice shows instant answers and explanations without affecting your coins or streak.
+              Aptitude practice shows instant answers and explanations without affecting your points or streak.
             </Text>
           </View>
         </View>

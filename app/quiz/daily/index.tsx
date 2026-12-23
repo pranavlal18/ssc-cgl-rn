@@ -65,9 +65,9 @@ export default function DailyQuizScreen() {
 
         <View style={styles.rules}>
           <Text style={styles.rulesTitle}>How it works</Text>
-          <Text style={styles.rule}>• +10 coins per correct answer, −3 per wrong answer</Text>
+          <Text style={styles.rule}>• +10 points per correct answer, −3 per wrong answer</Text>
           <Text style={styles.rule}>• Streak bonuses at 3, 5 and 10 correct answers in a row</Text>
-          <Text style={styles.rule}>• +20 coins on completing the quiz, plus +30 for 80%+ accuracy or +50 for 100%</Text>
+          <Text style={styles.rule}>• +20 points on completing the quiz, plus +30 for 80%+ accuracy or +50 for 100%</Text>
           <Text style={styles.rule}>• Any quiz, mock or study mark keeps your daily streak alive</Text>
         </View>
 

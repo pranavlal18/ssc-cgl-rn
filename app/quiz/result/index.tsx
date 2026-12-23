@@ -29,7 +29,7 @@ function accuracyColor(acc: number): string {
 export default function QuizResultScreen() {
   const params = useLocalSearchParams<Record<string, string | string[] | undefined>>();
   const router = useRouter();
-  const totalCoins = useAppStore(s => s.coins);
+  const totalPoints = useAppStore(s => s.points);
   const streak = useAppStore(s => s.streak);
   const removeMistakes = useAppStore(s => s.removeMistakes);
   const [retestChoice, setRetestChoice] = useState<'kept' | 'removed' | null>(null);
@@ -37,7 +37,7 @@ export default function QuizResultScreen() {
   const styles = useThemedStyles(createStyles);
 
   const mode = param(params.mode) || 'practice';
-  const coins = Number(param(params.coins)) || 0;
+  const points = Number(param(params.points)) || 0;
   const accuracy = Number(param(params.accuracy)) || 0;
   const correct = Number(param(params.correct)) || 0;
   const wrong = Number(param(params.wrong)) || 0;
@@ -121,14 +121,14 @@ export default function QuizResultScreen() {
           <Text style={styles.statLabel}>Accuracy</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={[styles.statValue, { color: coins >= 0 ? theme.success : theme.danger }]}>
-            {coins > 0 ? '+' : ''}{coins}
+          <Text style={[styles.statValue, { color: points >= 0 ? theme.success : theme.danger }]}>
+            {points > 0 ? '+' : ''}{points}
           </Text>
-          <Text style={styles.statLabel}>Coins Earned</Text>
+          <Text style={styles.statLabel}>Points Earned</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={styles.statValue}>{formatNumber(totalCoins)}</Text>
-          <Text style={styles.statLabel}>Total Coins</Text>
+          <Text style={styles.statValue}>{formatNumber(totalPoints)}</Text>
+          <Text style={styles.statLabel}>Total Points</Text>
         </View>
         <View style={styles.statCard}>
           <Text style={styles.statValue}>🔥 {streak}</Text>
@@ -203,26 +203,26 @@ export default function QuizResultScreen() {
         <View style={styles.noticeBox}>
           <Ionicons name="information-circle" size={18} color={theme.warning} />
           <Text style={styles.noticeText}>
-            You already completed this set, so no coins were awarded this time. Practice still counts — keep revising!
+            You already completed this set, so no points were awarded this time. Practice still counts — keep revising!
           </Text>
         </View>
       ) : (
-        <View style={styles.coinsCard}>
-          <Text style={styles.breakdownTitle}>Coin Breakdown</Text>
+        <View style={styles.pointsCard}>
+          <Text style={styles.breakdownTitle}>Point Breakdown</Text>
           {breakdown.map(item => (
-            <View key={item.label} style={styles.coinRow}>
-              <Text style={styles.coinLabel}>
+            <View key={item.label} style={styles.pointRow}>
+              <Text style={styles.pointLabel}>
                 {item.label}
                 {item.count > 1 ? ` ×${item.count}` : ''}
               </Text>
-              <Text style={[styles.coinValue, { color: item.amount >= 0 ? theme.success : theme.danger }]}>
+              <Text style={[styles.pointValue, { color: item.amount >= 0 ? theme.success : theme.danger }]}>
                 {item.amount > 0 ? '+' : ''}{item.amount}
               </Text>
             </View>
           ))}
-          <View style={styles.coinTotalRow}>
-            <Text style={styles.coinTotalLabel}>Total earned</Text>
-            <Text style={styles.coinTotalValue}>{coins > 0 ? '+' : ''}{coins}</Text>
+          <View style={styles.pointTotalRow}>
+            <Text style={styles.pointTotalLabel}>Total earned</Text>
+            <Text style={styles.pointTotalValue}>{points > 0 ? '+' : ''}{points}</Text>
           </View>
         </View>
       )}
@@ -294,14 +294,14 @@ const createStyles = (t: AppTheme) => ({
   retestKeepText: { fontSize: 14, fontWeight: '700' as const, color: t.primaryText },
   retestRemoveBtn: { backgroundColor: t.danger },
   retestRemoveText: { fontSize: 14, fontWeight: '700' as const, color: '#fff' },
-  coinsCard: { backgroundColor: t.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: t.border, marginBottom: 16 },
-  coinRow: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, paddingVertical: 7 },
-  coinLabel: { fontSize: 13, color: t.textSub, flex: 1, marginRight: 8 },
-  coinValue: { fontSize: 14, fontWeight: '700' as const },
-  coinTotalRow: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: t.border },
-  coinTotalLabel: { fontSize: 15, fontWeight: '700' as const, color: t.text },
-  coinTotalValue: { fontSize: 18, fontWeight: '800' as const, color: t.success },
-  coinNote: { fontSize: 11, color: t.textMuted, marginTop: 8, lineHeight: 16 },
+  pointsCard: { backgroundColor: t.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: t.border, marginBottom: 16 },
+  pointRow: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, paddingVertical: 7 },
+  pointLabel: { fontSize: 13, color: t.textSub, flex: 1, marginRight: 8 },
+  pointValue: { fontSize: 14, fontWeight: '700' as const },
+  pointTotalRow: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: t.border },
+  pointTotalLabel: { fontSize: 15, fontWeight: '700' as const, color: t.text },
+  pointTotalValue: { fontSize: 18, fontWeight: '800' as const, color: t.success },
+  pointNote: { fontSize: 11, color: t.textMuted, marginTop: 8, lineHeight: 16 },
   primaryBtn: { backgroundColor: t.primary, paddingVertical: 15, borderRadius: 12, alignItems: 'center' as const, marginBottom: 10 },
   primaryBtnText: { fontSize: 16, fontWeight: '700' as const, color: '#fff' },
   secondaryBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: t.elevated, paddingVertical: 14, borderRadius: 12 },

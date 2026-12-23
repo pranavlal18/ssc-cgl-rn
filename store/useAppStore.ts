@@ -2,12 +2,13 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { mmkv, syncStorage } from '../lib/storage';
 import { Question, countBankQuestions, getAptitudeChapter, getChapter, getOnelinerCardsAfter, getOnelinerCardsByQids, getTopic, pickBankEntriesAtOffsets, type OnelinerCard } from '../lib/data';
-import { calculateSessionCoins, CoinBreakdownItem, pickDailyIndices } from '../lib/mechanics';
+import { calculateSessionPoints, PointBreakdownItem, pickDailyIndices } from '../lib/mechanics';
 import { buildChapterSetKeys, isNewSetKey } from '../lib/practiceSets';
 import { isLegacyBankQid, isStableBankQid, migratePersistedState, validateStrictState } from '../lib/contentIds';
 import { getDbProgressResolver } from '../lib/progressResolver';
 import { isMigrationComplete, MOCK_DRAFT_KEY } from './progressMigration';
 import { parseBackup } from '../lib/progressBackup';
+import { readStoredPoints } from '../lib/points';
 import {
   sanitizeNotificationHistory,
   type NotificationEvent,
@@ -138,7 +139,7 @@ export interface ActiveQuiz {
 
 export interface FinishResult {
   mode: QuizMode;
-  coins: number;
+  points: number;
   accuracy: number;
   correct: number;
   wrong: number;
@@ -146,7 +147,7 @@ export interface FinishResult {
   total: number;
   maxStreak: number;
   timeSpent: number;
-  breakdown: CoinBreakdownItem[];
+  breakdown: PointBreakdownItem[];
   alreadyCompleted: boolean;
   /** Bank qids answered correctly/wrongly in this quiz (per-question, for removal prompts). */
   correctQids: string[];
@@ -177,7 +178,7 @@ interface AppState {
   dormantCompletedSets: Record<string, true>;
   streak: number;
   lastStreakDate: string | null;
-  coins: number;
+  points: number;
   dailyQuizDone: string | null;
   activeQuiz: ActiveQuiz | null;
   mockDraft: MockDraft | null;
@@ -417,7 +418,7 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean, strict = false
     }
   }
   const rawStreak = typeof p.streak === 'number' && Number.isFinite(p.streak) ? Math.floor(p.streak) : 0;
-  const rawCoins = typeof p.coins === 'number' && Number.isFinite(p.coins) ? Math.floor(p.coins) : 0;
+  const rawPoints = readStoredPoints(p);
   const rawFontScale: FontScaleMode =
     p.fontScale === 'compact' || p.fontScale === 'large' ? p.fontScale : 'normal';
   return {
@@ -432,7 +433,7 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean, strict = false
     dormantCompletedSets,
     streak: Math.max(0, Math.min(100_000, rawStreak)),
     lastStreakDate: isValidISODate(p.lastStreakDate) ? p.lastStreakDate : null,
-    coins: Math.max(-1_000_000, Math.min(100_000_000, rawCoins)),
+    points: rawPoints,
     dailyQuizDone: isValidISODate(p.dailyQuizDone) ? p.dailyQuizDone : null,
     chapterStats: sanitizeChapterStats(p.chapterStats),
     quizHistory: sanitizeQuizHistory(p.quizHistory),
@@ -519,7 +520,7 @@ export const useAppStore = create<AppState>()(
       dormantCompletedSets: {},
       streak: 0,
       lastStreakDate: null,
-      coins: 0,
+      points: 0,
       dailyQuizDone: null,
       activeQuiz: null,
       mockDraft: readMockDraftFromStorage(),
@@ -812,7 +813,7 @@ export const useAppStore = create<AppState>()(
         const alreadyCompleted =
           quiz.mode === 'practice' && !!quiz.setKey && !!state.completedSets[quiz.setKey];
 
-        const reward = calculateSessionCoins(quiz.answers, quiz.questions, { alreadyCompleted });
+        const reward = calculateSessionPoints(quiz.answers, quiz.questions, { alreadyCompleted });
 
         const correctQids: string[] = [];
         const wrongQids: string[] = [];
@@ -883,7 +884,7 @@ export const useAppStore = create<AppState>()(
         }
 
         set({
-          coins: state.coins + reward.coins,
+          points: state.points + reward.points,
           completedSets,
           dailyQuizDone,
           activeQuiz: null,
@@ -904,7 +905,7 @@ export const useAppStore = create<AppState>()(
 
         return {
           mode: quiz.mode,
-          coins: reward.coins,
+          points: reward.points,
           accuracy: reward.accuracy,
           correct: reward.correct,
           wrong: reward.wrong,
@@ -937,7 +938,7 @@ export const useAppStore = create<AppState>()(
           dormantCompletedSets: {},
           streak: 0,
           lastStreakDate: null,
-          coins: 0,
+          points: 0,
           dailyQuizDone: null,
           activeQuiz: null,
           mockDraft: null,
@@ -1258,7 +1259,7 @@ export const useAppStore = create<AppState>()(
               dormantCompletedSets: s.dormantCompletedSets,
               streak: s.streak,
               lastStreakDate: s.lastStreakDate,
-              coins: s.coins,
+              points: s.points,
               dailyQuizDone: s.dailyQuizDone,
               chapterStats: s.chapterStats,
               quizHistory: s.quizHistory,
@@ -1306,6 +1307,7 @@ export const useAppStore = create<AppState>()(
             'completedSets',
             'dormantCompletedSets',
             'streak',
+            'points',
             'coins',
             'chapterStats',
             'quizHistory',
@@ -1349,7 +1351,7 @@ export const useAppStore = create<AppState>()(
           const dormant = Object.keys(clean.dormantCompletedSets).length;
           return {
             ok: true,
-            summary: `Restored ${clean.coins} coins, ${clean.streak}-day streak, ${clean.bookmarks.length} bookmarks, ${Object.keys(clean.mistakes).length} mistakes, and ${Object.keys(clean.completedSets).length} completed sets${
+            summary: `Restored ${clean.points} points, ${clean.streak}-day streak, ${clean.bookmarks.length} bookmarks, ${Object.keys(clean.mistakes).length} mistakes, and ${Object.keys(clean.completedSets).length} completed sets${
               dormant > 0 ? ` (${dormant} unmatched old set keys preserved)` : ''
             }.`,
           };
@@ -1379,7 +1381,7 @@ export const useAppStore = create<AppState>()(
         dormantCompletedSets: s.dormantCompletedSets,
         streak: s.streak,
         lastStreakDate: s.lastStreakDate,
-        coins: s.coins,
+        points: s.points,
         dailyQuizDone: s.dailyQuizDone,
         chapterStats: s.chapterStats,
         quizHistory: s.quizHistory,

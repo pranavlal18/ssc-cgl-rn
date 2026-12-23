@@ -95,7 +95,7 @@ test('preview summarizes the payload and envelope metadata', () => {
   assert.equal(preview.mistakes, 1);
   assert.equal(preview.completedSets, 1);
   assert.equal(preview.dormantSets, 0);
-  assert.equal(preview.coins, 10);
+  assert.equal(preview.points, 10);
   assert.equal(preview.streak, 2);
   assert.equal(preview.hasMockDraft, false);
   assert.equal(preview.appVersion, '1.2.0');

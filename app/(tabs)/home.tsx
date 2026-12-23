@@ -42,7 +42,7 @@ function pct(n: number, total: number): `${number}%` {
 
 export default function HomeScreen() {
   const streak = useAppStore(s => s.streak);
-  const coins = useAppStore(s => s.coins);
+  const points = useAppStore(s => s.points);
   const dailyQuizDone = useAppStore(s => s.dailyQuizDone);
   const activeExam = useAppStore(s => s.examProfile.activeExam);
   const studyRecords = useAppStore(s => s.studyRecords);
@@ -93,8 +93,8 @@ export default function HomeScreen() {
           <Text style={styles.statValue}>🔥 {streak} Day{streak !== 1 ? 's' : ''}</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Coins</Text>
-          <Text style={styles.statValue}>🪙 {formatNumber(coins)}</Text>
+          <Text style={styles.statLabel}>Points</Text>
+          <Text style={styles.statValue}>★ {formatNumber(points)}</Text>
         </View>
       </View>
 

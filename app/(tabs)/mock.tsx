@@ -185,10 +185,10 @@ export default function MockScreen() {
         </View>
         <Text style={styles.infoDesc}>
           {showSsc && !showRrb
-            ? '• +2 marks for each correct answer · −0.5 marks for wrong\n• 60 minutes · No marks deducted for skipped questions\n• No coins are awarded for mock tests'
+            ? '• +2 marks for each correct answer · −0.5 marks for wrong\n• 60 minutes · No marks deducted for skipped questions\n• No points are awarded for mock tests'
             : !showSsc && showRrb
-              ? '• +1 mark for each correct answer · −0.33 (1/3) for wrong\n• CEN 06/2025: 90 min · CEN 08/2026 SM CBT: 120 min · No English section\n• No coins are awarded for mock tests'
-              : '• SSC CGL: +2 / −0.5 · 60 min (4 × 15-min subject timers on full mocks) | RRB: +1 / −0.33 · 90 min (SM CEN 08/2026: 120 min)\n• No marks deducted for skipped questions · No coins awarded'}
+              ? '• +1 mark for each correct answer · −0.33 (1/3) for wrong\n• CEN 06/2025: 90 min · CEN 08/2026 SM CBT: 120 min · No English section\n• No points are awarded for mock tests'
+              : '• SSC CGL: +2 / −0.5 · 60 min (4 × 15-min subject timers on full mocks) | RRB: +1 / −0.33 · 90 min (SM CEN 08/2026: 120 min)\n• No marks deducted for skipped questions · No points awarded'}
         </Text>
       </View>
 

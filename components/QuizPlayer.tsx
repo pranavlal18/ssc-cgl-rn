@@ -88,7 +88,7 @@ export function QuizPlayer({ countdown, finishParams, pending, emptyText }: Quiz
     }
     const params = {
       mode: result.mode,
-      coins: String(result.coins),
+      points: String(result.points),
       accuracy: String(result.accuracy),
       correct: String(result.correct),
       wrong: String(result.wrong),

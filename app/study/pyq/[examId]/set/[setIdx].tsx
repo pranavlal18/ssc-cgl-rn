@@ -79,7 +79,7 @@ export default function PYQSetScreen() {
             `+${correctMark} mark${correctMark === 1 ? '' : 's'} for each correct answer`,
             `${wrongStr} marks for each wrong answer`,
             'No marks deducted for unattempted questions',
-            'No coins are awarded for previous year questions',
+            'No points are awarded for previous year questions',
             'The set auto-submits when the timer reaches zero',
           ]}
           onStart={() => setStarted(true)}
@@ -97,7 +97,7 @@ export default function PYQSetScreen() {
         sections={sections}
         correctMark={correctMark}
         wrongMark={wrongMark}
-        resultNote={`${title} · +${correctMark} correct · ${wrongStr} wrong · no coins awarded`}
+        resultNote={`${title} · +${correctMark} correct · ${wrongStr} wrong · no points awarded`}
         examMeta={{
           source: 'pyq',
           examId,

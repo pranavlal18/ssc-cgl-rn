@@ -152,7 +152,7 @@ export function buildMockPaper(variant: number): MockPaper {
   return {
     id: info.id,
     title: info.title,
-    subtitle: 'Tier-I pattern · +2 for correct, −0.5 for wrong · no coins',
+    subtitle: 'Tier-I pattern · +2 for correct, −0.5 for wrong · no points',
     durationSec: EXAM_FACTS.sscCgl2026Tier1.durationSec,
     sections,
     totalQuestions: sections.reduce((sum, s) => sum + s.questions.length, 0),
@@ -179,7 +179,7 @@ export function buildFullMockPaper(variant: number): MockPaper {
   return {
     id: info.id,
     title: info.title,
-    subtitle: 'Tier-I full pattern · 100 questions · 200 marks · 60 min · four 15-min subject timers · +2 correct, −0.5 wrong · no coins',
+    subtitle: 'Tier-I full pattern · 100 questions · 200 marks · 60 min · four 15-min subject timers · +2 correct, −0.5 wrong · no points',
     durationSec: EXAM_FACTS.sscCgl2026Tier1.durationSec,
     sectionDurationSec: EXAM_FACTS.sscCgl2026Tier1.sectionDurationSec,
     sections,
@@ -225,7 +225,7 @@ export function buildRrbMockPaper(mockId: string): MockPaper | null {
     return {
       id: info.id,
       title: info.title,
-      subtitle: `Station Master CEN 08/2026 CBT · ${totalQ} questions · 120 min · +1 correct, −0.33 wrong · no coins`,
+      subtitle: `Station Master CEN 08/2026 CBT · ${totalQ} questions · 120 min · +1 correct, −0.33 wrong · no points`,
       durationSec: facts.durationSec,
       sections,
       totalQuestions: totalQ,
@@ -257,7 +257,7 @@ export function buildRrbMockPaper(mockId: string): MockPaper | null {
     title: info.title,
     subtitle: `${
       isCbt2 ? 'NTPC Graduate CBT-2 · SM/TA route · CEN 06/2025' : 'NTPC Graduate CBT-1 · CEN 06/2025'
-    } · ${totalQ} questions · 90 min · +1 correct, −0.33 wrong · no coins`,
+    } · ${totalQ} questions · 90 min · +1 correct, −0.33 wrong · no points`,
     durationSec: facts.durationSec,
     sections,
     totalQuestions: totalQ,

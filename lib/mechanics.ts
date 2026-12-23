@@ -23,34 +23,34 @@ export function estimateSetCount(totalQuestions: number): number {
   return Math.floor((totalQuestions - 11) / NORMAL_SET_SIZE) + 1;
 }
 
-export interface CoinBreakdownItem {
+export interface PointBreakdownItem {
   label: string;
   amount: number;
 }
 
 export interface SessionReward {
-  coins: number;
+  points: number;
   correct: number;
   wrong: number;
   skipped: number;
   total: number;
   accuracy: number;
   maxStreak: number;
-  breakdown: CoinBreakdownItem[];
+  breakdown: PointBreakdownItem[];
 }
 
-export interface CoinOptions {
+export interface PointOptions {
   /**
-   * Original `opts` gate: when true (set already completed) every coin award
+   * Original `opts` gate: when true (set already completed) every point award
    * is skipped and only the counts/accuracy are returned.
    */
   alreadyCompleted?: boolean;
-  /** Mock tests never award coins. */
+  /** Mock tests never award points. */
   isMock?: boolean;
 }
 
 /**
- * Exact coin rules from MECHANICS.md / the original's `calculateSessionCoins`:
+ * Exact point rules from MECHANICS.md / the original's `calculateSessionPoints`:
  * - correct +10, wrong -3
  * - streak bonus at exactly 3 (+5), 5 (+10), 10 (+25), then every further
  *   multiple of 10 (+25)
@@ -59,19 +59,19 @@ export interface CoinOptions {
  * - accuracy starts at 1 and is only recomputed when there is more than one
  *   answer (so a 0/1-answer session keeps accuracy = 1).
  */
-export function calculateSessionCoins(
+export function calculateSessionPoints(
   answers: (number | null)[],
   questions: Question[],
-  opts: CoinOptions = {}
+  opts: PointOptions = {}
 ): SessionReward {
   const gated = !!opts.alreadyCompleted || !!opts.isMock;
-  let coins = 0;
+  let points = 0;
   let streak = 0;
   let maxStreak = 0;
   let correct = 0;
   let wrong = 0;
   let skipped = 0;
-  const breakdown: CoinBreakdownItem[] = [];
+  const breakdown: PointBreakdownItem[] = [];
 
   for (let i = 0; i < answers.length; i++) {
     const ans = answers[i];
@@ -85,29 +85,29 @@ export function calculateSessionCoins(
       streak++;
       if (streak > maxStreak) maxStreak = streak;
       if (gated) continue;
-      coins += 10;
+      points += 10;
       breakdown.push({ label: 'Correct answer', amount: 10 });
       if (streak === 3) {
-        coins += 5;
+        points += 5;
         breakdown.push({ label: '3-answer streak', amount: 5 });
       }
       if (streak === 5) {
-        coins += 10;
+        points += 10;
         breakdown.push({ label: '5-answer streak', amount: 10 });
       }
       if (streak === 10) {
-        coins += 25;
+        points += 25;
         breakdown.push({ label: '10-answer streak', amount: 25 });
       }
       if (streak > 10 && streak % 10 === 0) {
-        coins += 25;
+        points += 25;
         breakdown.push({ label: `${streak}-answer streak`, amount: 25 });
       }
     } else {
       wrong++;
       streak = 0;
       if (!gated) {
-        coins -= 3;
+        points -= 3;
         breakdown.push({ label: 'Wrong answer', amount: -3 });
       }
     }
@@ -117,19 +117,19 @@ export function calculateSessionCoins(
     answers.length > 0 ? Math.round((correct / answers.length) * 100) : 0;
 
   if (!gated) {
-    coins += 20;
+    points += 20;
     breakdown.push({ label: 'Set complete', amount: 20 });
     if (accuracy === 100) {
-      coins += 50;
+      points += 50;
       breakdown.push({ label: '100% accuracy', amount: 50 });
     } else if (accuracy >= 80) {
-      coins += 30;
+      points += 30;
       breakdown.push({ label: '80%+ accuracy', amount: 30 });
     }
   }
 
   return {
-    coins,
+    points,
     correct,
     wrong,
     skipped,

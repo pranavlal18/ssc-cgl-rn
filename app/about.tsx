@@ -15,10 +15,10 @@ import { formatNumber } from '../lib/utils';
 type IconName = keyof typeof Ionicons.glyphMap;
 
 const RULES: { icon: IconName; color: string; title: string; body: string }[] = [
-  { icon: 'checkmark-circle', color: '#059669', title: 'Correct answer', body: '+10 coins' },
-  { icon: 'close-circle', color: '#dc2626', title: 'Wrong answer', body: '−3 coins' },
+  { icon: 'checkmark-circle', color: '#059669', title: 'Correct answer', body: '+10 points' },
+  { icon: 'close-circle', color: '#dc2626', title: 'Wrong answer', body: '−3 points' },
   { icon: 'flame', color: '#f59e0b', title: 'Correct streaks', body: '+5 at 3, +10 at 5, +25 at 10 and every 10 after' },
-  { icon: 'flag', color: '#2563eb', title: 'Finish a set', body: '+20 coins' },
+  { icon: 'flag', color: '#2563eb', title: 'Finish a set', body: '+20 points' },
   { icon: 'ribbon', color: '#7c3aed', title: 'Accuracy bonus', body: '+30 for 80%+, +50 for 100%' },
 ];
 
@@ -26,7 +26,7 @@ const MODES: { icon: IconName; color: string; title: string; body: string }[] = 
   { icon: 'book', color: '#2563eb', title: 'Practice Sets', body: 'Chapter-wise sets with instant answers and explanations. Rewards are paid once per set.' },
   { icon: 'calendar', color: '#059669', title: 'Daily Quiz', body: '20 questions, 15 minutes, once a day. Any quiz, mock or study mark keeps your daily streak alive.' },
   { icon: 'timer', color: '#f59e0b', title: 'Marathon', body: '60 questions in 5 minutes. Best streak and accuracy win big.' },
-  { icon: 'trophy', color: '#dc2626', title: 'Mock Tests', body: 'Full Tier-I pattern papers with +2 / −0.5 marking. No coins.' },
+  { icon: 'trophy', color: '#dc2626', title: 'Mock Tests', body: 'Full Tier-I pattern papers with +2 / −0.5 marking. No points.' },
   { icon: 'refresh', color: '#7c3aed', title: 'Retest & Bookmarks', body: 'Re-attempt your mistakes or bookmarked questions as a custom quiz.' },
 ];
 
@@ -62,7 +62,7 @@ export default function AboutScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Coin Rules</Text>
+        <Text style={styles.cardTitle}>Point Rules</Text>
         {RULES.map(r => (
           <View key={r.title} style={styles.ruleRow}>
             <Ionicons name={r.icon} size={20} color={r.color} />
@@ -73,7 +73,7 @@ export default function AboutScreen() {
           </View>
         ))}
         <Text style={styles.footnote}>
-          A skipped question does not break your streak or cost coins. Asked a question you have never answered — choose Skip / Next to come back before submitting.
+          A skipped question does not break your streak or cost points. Asked a question you have never answered — choose Skip / Next to come back before submitting.
         </Text>
       </View>
 
@@ -97,7 +97,7 @@ export default function AboutScreen() {
           can refresh from a weekly feed when one is configured; otherwise the bundled set is used.
         </Text>
         <Text style={styles.paragraph}>
-          Your bookmarks, mistakes, completed sets, coins and streak never leave the phone.
+          Your bookmarks, mistakes, completed sets, points and streak never leave the phone.
         </Text>
       </View>
 

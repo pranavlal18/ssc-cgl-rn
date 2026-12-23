@@ -24,7 +24,7 @@ const MENU_ITEMS: { name: string; icon: IconName; route: string; color: string }
 
 export default function ProfileScreen() {
   const streak = useAppStore(s => s.streak);
-  const coins = useAppStore(s => s.coins);
+  const points = useAppStore(s => s.points);
   const bookmarks = useAppStore(s => s.bookmarks);
   const mistakes = useAppStore(s => s.mistakes);
   const darkMode = useAppStore(s => s.darkMode);
@@ -64,8 +64,8 @@ export default function ProfileScreen() {
           <Text style={styles.statValue}>🔥 {streak}</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Coins</Text>
-          <Text style={styles.statValue}>🪙 {formatNumber(coins)}</Text>
+          <Text style={styles.statLabel}>Points</Text>
+          <Text style={styles.statValue}>★ {formatNumber(points)}</Text>
         </View>
         <View style={styles.statCard}>
           <Text style={styles.statLabel}>Bookmarks</Text>

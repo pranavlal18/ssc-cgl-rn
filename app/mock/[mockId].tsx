@@ -59,7 +59,7 @@ export default function MockTestRoute() {
             `+${paper.correctMark} mark${paper.correctMark === 1 ? '' : 's'} for each correct answer`,
             `${wrongStr} marks for each wrong answer`,
             'No marks deducted for unattempted questions',
-            'No coins are awarded for mock tests',
+            'No points are awarded for mock tests',
             ...(paper.sectionDurationSec
               ? [
                   `Each section is timed separately (${Math.round(
@@ -111,7 +111,7 @@ export default function MockTestRoute() {
         wrongMark={paper.wrongMark}
         draftId={paper.id}
         initialDraft={resumeDraft}
-        resultNote={`Mock test · +${paper.correctMark} correct · ${wrongStr} wrong · no coins awarded`}
+        resultNote={`Mock test · +${paper.correctMark} correct · ${wrongStr} wrong · no points awarded`}
         examMeta={{
           source: paper.id.includes('_') ? 'pyq' : 'mock',
           examId: paper.examCategory === 'railway' ? 'rrb_ntpc' : paper.id.startsWith('ssc_chsl') ? 'ssc_chsl' : 'ssc_cgl_tier1',

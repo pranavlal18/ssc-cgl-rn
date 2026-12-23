@@ -62,7 +62,7 @@ export default function PYQPaperScreen() {
             `+${correctMark} mark${correctMark === 1 ? '' : 's'} for each correct answer`,
             `${wrongStr} marks for each wrong answer`,
             'No marks deducted for unattempted questions',
-            'No coins are awarded for previous year papers',
+            'No points are awarded for previous year papers',
             'The paper auto-submits when the timer reaches zero',
           ]}
           onStart={() => setStarted(true)}
@@ -80,7 +80,7 @@ export default function PYQPaperScreen() {
         sections={paper.sections}
         correctMark={correctMark}
         wrongMark={wrongMark}
-        resultNote={`${title} · +${correctMark} correct · ${wrongStr} wrong · no coins awarded`}
+        resultNote={`${title} · +${correctMark} correct · ${wrongStr} wrong · no points awarded`}
         examMeta={{
           source: 'pyq',
           examId,

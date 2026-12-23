@@ -153,7 +153,7 @@ export interface BackupPreview {
   mistakes: number;
   completedSets: number;
   dormantSets: number;
-  coins: number | null;
+  points: number | null;
   streak: number | null;
   hasMockDraft: boolean;
   appVersion: string | null;
@@ -174,7 +174,12 @@ export function previewBackup(payload: unknown, envelope?: ProgressBackupEnvelop
     mistakes: countOf(p.mistakes),
     completedSets: countOf(p.completedSets),
     dormantSets: countOf(p.dormantCompletedSets),
-    coins: typeof p.coins === 'number' && Number.isFinite(p.coins) ? p.coins : null,
+    points:
+      typeof p.points === 'number' && Number.isFinite(p.points)
+        ? p.points
+        : typeof p.coins === 'number' && Number.isFinite(p.coins)
+          ? p.coins
+          : null,
     streak: typeof p.streak === 'number' && Number.isFinite(p.streak) ? p.streak : null,
     hasMockDraft: isPlainObject(p.mockDraft),
     appVersion: envelope?.appVersion ?? null,

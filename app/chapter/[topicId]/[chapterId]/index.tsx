@@ -70,7 +70,7 @@ export default function ChapterDetailScreen() {
             <View style={styles.tipBox}>
               <Ionicons name="information-circle" size={16} color={theme.primaryText} />
               <Text style={styles.tipText}>
-                Coins: +10 per correct answer, −3 per wrong, plus streak, completion and accuracy bonuses. Rewards are paid once per set.
+                Points: +10 per correct answer, −3 per wrong, plus streak, completion and accuracy bonuses. Rewards are paid once per set.
               </Text>
             </View>
           </View>
@@ -105,7 +105,7 @@ export default function ChapterDetailScreen() {
                     : ''}
                 </Text>
                 <Text style={[styles.setReward, done && styles.setRewardDone]}>
-                  {done ? 'Completed ✓ · Retake gives no coins' : 'Earn coins · Rewards paid once'}
+                  {done ? 'Completed ✓ · Retake gives no points' : 'Earn points · Rewards paid once'}
                 </Text>
               </View>
               <Ionicons name="play-circle" size={30} color={theme.primary} />

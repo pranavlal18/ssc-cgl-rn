@@ -137,9 +137,9 @@ All analytics are computed on-device and never invented when there is no data:
 
 ### Progress, Rewards & Personalisation
 
-- **Coins economy** — `+10` per correct answer, `−3` per wrong answer, streak bonuses (`+5` at 3, `+10` at 5, `+25` at 10 and every 10 after), `+20` for finishing a set, accuracy bonuses (`+30` for 80%+, `+50` for 100%). Skipped questions cost nothing and never break a streak. Mock tests award no coins.
+- **Points economy** — `+10` per correct answer, `−3` per wrong answer, streak bonuses (`+5` at 3, `+10` at 5, `+25` at 10 and every 10 after), `+20` for finishing a set, accuracy bonuses (`+30` for 80%+, `+50` for 100%). Skipped questions cost nothing and never break a streak. Mock tests award no points.
 - **Daily streak** — extended by any quiz, mock or study mark; resets if a day is missed; refreshed on app focus so it stays honest across midnight.
-- **Result screen** — accuracy, coins earned with a full breakdown, answer summary, and a prompt to remove corrected questions from mistakes after a retest.
+- **Result screen** — accuracy, points earned with a full breakdown, answer summary, and a prompt to remove corrected questions from mistakes after a retest.
 - **Settings**
   - Dark mode,
   - Quiz & passage text size (Compact / Normal / Large),
@@ -156,7 +156,7 @@ Six bottom tabs plus stacked detail screens, built with Expo Router:
 
 | Tab | What it does |
 | --- | --- |
-| **Home** | Streak & coins, search bar, Daily Quiz card, Study Tracker and Improve entry cards, quick actions, latest Current Affairs |
+| **Home** | Streak & points, search bar, Daily Quiz card, Study Tracker and Improve entry cards, quick actions, latest Current Affairs |
 | **Topics** | All GK / English topics with chapter and question counts |
 | **Marathon** | Start a 5-minute marathon from any topic or the all-topic mix |
 | **Mock** | Exam-mode switch, resume draft, history banner, official papers, SSC quick/full mocks, RRB CBT-1 and Station Master CBT-2 mocks, PYQ entry |
@@ -277,7 +277,7 @@ npx eas-cli@latest update --branch production --environment production --platfor
 ## Privacy
 
 - **No accounts, no ads, no tracking, no backend.**
-- All questions, notes, progress, bookmarks, mistakes, streaks, coins and analytics live on the device.
+- All questions, notes, progress, bookmarks, mistakes, streaks, points and analytics live on the device.
 - The only network calls are: optional Current Affairs refresh, optional official-paper sync/download, and OTA update checks — all against GitHub Pages / Expo's update service.
 - You can export a full JSON backup of your progress or wipe everything from Settings at any time.
 
