@@ -62,7 +62,7 @@ export default function SettingsScreen() {
     warnings: string[];
   } | null>(null);
 
-  const appVersion = Constants.expoConfig?.version ?? '1.1.0';
+  const appVersion = Constants.expoConfig?.version ?? '1.2.0';
   const updatesEnabled = Updates.isEnabled;
   const updateId = Updates.updateId;
 

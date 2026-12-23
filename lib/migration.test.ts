@@ -74,6 +74,26 @@ test('sha256 matches known vectors', () => {
   assert.equal(sha256Hex('नमस्ते'), 'ddb08d77c2d511947652161b35987022711aa216387b041dd459a03eb66a8304');
 });
 
+test('empty storage marks migration complete instead of re-running forever', () => {
+  const storage = memoryStorage();
+  const first = runProgressMigration({
+    storage,
+    loadResolver: () => resolver,
+    now: () => 1_700_000_000_000,
+    contentRelease: '2026.12.1',
+  });
+  assert.equal(first.status, 'nothing_to_migrate');
+  const marker = JSON.parse(storage.data[MARKER_KEY]);
+  assert.equal(marker.version, MIGRATION_VERSION);
+  const second = runProgressMigration({
+    storage,
+    loadResolver: () => resolver,
+    now: () => 1_700_000_001_000,
+    contentRelease: '2026.12.1',
+  });
+  assert.equal(second.status, 'already_migrated');
+});
+
 test('migrates store and mock draft atomically and marks completion last', () => {
   const storage = memoryStorage({ [STORE_KEY]: legacyStore(), [MOCK_DRAFT_KEY]: legacyDraft() });
   const writes: string[] = [];

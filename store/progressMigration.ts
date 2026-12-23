@@ -465,6 +465,20 @@ export function runProgressMigration(options: RunProgressMigrationOptions): Migr
   // No journal: capture the raw values currently on disk.
   const snapshot = serializeSnapshot(storage, timestamp, contentRelease);
   if (snapshot.appStore === null && snapshot.mockDraft === null) {
+    // Nothing legacy to migrate (fresh install): record completion so later
+    // launches skip the gate. New data is written directly in the new format.
+    try {
+      storage.set(
+        MARKER_KEY,
+        JSON.stringify({
+          version: MIGRATION_VERSION,
+          contentRelease,
+          completedAt: timestamp,
+        } satisfies MigrationMarker)
+      );
+    } catch {
+      // Still safe: the next launch simply re-runs an empty migration.
+    }
     return { status: 'nothing_to_migrate' };
   }
   const prepared = makeJournal(snapshot, 'prepared', contentRelease, timestamp);
