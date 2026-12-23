@@ -9,6 +9,7 @@ import {
   MARKER_KEY,
   runProgressMigration,
   buildRecoveryBundle,
+  isMigrationComplete,
   type SyncKeyValueStorage,
 } from '../store/progressMigration.ts';
 import { makeResolver, type ProgressResolver } from './contentIds.ts';
@@ -97,9 +98,11 @@ test('empty storage marks migration complete instead of re-running forever', () 
 test('migrates store and mock draft atomically and marks completion last', () => {
   const storage = memoryStorage({ [STORE_KEY]: legacyStore(), [MOCK_DRAFT_KEY]: legacyDraft() });
   const writes: string[] = [];
+  const journalWrites: string[] = [];
   const origSet = storage.set;
   storage.set = (k, v) => {
     writes.push(k);
+    if (k === JOURNAL_KEY) journalWrites.push(v);
     origSet(k, v);
   };
   const res = runProgressMigration({
@@ -121,11 +124,15 @@ test('migrates store and mock draft atomically and marks completion last', () =>
   assert.equal(marker.version, MIGRATION_VERSION);
   assert.equal(marker.contentRelease, '2026.12.1');
   // Journal snapshot retains the raw legacy inputs for rollback/recovery.
-  const journal = JSON.parse(storage.data[JOURNAL_KEY]);
-  assert.equal(journal.status, 'committed');
-  assert.equal(journal.snapshot.appStore, legacyStore());
-  assert.equal(journal.snapshot.mockDraft, legacyDraft());
-  assert.equal(journal.snapshot.appStoreSha256, sha256Hex(legacyStore()));
+  const prepared = JSON.parse(journalWrites[0]);
+  assert.equal(prepared.status, 'prepared');
+  assert.equal(prepared.snapshot.appStore, legacyStore());
+  assert.equal(prepared.snapshot.mockDraft, legacyDraft());
+  assert.equal(prepared.snapshot.appStoreSha256, sha256Hex(legacyStore()));
+  const committed = JSON.parse(journalWrites[journalWrites.length - 1]);
+  assert.equal(committed.status, 'committed');
+  // A clean run removes the journal so the marker is trusted on the next launch.
+  assert.equal(storage.data[JOURNAL_KEY], undefined);
   // Ordering: journal prepared before migrated store write, marker after values.
   assert.ok(writes.indexOf(JOURNAL_KEY) < writes.indexOf(STORE_KEY));
   assert.equal(writes[writes.length - 1], MARKER_KEY);
@@ -134,6 +141,50 @@ test('migrates store and mock draft atomically and marks completion last', () =>
   const again = runProgressMigration({ storage, loadResolver: () => resolver, now: () => 2, contentRelease: '2026.12.1' });
   assert.equal(again.status, 'already_migrated');
   assert.deepEqual(storage.data, before);
+});
+
+test('a marker with a leftover prepared journal is re-verified from the snapshot', () => {
+  const storage = memoryStorage({ [STORE_KEY]: legacyStore(), [MOCK_DRAFT_KEY]: legacyDraft() });
+  const first = runProgressMigration({
+    storage,
+    loadResolver: () => resolver,
+    now: () => 1_700_000_000_000,
+    contentRelease: '2026.12.1',
+  });
+  assert.equal(first.status, 'migrated');
+  assert.equal(storage.data[JOURNAL_KEY], undefined);
+
+  // Simulate a power loss where the marker survived but the migrated store
+  // write did not: the marker alone must not be trusted.
+  storage.data[STORE_KEY] = legacyStore();
+  storage.data[JOURNAL_KEY] = JSON.stringify({
+    schema: 1,
+    migrationVersion: MIGRATION_VERSION,
+    contentRelease: '2026.12.1',
+    status: 'prepared',
+    createdAt: 1,
+    updatedAt: 1,
+    snapshot: {
+      appStore: legacyStore(),
+      mockDraft: legacyDraft(),
+      appStoreSha256: sha256Hex(legacyStore()),
+      mockDraftSha256: sha256Hex(legacyDraft()),
+    },
+    errors: [],
+  });
+  assert.equal(isMigrationComplete(storage), false);
+
+  const second = runProgressMigration({
+    storage,
+    loadResolver: () => resolver,
+    now: () => 1_700_000_001_000,
+    contentRelease: '2026.12.1',
+  });
+  assert.equal(second.status, 'migrated');
+  const state = JSON.parse(storage.data[STORE_KEY]).state;
+  assert.deepEqual(state.bookmarks, ['bq_000001']);
+  assert.equal(storage.data[JOURNAL_KEY], undefined);
+  assert.equal(isMigrationComplete(storage), true);
 });
 
 test('blocked migration writes no migrated values and retains raw snapshot for export', () => {

@@ -122,7 +122,10 @@ export function readMigrationJournal(storage: SyncKeyValueStorage): MigrationJou
 
 export function isMigrationComplete(storage: SyncKeyValueStorage): boolean {
   const marker = parseMarker(storage.getString(MARKER_KEY));
-  return !!marker && marker.version >= MIGRATION_VERSION;
+  if (!marker || marker.version < MIGRATION_VERSION) return false;
+  // A leftover journal means the last run may not have finished cleanly, so the
+  // marker alone is not trusted (the store write could have been lost).
+  return storage.getString(JOURNAL_KEY) === null;
 }
 
 function snapshotIntegrity(snapshot: MigrationSnapshot): string[] {
@@ -354,13 +357,13 @@ function blockedResult(
 export function runProgressMigration(options: RunProgressMigrationOptions): MigrationRunResult {
   const { storage, loadResolver, now, contentRelease, retry } = options;
   const marker = parseMarker(storage.getString(MARKER_KEY));
-  if (marker && marker.version >= MIGRATION_VERSION) {
-    return { status: 'already_migrated' };
-  }
-
   const journalRaw = storage.getString(JOURNAL_KEY);
   let journal: MigrationJournal | null = parseJournal(journalRaw);
   const timestamp = now();
+
+  if (marker && marker.version >= MIGRATION_VERSION && journalRaw === null) {
+    return { status: 'already_migrated' };
+  }
 
   if (journalRaw !== null && journal === null) {
     const snapshot = serializeSnapshot(storage, timestamp, contentRelease);
@@ -441,6 +444,11 @@ export function runProgressMigration(options: RunProgressMigrationOptions): Migr
         );
       } catch {
         return { status: 'blocked', errors: ['Could not persist migration marker'], journal };
+      }
+      try {
+        storage.remove(JOURNAL_KEY);
+      } catch {
+        // Keeping the committed journal only forces one extra verification launch.
       }
       return { status: 'already_migrated' };
     }
@@ -588,6 +596,11 @@ function applyMigration(
       errors: ['Could not persist migration completion marker'],
       journal: committed,
     };
+  }
+  try {
+    storage.remove(JOURNAL_KEY);
+  } catch {
+    // Keeping the committed journal only forces one extra verification launch.
   }
   return { status: 'migrated', report: migrated.value.report };
 }

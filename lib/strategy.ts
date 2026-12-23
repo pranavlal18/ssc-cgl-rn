@@ -14,6 +14,12 @@ export interface PatternSection {
   questions: number;
   marks: number;
   minutes: number;
+  /** Official per-section timer in minutes, when the notice fixes one. */
+  timerMin?: number;
+  /** Mandatory but qualifying section (CKT, DEST). */
+  qualifying?: boolean;
+  /** Question distribution or timing is indicative, not guaranteed by the notice. */
+  indicative?: boolean;
   focus: string;
   strategy: string;
 }
@@ -24,7 +30,14 @@ export interface PatternPaper {
   questions: number;
   marks: number;
   minutes: number;
+  /** Eligible posts for optional papers; absent means all candidates. */
+  restrictedTo?: string;
   note: string;
+}
+
+export interface PatternStat {
+  label: string;
+  value: string;
 }
 
 export interface ExamPattern {
@@ -33,6 +46,19 @@ export interface ExamPattern {
   title: string;
   tagline: string;
   cycle: string;
+  /** Versioned identifier tied to the notice/CEN (e.g. `ssc_cgl_2026_tier1`). */
+  patternKey: string;
+  /** Notice/CEN identifier this pattern was verified against. */
+  notificationId: string;
+  /** Notice date when known (`YYYY-MM-DD`). */
+  noticeDate?: string | null;
+  noticeUrl?: string;
+  /** Clause/page reference inside the notice. */
+  sourceRef?: string;
+  /** Date the pattern snapshot was audited (`YYYY-MM-DD`). */
+  auditDate?: string;
+  /** Optional overview stats for patterns without conventional marks. */
+  stats?: PatternStat[];
   totalQuestions: number;
   totalMarks: number;
   durationMin: number;
@@ -281,7 +307,7 @@ export function getTodayFocus(input: FocusInput): TodayFocus {
       id: 'timed:sm-cbat',
       icon: 'flash',
       title: 'Station Master CBAT Psycho Drill',
-      subtitle: '5 timed batteries · T-Score ≥ 42 required (30% merit)',
+      subtitle: '5 timed practice batteries · official T-score ≥ 42 (30% merit)',
       minutes: minutes3,
       route: '/study/cbat',
       actionLabel: 'Train CBAT',

@@ -810,9 +810,11 @@ export function generateCbatDrill(
 }
 
 /**
- * Practice T-Score estimate centered around 50 (SD=10).
- * Real CBAT T-scores normalize against all candidates sitting your shift; this estimate
- * combines accuracy and response speed relative to the target pace so ≥ 42 tracks clean readiness.
+ * Illustrative practice T-score estimate centered around 50 (SD=10).
+ * Official CBAT T-scores normalize against the candidates who appeared in the
+ * test (cohort mean/SD), which this app cannot know. This estimate only
+ * combines local accuracy and response speed for practice feedback; it is not
+ * an official score or a qualification prediction.
  */
 export function estimateCbatTScore(
   accuracyPct: number,
@@ -830,10 +832,12 @@ export function estimateCbatTScore(
 }
 
 export interface CbatReadinessSummary {
+  /** Practice batteries whose illustrative estimate is at/above the T=42 target. */
   passedCount: number;
   totalBatteries: number;
   latestByBattery: Partial<Record<CbatBatteryId, CbatHistoryEntry>>;
   cbt2BestPct: number | null;
+  /** Illustrative mix of the real CBT-2 percentage and practice CBAT estimates - never official merit. */
   compositeScorePct: number | null;
   allQualified: boolean;
 }

@@ -89,3 +89,21 @@ test('next reminder is only reported when reminders are enabled', () => {
   assert.ok(enabled.nextReminderAt);
   assert.equal(new Date(enabled.nextReminderAt!).getHours(), 20);
 });
+
+test('Railway-only mode hides English chapters, matching the Study Tracker', () => {
+  const records = {
+    'english|ch_1': record('2026-12-20'),
+    'polity|ch_1': record('2026-12-20'),
+  };
+  const base = {
+    todayISO: TODAY,
+    now: NOW,
+    studyRecords: records,
+    gkCards: {},
+    gkNewSeen: {},
+    gkSettings: DEFAULT_GK_SETTINGS,
+  };
+  assert.equal(deriveReminders(base).studyOverdue, 2);
+  assert.equal(deriveReminders({ ...base, activeExam: 'ssc_cgl' }).studyOverdue, 2);
+  assert.equal(deriveReminders({ ...base, activeExam: 'rrb_ntpc_sm' }).studyOverdue, 1);
+});

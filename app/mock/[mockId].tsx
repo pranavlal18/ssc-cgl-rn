@@ -60,6 +60,13 @@ export default function MockTestRoute() {
             `${wrongStr} marks for each wrong answer`,
             'No marks deducted for unattempted questions',
             'No coins are awarded for mock tests',
+            ...(paper.sectionDurationSec
+              ? [
+                  `Each section is timed separately (${Math.round(
+                    paper.sectionDurationSec / 60
+                  )} minutes) and closes when its timer ends`,
+                ]
+              : []),
             'The test auto-submits when the timer reaches zero',
           ]}
           onStart={() => {
@@ -98,6 +105,7 @@ export default function MockTestRoute() {
       <Stack.Screen options={{ title: paper.title }} />
       <ExamPlayer
         durationSec={paper.durationSec}
+        sectionDurationSec={paper.sectionDurationSec}
         sections={paper.sections}
         correctMark={paper.correctMark}
         wrongMark={paper.wrongMark}

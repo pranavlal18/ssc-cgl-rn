@@ -68,8 +68,8 @@ export default function ImproveScreen() {
             title: 'Station Master CBAT',
             subtitle:
               cbatHistory.length > 0
-                ? `${cbatHistory.length} battery runs logged · T-Score ≥ 42 required`
-                : '5 strictly-timed psycho test batteries · 30% merit weight',
+                ? `${cbatHistory.length} battery runs logged · official T-score ≥ 42 per battery`
+                : '5 timed practice batteries · official T-score ≥ 42 · 30% merit weight',
             icon: 'train' as IconName,
             color: '#0284c7',
             route: '/study/cbat',

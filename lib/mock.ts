@@ -1,5 +1,5 @@
 import { Question, pickMockPoolQuestions } from './data';
-import { RRB_WRONG_MARK } from './marks';
+import { EXAM_FACTS } from './examFacts';
 
 export { computeExamScore, formatMarkValue } from './marks';
 export type { ExamScore } from './marks';
@@ -15,6 +15,8 @@ export interface MockPaper {
   title: string;
   subtitle: string;
   durationSec: number;
+  /** When set, each section has its own countdown and closes when it ends. */
+  sectionDurationSec?: number;
   sections: ExamSection[];
   totalQuestions: number;
   correctMark: number;
@@ -65,28 +67,28 @@ export interface MockTestInfo {
   title: string;
   description: string;
   examCategory: 'ssc' | 'railway';
-  stage?: 'cbt1' | 'cbt2';
+  stage?: 'cbt1' | 'cbt2' | 'sm_cbt';
 }
 
 const FULL_MOCK_COUNT = 2;
 
 export const MOCK_TESTS: MockTestInfo[] = [
-  { id: 'mock-1', title: 'SSC CGL Tier-I Mock Test 1', description: 'Quick mock · 4 sections · 40 questions · 60 min', examCategory: 'ssc' },
-  { id: 'mock-2', title: 'SSC CGL Tier-I Mock Test 2', description: 'Quick mock · 4 sections · 40 questions · 60 min', examCategory: 'ssc' },
-  { id: 'mock-3', title: 'SSC CGL Tier-I Mock Test 3', description: 'Quick mock · 4 sections · 40 questions · 60 min', examCategory: 'ssc' },
+  { id: 'mock-1', title: 'SSC CGL Tier-I Quick Practice 1', description: 'Practice format · 4 sections · 40 questions · 60 min', examCategory: 'ssc' },
+  { id: 'mock-2', title: 'SSC CGL Tier-I Quick Practice 2', description: 'Practice format · 4 sections · 40 questions · 60 min', examCategory: 'ssc' },
+  { id: 'mock-3', title: 'SSC CGL Tier-I Quick Practice 3', description: 'Practice format · 4 sections · 40 questions · 60 min', examCategory: 'ssc' },
 ];
 
 export const FULL_MOCK_TESTS: MockTestInfo[] = [
   {
     id: 'mock-full-1',
-    title: 'SSC CGL Tier-I Full Mock 1',
-    description: 'Full pattern · 4 sections · 100 questions · 200 marks · 60 min',
+    title: 'SSC CGL 2026 Tier-I Full Mock 1',
+    description: 'Full pattern · 4 sections · 100 questions · 200 marks · 60 min · 15-min subject timers',
     examCategory: 'ssc',
   },
   {
     id: 'mock-full-2',
-    title: 'SSC CGL Tier-I Full Mock 2',
-    description: 'Full pattern · 4 sections · 100 questions · 200 marks · 60 min',
+    title: 'SSC CGL 2026 Tier-I Full Mock 2',
+    description: 'Full pattern · 4 sections · 100 questions · 200 marks · 60 min · 15-min subject timers',
     examCategory: 'ssc',
   },
 ];
@@ -94,31 +96,38 @@ export const FULL_MOCK_TESTS: MockTestInfo[] = [
 export const RRB_MOCK_TESTS: MockTestInfo[] = [
   {
     id: 'rrb-cbt1-1',
-    title: 'RRB NTPC CBT-1 Full Mock 1',
-    description: 'CBT-1 · 40 GA + 30 Math + 30 Reasoning · 100 Q · 90 min · +1 / −0.33',
+    title: 'NTPC Graduate CBT-1 Mock 1 · CEN 06/2025',
+    description: 'CEN 06/2025 · 40 GA + 30 Math + 30 Reasoning · 100 Q · 90 min · +1 / −0.33',
     examCategory: 'railway',
     stage: 'cbt1',
   },
   {
     id: 'rrb-cbt1-2',
-    title: 'RRB NTPC CBT-1 Full Mock 2',
-    description: 'CBT-1 · 40 GA + 30 Math + 30 Reasoning · 100 Q · 90 min · +1 / −0.33',
+    title: 'NTPC Graduate CBT-1 Mock 2 · CEN 06/2025',
+    description: 'CEN 06/2025 · 40 GA + 30 Math + 30 Reasoning · 100 Q · 90 min · +1 / −0.33',
     examCategory: 'railway',
     stage: 'cbt1',
   },
   {
     id: 'rrb-cbt2-sm-1',
-    title: 'Station Master CBT-2 Full Mock 1',
-    description: 'Level-6 · 50 GA + 35 Math + 35 Reasoning · 120 Q · 90 min · +1 / −0.33',
+    title: 'NTPC Graduate CBT-2 (SM/TA) Mock 1 · CEN 06/2025',
+    description: 'CEN 06/2025 · SM/TA route · 50 GA + 35 Math + 35 Reasoning · 120 Q · 90 min · +1 / −0.33',
     examCategory: 'railway',
     stage: 'cbt2',
   },
   {
     id: 'rrb-cbt2-sm-2',
-    title: 'Station Master CBT-2 Full Mock 2',
-    description: 'Level-6 · 50 GA + 35 Math + 35 Reasoning · 120 Q · 90 min · +1 / −0.33',
+    title: 'NTPC Graduate CBT-2 (SM/TA) Mock 2 · CEN 06/2025',
+    description: 'CEN 06/2025 · SM/TA route · 50 GA + 35 Math + 35 Reasoning · 120 Q · 90 min · +1 / −0.33',
     examCategory: 'railway',
     stage: 'cbt2',
+  },
+  {
+    id: 'rrb-sm-cen-08-2026-1',
+    title: 'Station Master CBT Mock 1 · CEN 08/2026',
+    description: 'CEN 08/2026 · 60 Basic Science/Math/Analytical + 20 Logical + 20 Mental Reasoning · 100 Q · 120 min · +1 / −0.33',
+    examCategory: 'railway',
+    stage: 'sm_cbt',
   },
 ];
 
@@ -144,11 +153,11 @@ export function buildMockPaper(variant: number): MockPaper {
     id: info.id,
     title: info.title,
     subtitle: 'Tier-I pattern · +2 for correct, −0.5 for wrong · no coins',
-    durationSec: 60 * 60,
+    durationSec: EXAM_FACTS.sscCgl2026Tier1.durationSec,
     sections,
     totalQuestions: sections.reduce((sum, s) => sum + s.questions.length, 0),
-    correctMark: 2,
-    wrongMark: -0.5,
+    correctMark: EXAM_FACTS.sscCgl2026Tier1.correctMark,
+    wrongMark: EXAM_FACTS.sscCgl2026Tier1.wrongMark,
     examCategory: 'ssc',
   };
 }
@@ -170,30 +179,67 @@ export function buildFullMockPaper(variant: number): MockPaper {
   return {
     id: info.id,
     title: info.title,
-    subtitle: 'Tier-I full pattern · 100 questions · 200 marks · 60 min · +2 correct, −0.5 wrong · no coins',
-    durationSec: 60 * 60,
+    subtitle: 'Tier-I full pattern · 100 questions · 200 marks · 60 min · four 15-min subject timers · +2 correct, −0.5 wrong · no coins',
+    durationSec: EXAM_FACTS.sscCgl2026Tier1.durationSec,
+    sectionDurationSec: EXAM_FACTS.sscCgl2026Tier1.sectionDurationSec,
     sections,
     totalQuestions: sections.reduce((sum, s) => sum + s.questions.length, 0),
-    correctMark: 2,
-    wrongMark: -0.5,
+    correctMark: EXAM_FACTS.sscCgl2026Tier1.correctMark,
+    wrongMark: EXAM_FACTS.sscCgl2026Tier1.wrongMark,
     examCategory: 'ssc',
   };
 }
 
 /**
- * RRB NTPC CBT-1 (40 GA + 30 Math + 30 Reasoning = 100 Q) or
- * Station Master CBT-2 (50 GA + 35 Math + 35 Reasoning = 120 Q),
- * 90 minutes, +1 correct / -0.33 wrong (1/3 negative marking), no English.
+ * RRB NTPC Graduate CBT-1 (CEN 06/2025): 40 GA + 30 Math + 30 Reasoning = 100 Q.
+ * NTPC Graduate CBT-2 for the SM/TA route (CEN 06/2025): 50 GA + 35 Math + 35 Reasoning = 120 Q.
+ * Standalone Station Master CBT (CEN 08/2026): 60 Basic Science/Math/Analytical + 20 Logical
+ * + 20 Mental Reasoning = 100 Q in 120 minutes.
+ * All are +1 correct / -1/3 wrong with no English section.
  */
 export function buildRrbMockPaper(mockId: string): MockPaper | null {
   const info = RRB_MOCK_TESTS.find(m => m.id === mockId);
   if (!info) return null;
-  const isCbt2 = info.stage === 'cbt2';
   const variant = RRB_MOCK_TESTS.findIndex(m => m.id === mockId);
 
-  const gaCount = isCbt2 ? 50 : 40;
-  const mathCount = isCbt2 ? 35 : 30;
-  const reasCount = isCbt2 ? 35 : 30;
+  if (info.stage === 'sm_cbt') {
+    const facts = EXAM_FACTS.rrbStationMasterCen082026Cbt;
+    const [basicCount, logicalCount, mentalCount] = facts.sectionQuestions;
+    const gaShare = Math.ceil(basicCount / 2);
+    const basicScience = [
+      ...pickMockPoolQuestions('ga', gaShare, variant * 503 + 19),
+      ...pickMockPoolQuestions('apt_quant', basicCount - gaShare, variant * 401 + 29),
+    ];
+    const logical = pickMockPoolQuestions('apt_reasoning', logicalCount, variant * 307 + 37);
+    const mental = pickMockPoolQuestions('apt_reasoning', mentalCount, variant * 211 + 41);
+    const sections: ExamSection[] = [
+      {
+        id: 'basic_science',
+        name: 'Basic Science, Mathematical & Analytical Capability',
+        questions: basicScience,
+      },
+      { id: 'logical', name: 'Logical Capability', questions: logical },
+      { id: 'mental_reasoning', name: 'Mental Reasoning', questions: mental },
+    ];
+    const totalQ = sections.reduce((sum, s) => sum + s.questions.length, 0);
+    return {
+      id: info.id,
+      title: info.title,
+      subtitle: `Station Master CEN 08/2026 CBT · ${totalQ} questions · 120 min · +1 correct, −0.33 wrong · no coins`,
+      durationSec: facts.durationSec,
+      sections,
+      totalQuestions: totalQ,
+      correctMark: facts.correctMark,
+      wrongMark: facts.wrongMark,
+      examCategory: 'railway',
+    };
+  }
+
+  const isCbt2 = info.stage === 'cbt2';
+  const facts = isCbt2
+    ? EXAM_FACTS.rrbNtpcGraduateCen062025Cbt2
+    : EXAM_FACTS.rrbNtpcGraduateCen062025Cbt1;
+  const [gaCount, mathCount, reasCount] = facts.sectionQuestions;
 
   const ga = pickMockPoolQuestions('ga', gaCount, variant * 503 + 19);
   const quant = pickMockPoolQuestions('apt_quant', mathCount, variant * 401 + 29);
@@ -209,12 +255,14 @@ export function buildRrbMockPaper(mockId: string): MockPaper | null {
   return {
     id: info.id,
     title: info.title,
-    subtitle: `${isCbt2 ? 'Station Master Level-6 CBT-2' : 'RRB NTPC CBT-1'} · ${totalQ} questions · 90 min · +1 correct, −0.33 wrong · no coins`,
-    durationSec: 90 * 60,
+    subtitle: `${
+      isCbt2 ? 'NTPC Graduate CBT-2 · SM/TA route · CEN 06/2025' : 'NTPC Graduate CBT-1 · CEN 06/2025'
+    } · ${totalQ} questions · 90 min · +1 correct, −0.33 wrong · no coins`,
+    durationSec: facts.durationSec,
     sections,
     totalQuestions: totalQ,
-    correctMark: 1,
-    wrongMark: RRB_WRONG_MARK,
+    correctMark: facts.correctMark,
+    wrongMark: facts.wrongMark,
     examCategory: 'railway',
   };
 }

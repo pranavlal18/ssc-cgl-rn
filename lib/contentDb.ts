@@ -195,7 +195,7 @@ function checkOpenedDb(db: SQLiteDatabase): string[] {
 }
 
 /** Cheap metadata check used when opening the already-installed DB. */
-function checkDbMeta(db: SQLiteDatabase): void {
+function checkDbMeta(db: SQLiteDatabase, requireContentRelease = true): void {
   const expected = CONTENT_MANIFEST;
   const rows = db.getAllSync<{ key: string; value: string }>(
     "SELECT key, value FROM meta WHERE key IN ('schema_version', 'content_release')"
@@ -204,7 +204,7 @@ function checkDbMeta(db: SQLiteDatabase): void {
   if (meta.get('schema_version') !== String(expected.schemaVersion)) {
     throw new Error(`Installed content DB has schema ${meta.get('schema_version') ?? 'missing'}`);
   }
-  if (meta.get('content_release') !== expected.contentRelease) {
+  if (requireContentRelease && meta.get('content_release') !== expected.contentRelease) {
     throw new Error(`Installed content DB has content release ${meta.get('content_release') ?? 'missing'}`);
   }
 }
@@ -279,7 +279,6 @@ function commitInstalled(name: string, pointer: ContentDbPointer): ContentDbReco
 export async function installContentDb(pointer: ContentDbPointer = readPointer()): Promise<ContentDbRecord> {
   const name = contentAddressedDbName();
   const target = contentDbFile(name);
-  if (pointer.active?.name === name && target.exists) return pointer.active;
 
   if (target.exists) {
     const errors = await validateContentDb(name);
@@ -326,12 +325,15 @@ export async function installContentDb(pointer: ContentDbPointer = readPointer()
   return commitInstalled(name, pointer);
 }
 
-async function tryOpenRecord(record: ContentDbRecord): Promise<OpenedContentDb | null> {
+async function tryOpenRecord(
+  record: ContentDbRecord,
+  requireContentRelease: boolean
+): Promise<OpenedContentDb | null> {
   if (!contentDbFile(record.name).exists) return null;
   let db: SQLiteDatabase | null = null;
   try {
     db = await openDatabaseAsync(record.name);
-    checkDbMeta(db);
+    checkDbMeta(db, requireContentRelease);
     return { db, name: record.name };
   } catch {
     if (db) await db.closeAsync().catch(() => {});
@@ -346,11 +348,12 @@ async function tryOpenRecord(record: ContentDbRecord): Promise<OpenedContentDb |
 export async function openContentDb(): Promise<OpenedContentDb> {
   const pointer = readPointer();
   if (pointer.active) {
-    const opened = await tryOpenRecord(pointer.active);
+    const opened = await tryOpenRecord(pointer.active, true);
     if (opened) return opened;
   }
   if (pointer.previous && pointer.previous.name !== pointer.active?.name) {
-    const opened = await tryOpenRecord(pointer.previous);
+    // The rollback DB is from an older content release: schema must match, release need not.
+    const opened = await tryOpenRecord(pointer.previous, false);
     if (opened) {
       writePointer({ active: pointer.previous, previous: null });
       return opened;
@@ -358,7 +361,12 @@ export async function openContentDb(): Promise<OpenedContentDb> {
   }
   const record = await installContentDb(pointer);
   const db = await openDatabaseAsync(record.name);
-  checkDbMeta(db);
+  try {
+    checkDbMeta(db);
+  } catch (e) {
+    await db.closeAsync().catch(() => {});
+    throw e;
+  }
   return { db, name: record.name };
 }
 

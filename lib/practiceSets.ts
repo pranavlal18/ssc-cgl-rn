@@ -5,6 +5,8 @@ export const NORMAL_SET_SIZE = 10;
 export const LAST_SET_SIZE = 20;
 export const PASSAGE_GROUP_THRESHOLD = 0.8;
 export const SET_KEY_PREFIX = 'ceS2:';
+/** Must match the persisted-store sanitizer cap. */
+export const MAX_SET_KEY_LENGTH = 400;
 
 const STABLE_BANK_ID_RE = /^bq_\d{6}$/;
 const NEW_SET_KEY_RE = /^ceS2:[^|:]+\|[^|:]+:bq_\d{6}(?:,bq_\d{6})*$/;
@@ -41,11 +43,15 @@ export function setKeyForMembers(chapterKey: string, memberIds: readonly string[
       throw new Error(`Invalid stable bank id in practice set: ${id}`);
     }
   }
-  return `${SET_KEY_PREFIX}${chapterKey}:${sorted.join(',')}`;
+  const key = `${SET_KEY_PREFIX}${chapterKey}:${sorted.join(',')}`;
+  if (key.length > MAX_SET_KEY_LENGTH) {
+    throw new Error(`Practice set key is too long (${key.length} > ${MAX_SET_KEY_LENGTH})`);
+  }
+  return key;
 }
 
 export function isValidSetKey(key: unknown): key is string {
-  if (typeof key !== 'string') return false;
+  if (typeof key !== 'string' || key.length > MAX_SET_KEY_LENGTH) return false;
   return NEW_SET_KEY_RE.test(key);
 }
 

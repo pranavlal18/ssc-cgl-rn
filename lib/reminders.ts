@@ -33,6 +33,8 @@ export interface ReminderInput {
   gkCards: Record<string, GkCardEntry>;
   gkNewSeen: Record<string, number>;
   gkSettings: GkRecallSettings;
+  /** Hides English chapters for Railway-only prep, matching the Study Tracker. */
+  activeExam?: 'ssc_cgl' | 'rrb_ntpc_sm' | 'both';
 }
 
 export interface ReminderSummary {
@@ -51,7 +53,8 @@ export interface ReminderSummary {
 export function deriveReminders(input: ReminderInput): ReminderSummary {
   let studyDue = 0;
   let studyOverdue = 0;
-  for (const record of Object.values(input.studyRecords)) {
+  for (const [key, record] of Object.entries(input.studyRecords)) {
+    if (input.activeExam === 'rrb_ntpc_sm' && key.startsWith('english|')) continue;
     const status = getStudyStatus(record, input.todayISO);
     if (status.state !== 'due') continue;
     const overdueDays = daysBetweenISO(record.nextReviewOn, input.todayISO);

@@ -8,9 +8,15 @@
     {
       "id": "tier1",
       "name": "Tier-I",
-      "title": "SSC CGL Tier-I (Computer Based Exam)",
-      "tagline": "100 questions · 200 marks · 60 minutes",
-      "cycle": "2026 notification cycle",
+      "title": "SSC CGL 2026 Tier-I (Computer Based Exam)",
+      "tagline": "100 questions · 200 marks · 60 minutes · four separately timed 15-minute subjects",
+      "cycle": "SSC CGL 2026",
+      "patternKey": "ssc_cgl_2026_tier1",
+      "notificationId": "SSC CGL 2026 Notice of Examination",
+      "noticeDate": "2026-05-21",
+      "noticeUrl": "https://ssc.gov.in/api/attachment/uploads/masterData/NoticeBoards/Notice_of_adv_cgl_2026.pdf",
+      "sourceRef": "Scheme clauses 13.8–13.9",
+      "auditDate": "2026-12-23",
       "totalQuestions": 100,
       "totalMarks": 200,
       "durationMin": 60,
@@ -23,8 +29,9 @@
           "questions": 25,
           "marks": 50,
           "minutes": 15,
-          "focus": "Series, coding–decoding, analogy, odd one out, syllogism, blood relations, direction, ranking, calendar, seating & puzzles.",
-          "strategy": "Start here — high accuracy with little calculation. Target 12–14 minutes for 25 questions and bank the easy ones first."
+          "timerMin": 15,
+          "focus": "Series, coding-decoding, analogy, odd one out, syllogism, blood relations, direction, ranking, calendar, seating & puzzles.",
+          "strategy": "Start here - high accuracy with little calculation. Target 12-14 minutes for 25 questions and bank the easy ones first."
         },
         {
           "id": "ga",
@@ -32,8 +39,9 @@
           "questions": 25,
           "marks": 50,
           "minutes": 15,
-          "focus": "History, polity, geography, economics, general science, static GK and current affairs of the last 6–12 months.",
-          "strategy": "Do not overthink — your first recall is usually right. Mark 2–3 unsure questions and return in the final minutes."
+          "timerMin": 15,
+          "focus": "History, polity, geography, economics, general science, static GK and current affairs of the last 6-12 months.",
+          "strategy": "Do not overthink - your first recall is usually right. Mark 2-3 unsure questions and return in the final minutes."
         },
         {
           "id": "quant",
@@ -41,7 +49,8 @@
           "questions": 25,
           "marks": 50,
           "minutes": 15,
-          "focus": "Number system, percentage, profit & loss, SI/CI, ratio & mixture, time–work, speed–distance, mensuration, trigonometry and data interpretation.",
+          "timerMin": 15,
+          "focus": "Number system, percentage, profit & loss, SI/CI, ratio & mixture, time-work, speed-distance, mensuration, trigonometry and data interpretation.",
           "strategy": "Two-pass approach: solve direct questions first, skip calculation-heavy ones, then return with the remaining time."
         },
         {
@@ -50,117 +59,147 @@
           "questions": 25,
           "marks": 50,
           "minutes": 15,
+          "timerMin": 15,
           "focus": "Reading comprehension, cloze test, spotting errors, sentence improvement, para jumbles, fillers, idioms and one-word substitution.",
           "strategy": "Read RC questions first, then scan the passage. Do not spend more than 45 seconds on a single grammar or vocabulary question."
         }
       ],
       "notes": [
         "Tier-I is qualifying in nature; marks scored in Tier-II decide the final merit.",
-        "Sectional timing applies — roughly 15 minutes per section, so practise with a timer.",
+        "Each subject is a separately timed 15-minute block: when a subject's 15 minutes end, that subject closes.",
+        "Scribe-eligible candidates have different timing; this app does not model accommodation profiles.",
         "SSC can revise the pattern, dates and marking; always verify the latest official notification at ssc.gov.in."
       ]
     },
     {
       "id": "tier2",
       "name": "Tier-II",
-      "title": "SSC CGL Tier-II (Paper I compulsory + Paper II / III for special posts)",
-      "tagline": "Paper I: 4 modules + Computer Knowledge · 390 scored marks + 60 qualifying marks · 150 minutes",
-      "cycle": "2026 notification cycle",
+      "title": "SSC CGL 2026 Tier-II (Paper-I compulsory + Paper II/III for eligible posts)",
+      "tagline": "Paper-I Session I: 150 MCQs · 450 marks · 135 min · then a separate 15-min DEST · CKT & DEST qualifying",
+      "cycle": "SSC CGL 2026",
+      "patternKey": "ssc_cgl_2026_tier2",
+      "notificationId": "SSC CGL 2026 Notice of Examination (Tier-II instructions)",
+      "noticeDate": "2026-05-21",
+      "noticeUrl": "https://ssc.gov.in/api/attachment/uploads/masterData/NoticeBoards/Notice_of_adv_cgl_2026.pdf",
+      "sourceRef": "Scheme clauses 13.8–13.9 and Tier-II instructions",
+      "auditDate": "2026-12-23",
       "totalQuestions": 150,
       "totalMarks": 450,
       "durationMin": 150,
       "qualifying": false,
-      "markScheme": "Paper I: −1 wrong (Math, Reasoning, English, GA & Computer Knowledge) · Paper II: −0.5 wrong · 0 unattempted",
+      "markScheme": "Paper-I Sections I–III: −1 wrong · DEST: qualifying task (no marks) · Papers II/III: −0.5 wrong · 0 unattempted",
       "sections": [
         {
           "id": "math",
-          "session": "Session I · Section I · Module-I",
+          "session": "Session I · Section I · Module I-A",
           "name": "Mathematical Abilities",
           "questions": 30,
           "marks": 90,
           "minutes": 30,
           "focus": "Arithmetic, algebra, geometry, mensuration, trigonometry, statistics and probability.",
-          "strategy": "Scoring and direct — secure arithmetic and data interpretation first, then move to geometry and algebra."
+          "strategy": "Scoring and direct - secure arithmetic and data interpretation first, then move to geometry and algebra."
         },
         {
           "id": "reasoning",
-          "session": "Session I · Section I · Module-II",
+          "session": "Session I · Section I · Module I-B",
           "name": "Reasoning & General Intelligence",
           "questions": 30,
           "marks": 90,
           "minutes": 30,
           "focus": "Verbal and non-verbal reasoning, series, coding, puzzles, matrix, syllogism and seating arrangement.",
-          "strategy": "High-accuracy zone — aim for 26+ correct in 25 minutes and leave puzzles for the second pass."
+          "strategy": "High-accuracy zone - aim for 26+ correct in 25 minutes and leave puzzles for the second pass."
         },
         {
           "id": "english",
-          "session": "Session I · Section II · Module-I",
+          "session": "Session I · Section II · Module II-A",
           "name": "English Language & Comprehension",
           "questions": 45,
           "marks": 135,
           "minutes": 40,
           "focus": "Reading comprehension, grammar, vocabulary, idioms, sentence rearrangement, error spotting and cloze test.",
-          "strategy": "Highest-weightage module (135 marks) — invest the largest share of your revision time here."
+          "strategy": "Highest-weightage module (135 marks) - invest the largest share of your revision time here."
         },
         {
           "id": "ga",
-          "session": "Session I · Section II · Module-II",
+          "session": "Session I · Section II · Module II-B",
           "name": "General Awareness",
           "questions": 25,
           "marks": 75,
           "minutes": 20,
           "focus": "History, polity, geography, economics, science, current affairs and static GK.",
-          "strategy": "Fast factual recall — 25 questions in 15–18 minutes; mark unsure questions and move on."
+          "strategy": "Fast factual recall - 25 questions in 15-18 minutes; mark unsure questions and move on."
         },
         {
           "id": "computer",
-          "session": "Session III · Module-I (qualifying)",
-          "name": "Computer Knowledge Test",
+          "session": "Session I · Section III",
+          "name": "Computer Knowledge Test (CKT)",
           "questions": 20,
           "marks": 60,
           "minutes": 15,
+          "qualifying": true,
           "focus": "Computer basics, hardware and software, MS Office, internet, networking and cyber security.",
-          "strategy": "Qualifying module — learn the basics and practise previous year computer questions."
+          "strategy": "Mandatory and qualifying: learn the basics and practise previous year computer questions."
+        },
+        {
+          "id": "dest",
+          "session": "Session II · after break/re-registration",
+          "name": "Data Entry Speed Test (DEST)",
+          "questions": 1,
+          "marks": 0,
+          "minutes": 15,
+          "qualifying": true,
+          "focus": "One data-entry task, about 2,000 key depressions in 15 minutes; higher standards apply to specified posts.",
+          "strategy": "Skill test, not an MCQ score section: practise clean typing accuracy over speed."
         }
       ],
       "papers": [
         {
           "id": "paper1",
           "name": "Paper I (Compulsory for all posts)",
-          "questions": 130,
-          "marks": 390,
+          "questions": 150,
+          "marks": 450,
           "minutes": 150,
-          "note": "Session I: Math, Reasoning, English & GA. Section III: Computer Knowledge (20 Q, 60 marks, qualifying) + Data Entry Speed Test (one task, qualifying)."
+          "restrictedTo": "All posts",
+          "note": "Session I (Sections I–III) is 2 hours 15 minutes; Session II is the 15-minute DEST. Each Paper-I section must be qualified separately; CKT and DEST are mandatory and qualifying."
         },
         {
           "id": "paper2",
-          "name": "Paper II – Statistics (JSO)",
+          "name": "Paper II - Statistics",
           "questions": 100,
           "marks": 200,
           "minutes": 120,
-          "note": "Only for Junior Statistical Officer (JSO) posts; −0.5 negative marking."
+          "restrictedTo": "JSO / Statistical Investigator Grade-II (subject to eligibility and shortlisting)",
+          "note": "−0.5 negative marking. Not for every candidate."
         },
         {
           "id": "paper3",
-          "name": "Paper III – General Studies (Finance & Economics) (AAO)",
+          "name": "Paper III - General Studies (Finance & Economics)",
           "questions": 100,
           "marks": 200,
           "minutes": 120,
-          "note": "Only for Assistant Audit Officer / Assistant Accounts Officer posts."
+          "restrictedTo": "Assistant Audit Officer / Assistant Accounts Officer (subject to eligibility and shortlisting)",
+          "note": "−0.5 negative marking. Not for every candidate."
         }
       ],
       "notes": [
-        "Tier-II Paper I is compulsory for all posts; Paper II and Paper III apply only to specific posts.",
-        "Computer Knowledge and Data Entry Speed Test are qualifying in nature.",
-        "Pattern and cycle details change often — verify with the latest official SSC notification at ssc.gov.in."
+        "Paper-I sections must be qualified separately; CKT and DEST are mandatory and qualifying in nature.",
+        "Final selection is based on Tier-II performance, with scored components depending on the post: most posts use Paper-I Sections I and II subject to qualifying CKT and DEST; JSO/Statistical Investigator also use Paper II; AAO/AO also use Paper III.",
+        "Papers II and III are restricted to their eligible posts and are never compulsory for every CGL candidate.",
+        "Pattern and cycle details change often - verify with the latest official SSC notification at ssc.gov.in."
       ]
     },
     {
       "id": "rrb_cbt1",
-      "name": "RRB CBT-1",
-      "title": "RRB NTPC CBT-1 (Common Screening Exam)",
-      "tagline": "100 questions · 100 marks · 90 minutes · No English",
-      "cycle": "RRB NTPC Level 2–6 cycle",
+      "name": "NTPC CBT-1",
+      "title": "RRB NTPC Graduate CBT-1 (CEN 06/2025)",
+      "tagline": "100 questions · 100 marks · 90 minutes (+30 scribe) · CEN 06/2025",
+      "cycle": "CEN 06/2025 · Graduate NTPC",
+      "patternKey": "rrb_ntpc_graduate_cen_06_2025_cbt1",
+      "notificationId": "CEN 06/2025",
+      "noticeDate": null,
+      "noticeUrl": "https://rrbchennai.gov.in/downloads/Final-CEN-06-2025-21-10-2025-Publish.pdf",
+      "sourceRef": "CEN 06/2025 clauses 13.1–13.3",
+      "auditDate": "2026-12-23",
       "totalQuestions": 100,
       "totalMarks": 100,
       "durationMin": 90,
@@ -173,6 +212,7 @@
           "questions": 40,
           "marks": 40,
           "minutes": 25,
+          "indicative": true,
           "focus": "Current events, General Science (up to 10th CBSE), Indian Railways, History, Polity, Geography, Economy, UN/Organizations, Static GK & Computers.",
           "strategy": "Largest single weight (40%). Target <22 minutes with high confidence; skip wild guesses because −1/3 negative marking hurts accuracy."
         },
@@ -182,6 +222,7 @@
           "questions": 30,
           "marks": 30,
           "minutes": 35,
+          "indicative": true,
           "focus": "Number system, decimals, LCM/HCF, ratio, percentage, mensuration, time & work, time & distance, SI/CI, profit & loss, elementary algebra, geometry & trigonometry.",
           "strategy": "Focus on arithmetic speed and exact calculation. Skip long trap questions on pass 1 and return once easy questions are banked."
         },
@@ -191,22 +232,32 @@
           "questions": 30,
           "marks": 30,
           "minutes": 30,
-          "focus": "Analogies, alphabetical/number series, coding–decoding, mathematical operations, Venn diagrams, puzzles, syllogism, data sufficiency & statement-conclusion.",
+          "indicative": true,
+          "focus": "Analogies, alphabetical/number series, coding-decoding, mathematical operations, Venn diagrams, puzzles, syllogism, data sufficiency & statement-conclusion.",
           "strategy": "Bank analogies, coding and Venn diagrams quickly in under 25 minutes so Mathematics keeps enough buffer."
         }
       ],
       "notes": [
-        "CBT-1 is a qualifying screening exam (roughly 15× vacancies shortlisted per pay level for CBT-2).",
-        "Negative marking is steep (−1/3 mark per wrong answer), so keep accuracy above ~80–85%.",
+        "CEN 06/2025 Graduate NTPC: CBT-1 is a qualifying screening exam; CBT-2 follows for shortlisted candidates.",
+        "Section distribution (40/30/30) is indicative and may vary in the actual paper.",
+        "Duration is 90 minutes (120 minutes for eligible scribe users); each question is 1 mark.",
+        "Minimum eligibility marks in the CEN: UR/EWS 40%, OBC-NCL 30%, SC 30%, ST 25% (PwBD relaxation as per the notice).",
+        "Negative marking is steep (−1/3 mark per wrong answer), so keep accuracy above ~80-85%.",
         "There is NO English Comprehension section in RRB NTPC."
       ]
     },
     {
       "id": "rrb_cbt2",
-      "name": "CBT-2 (SM)",
-      "title": "RRB NTPC CBT-2 (Pay Level-6 · Station Master Merit)",
-      "tagline": "120 questions · 120 marks · 90 minutes · 70% weightage in Station Master merit",
-      "cycle": "Level-6 Station Master Stage 2",
+      "name": "NTPC CBT-2 (SM)",
+      "title": "RRB NTPC Graduate CBT-2 (CEN 06/2025) · Station Master / Traffic Assistant route",
+      "tagline": "120 questions · 120 marks · 90 minutes · CEN 06/2025 · SM/TA route",
+      "cycle": "CEN 06/2025 · Level-6 Station Master / Traffic Assistant",
+      "patternKey": "rrb_ntpc_graduate_cen_06_2025_cbt2",
+      "notificationId": "CEN 06/2025",
+      "noticeDate": null,
+      "noticeUrl": "https://rrbchennai.gov.in/downloads/Final-CEN-06-2025-21-10-2025-Publish.pdf",
+      "sourceRef": "CEN 06/2025 clauses 13.1–13.3 (SM/TA route)",
+      "auditDate": "2026-12-23",
       "totalQuestions": 120,
       "totalMarks": 120,
       "durationMin": 90,
@@ -219,8 +270,9 @@
           "questions": 50,
           "marks": 50,
           "minutes": 25,
+          "indicative": true,
           "focus": "50 questions covering Current Affairs, Static GK, Polity, History, Geography, General Science & Environment, Computer basics & Indian Railway milestones.",
-          "strategy": "50 questions in ~20–22 minutes leaves nearly 70 minutes for the 70 Math + Reasoning problems."
+          "strategy": "50 questions in ~20-22 minutes leaves nearly 70 minutes for the 70 Math + Reasoning problems."
         },
         {
           "id": "math",
@@ -228,8 +280,9 @@
           "questions": 35,
           "marks": 35,
           "minutes": 35,
-          "focus": "Higher Level-6 difficulty across Ratio, Mixture, Time–Distance/Trains, Mensuration, Trigonometry, Data Interpretation & Algebra.",
-          "strategy": "Only 45 seconds per question on average — mark calculation-heavy DI/mensuration on pass 1."
+          "indicative": true,
+          "focus": "Higher Level-6 difficulty across Ratio, Mixture, Time-Distance/Trains, Mensuration, Trigonometry, Data Interpretation & Algebra.",
+          "strategy": "Only 45 seconds per question on average - mark calculation-heavy DI/mensuration on pass 1."
         },
         {
           "id": "reasoning",
@@ -237,77 +290,163 @@
           "questions": 35,
           "marks": 35,
           "minutes": 30,
-          "focus": "Seating arrangements, puzzles, statement–course of action, data sufficiency, syllogism & coding.",
+          "indicative": true,
+          "focus": "Seating arrangements, puzzles, statement-course of action, data sufficiency, syllogism & coding.",
           "strategy": "Solve coding, series and syllogism first; keep multi-variable puzzles for the end of the section."
         }
       ],
       "notes": [
-        "For Station Master, final merit combines 70% normalized CBT-2 score + 30% CBAT score.",
-        "90 minutes for 120 questions (~45s/question) requires stricter skipping than SSC CGL Tier-I."
+        "This is CEN 06/2025 Graduate CBT-2 for the Station Master / Traffic Assistant route - not the standalone Station Master CEN 08/2026 CBT.",
+        "Section distribution (50/35/35) is indicative and may vary in the actual paper.",
+        "Duration is 90 minutes (120 for eligible scribe users); each question is 1 mark.",
+        "CBAT follows qualifying CBT-2 only for candidates who opted for Station Master / Traffic Assistant; shortlisting is up to 8 times the community-wise vacancies.",
+        "Final merit for SM/TA among CBAT-qualified candidates: 70% CBT-2 + 30% CBAT.",
+        "Minimum eligibility marks: UR/EWS 40%, OBC-NCL 30%, SC 30%, ST 25%, with the notice's PwBD provision."
       ]
     },
     {
       "id": "rrb_cbat",
       "name": "SM CBAT",
-      "title": "Station Master CBAT (Computer-Based Aptitude / Psycho Test)",
-      "tagline": "5 test batteries · No negative marking · Must score T-Score ≥ 42 in EVERY battery",
-      "cycle": "RDSO Psycho Battery (Station Master)",
+      "title": "Station Master CBAT (RDSO Computer-Based Aptitude Test)",
+      "tagline": "Five aptitude tests · no negative marking · T-score ≥ 42 in every battery",
+      "cycle": "CBAT for CEN 06/2025 and CEN 08/2026 Station Master",
+      "patternKey": "rrb_station_master_cbat_cen_06_2025_cen_08_2026",
+      "notificationId": "CEN 06/2025 & CEN 08/2026",
+      "noticeDate": null,
+      "noticeUrl": "https://rdso.indianrailways.gov.in/uploads/File/FAQ%20.pdf",
+      "sourceRef": "RRB CEN 06/2025 and CEN 08/2026 CBAT clauses + RDSO FAQ (T-score method)",
+      "auditDate": "2026-12-23",
       "totalQuestions": 5,
-      "totalMarks": 100,
-      "durationMin": 30,
+      "totalMarks": 0,
+      "durationMin": 48,
       "qualifying": false,
-      "markScheme": "T-Score ≥ 42 required in EACH battery individually · 30% weightage in final merit",
+      "stats": [
+        {
+          "label": "Batteries",
+          "value": "5"
+        },
+        {
+          "label": "Min T-Score",
+          "value": "42"
+        },
+        {
+          "label": "Merit weight",
+          "value": "30%"
+        }
+      ],
+      "markScheme": "No negative marking · T-score ≥ 42 in every battery (official RDSO scoring) · 30% CBAT weight in merit among qualified candidates",
       "sections": [
         {
           "id": "intelligence",
-          "name": "1. Intelligence Test (Classification)",
+          "name": "1. Intelligence Test (practice format)",
           "questions": 35,
-          "marks": 20,
+          "marks": 0,
           "minutes": 10,
-          "focus": "Find the odd figure/symbol/pattern out of 5 choices quickly with near-zero errors.",
+          "focus": "Find the odd figure/symbol/pattern out of 5 choices quickly with near-zero errors. Practice item count and timing are the app's format, not an official RDSO format.",
           "strategy": "Eliminate obvious pairs mentally; check rotation, count, symmetry and shading systematically."
         },
         {
           "id": "selective_attention",
-          "name": "2. Selective Attention (Add Odd Digits)",
+          "name": "2. Selective Attention (practice format)",
           "questions": 30,
-          "marks": 20,
+          "marks": 0,
           "minutes": 8,
-          "focus": "Rapidly scan digit strings and sum only the odd digits without losing place.",
+          "focus": "Rapidly scan digit strings and sum only the odd digits without losing place. Practice item count and timing are the app's format.",
           "strategy": "Track running sum sub-vocally; skip even digits automatically and prioritize clean accuracy."
         },
         {
           "id": "spatial_scanning",
-          "name": "3. Spatial Scanning (Shortest Route)",
+          "name": "3. Spatial Scanning (practice format)",
           "questions": 40,
-          "marks": 20,
+          "marks": 0,
           "minutes": 8,
-          "focus": "Find the shortest open track/route between stations avoiding blocked crossings/obstacles.",
+          "focus": "Find the shortest open track/route between stations avoiding blocked crossings. Practice item count and timing are the app's format.",
           "strategy": "Trace backward from target or eliminate blocked edges immediately; check numbered junctions carefully."
         },
         {
           "id": "info_ordering",
-          "name": "4. Information Ordering (Table Process)",
+          "name": "4. Information Ordering (practice format)",
           "questions": 25,
-          "marks": 20,
+          "marks": 0,
           "minutes": 10,
-          "focus": "Apply step-by-step yard/table rules to find final symbol positions.",
+          "focus": "Apply step-by-step yard/table rules to find final symbol positions. Practice item count and timing are the app's format.",
           "strategy": "Read the operation chain left-to-right cleanly and track only the target item across steps."
         },
         {
           "id": "personality",
-          "name": "5. Personality / Situational Test",
+          "name": "5. Personality Test (practice format)",
           "questions": 35,
-          "marks": 20,
+          "marks": 0,
           "minutes": 12,
-          "focus": "Safety awareness, rule adherence, calmness under pressure and team coordination.",
+          "focus": "Safety awareness, rule adherence, calmness under pressure and team coordination. The official test evaluates two dimensions and both must qualify.",
           "strategy": "Answer consistently and honestly aligned with safety-first railway operations; never leave items blank."
         }
       ],
       "notes": [
-        "There is NO negative marking in CBAT, so attempt every question quickly while keeping accuracy high.",
-        "You must score T-Score ≥ 42 in every single battery (no relaxation for any category) to qualify for Station Master.",
-        "Practice the interactive Station Master CBAT trainer inside Study → CBAT Psycho."
+        "Official T-scores are computed by RDSO from the cohort mean and standard deviation: T = 50 + 10 × ((raw score − mean) / SD). The cohort parameters come from candidates who appeared in the test.",
+        "The app cannot compute an official T-score from local practice. Its estimate is illustrative practice feedback only - never an official pass prediction.",
+        "There are five aptitude tests but six scores: the personality test has two dimensions and both must meet the minimum T-score.",
+        "No category relaxation applies to the T-score. Questions and options are only in English and Hindi, and CBAT has no negative marking.",
+        "Practice battery item counts, timings and exercise formats in this app are practice designs, not official RDSO formats.",
+        "Merit among CBAT-qualified candidates: 70% CBT (CBT-2 for the NTPC SM/TA route) + 30% CBAT."
+      ]
+    },
+    {
+      "id": "rrb_sm_cbt",
+      "name": "SM CBT (08/2026)",
+      "title": "RRB Station Master CEN 08/2026 CBT",
+      "tagline": "100 questions · 120 minutes · +1 / −1/3 · followed by CBAT",
+      "cycle": "CEN 08/2026 · Station Master",
+      "patternKey": "rrb_station_master_cen_08_2026_cbt",
+      "notificationId": "CEN 08/2026",
+      "noticeDate": null,
+      "noticeUrl": "https://rrb.indianrailways.gov.in/-/image/1793016771817CEN_08_2026_StationMaster.pdf/examsDocuments",
+      "sourceRef": "CEN 08/2026 clauses 3.2, 15.1–15.2",
+      "auditDate": "2026-12-23",
+      "totalQuestions": 100,
+      "totalMarks": 100,
+      "durationMin": 120,
+      "qualifying": false,
+      "markScheme": "+1 correct · −1/3 (−0.33) wrong · 0 unattempted · normalized across shifts",
+      "sections": [
+        {
+          "id": "basic_science",
+          "name": "Basic Science, Mathematical & Analytical Capability",
+          "questions": 60,
+          "marks": 60,
+          "minutes": 72,
+          "indicative": true,
+          "focus": "Indicative 60: internally 30 marks Basic Science & Mathematics and 30 marks Data Analysis & Interpretation.",
+          "strategy": "Suggested 72-minute slice - the notice gives one 120-minute paper with no official sectional time limit."
+        },
+        {
+          "id": "logical",
+          "name": "Logical Capability",
+          "questions": 20,
+          "marks": 20,
+          "minutes": 24,
+          "indicative": true,
+          "focus": "Logical reasoning and reading comprehension.",
+          "strategy": "Suggested 24-minute slice; practice moving on from long reasoning chains."
+        },
+        {
+          "id": "mental_reasoning",
+          "name": "Mental Reasoning",
+          "questions": 20,
+          "marks": 20,
+          "minutes": 24,
+          "indicative": true,
+          "focus": "Mental reasoning questions solved without heavy calculation.",
+          "strategy": "Suggested 24-minute slice; keep the final minutes for review."
+        }
+      ],
+      "notes": [
+        "Indicative distribution only (60/20/20); the notice states the actual paper may vary.",
+        "Stages: single-stage CBT → CBAT → Document Verification → Medical Examination.",
+        "Minimum eligibility marks: UR 40%, EWS 40%, OBC-NCL 30%, SC 30%, ST 25%.",
+        "This is a separate recruitment from NTPC Graduate CEN 06/2025 CBT-2; do not mix the two.",
+        "CBAT follows the CBT for Station Master candidates (see the SM CBAT pattern).",
+        "Verify CEN 08/2026 directly on the RRB portal: the official endpoint rejected automated access during the audit, and the local snapshot is not a signed-off release artifact."
       ]
     }
   ],

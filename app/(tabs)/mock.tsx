@@ -187,8 +187,8 @@ export default function MockScreen() {
           {showSsc && !showRrb
             ? '• +2 marks for each correct answer · −0.5 marks for wrong\n• 60 minutes · No marks deducted for skipped questions\n• No coins are awarded for mock tests'
             : !showSsc && showRrb
-              ? '• +1 mark for each correct answer · −0.33 (1/3) for wrong\n• 90 minutes · No English section in RRB NTPC\n• No coins are awarded for mock tests'
-              : '• SSC CGL: +2 / −0.5 · 60 min | RRB NTPC: +1 / −0.33 · 90 min\n• No marks deducted for skipped questions · No coins awarded'}
+              ? '• +1 mark for each correct answer · −0.33 (1/3) for wrong\n• CEN 06/2025: 90 min · CEN 08/2026 SM CBT: 120 min · No English section\n• No coins are awarded for mock tests'
+              : '• SSC CGL: +2 / −0.5 · 60 min (4 × 15-min subject timers on full mocks) | RRB: +1 / −0.33 · 90 min (SM CEN 08/2026: 120 min)\n• No marks deducted for skipped questions · No coins awarded'}
         </Text>
       </View>
 
@@ -196,7 +196,7 @@ export default function MockScreen() {
         <>
           <Text style={styles.sectionTitle}>RRB NTPC & Station Master Mocks</Text>
           <Text style={styles.sectionHint}>
-            CBT-1 (100 Q · 90m) & Level-6 Station Master CBT-2 (120 Q · 90m) · +1 / −0.33 marking
+            CEN 06/2025 Graduate CBT-1 (100 Q · 90m) & CBT-2 SM/TA (120 Q · 90m) · CEN 08/2026 Station Master CBT (100 Q · 120m) · +1 / −0.33
           </Text>
           {RRB_MOCK_TESTS.map(mock => (
             <TouchableOpacity
@@ -227,7 +227,7 @@ export default function MockScreen() {
             <View style={styles.cardCenter}>
               <Text style={styles.cbatTitle}>Station Master CBAT (Psycho Test)</Text>
               <Text style={styles.cbatSub}>
-                5 timed batteries · T-Score ≥ 42 required · 30% final merit
+                5 timed practice batteries · official RDSO T-score ≥ 42 · 30% final merit
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={22} color={theme.teal} />

@@ -114,7 +114,7 @@ export default function GkRecallScreen() {
           <Text style={styles.doneSub}>
             {session && session.cards.length > 0
               ? `Reviewed ${session.cards.length} card${session.cards.length === 1 ? '' : 's'} · ${grades.again} again, ${grades.hard} hard, ${grades.good} good, ${grades.easy} easy.`
-              : 'No cards are due right now and today’s new-card limit is reached. Come back later or raise the limit in Reminder Centre.'}
+              : 'No cards are due right now and today’s new-card limit is reached. Come back later.'}
           </Text>
           {grades.again > 0 ? (
             <Text style={styles.doneHint}>

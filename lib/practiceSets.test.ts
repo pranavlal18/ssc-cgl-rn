@@ -7,6 +7,7 @@ import {
   legacySetKey,
   isValidSetKey,
   sortMemberIds,
+  MAX_SET_KEY_LENGTH,
 } from './practiceSets.ts';
 
 const chapterKey = 'polity|ch_1';
@@ -60,4 +61,17 @@ test('member changes produce different keys, so completion cannot transfer to di
 test('set building rejects missing stable ids instead of falling back to positions', () => {
   assert.throws(() => buildChapterSetKeys(chapterKey, [{ qid: '', passageGroup: null }]));
   assert.throws(() => buildChapterSetKeys(chapterKey, [{ qid: 'bq_1', passageGroup: null }]));
+});
+
+test('set keys are bounded by the persisted-store length cap', () => {
+  // A real practice set has at most 20 members (10-question sets, a <=20 last set, or passage groups).
+  const members = Array.from({ length: 20 }, (_, i) => `bq_${String(i + 1).padStart(6, '0')}`);
+  const key = setKeyForMembers(chapterKey, members);
+  assert.ok(isValidSetKey(key));
+  assert.ok(key.length <= MAX_SET_KEY_LENGTH);
+  assert.equal(
+    isValidSetKey('ceS2:polity|ch_1:' + 'bq_000001,'.repeat(41) + 'bq_000042'),
+    false
+  );
+  assert.throws(() => setKeyForMembers('t'.repeat(300), members), /too long/);
 });

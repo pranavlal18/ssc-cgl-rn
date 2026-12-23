@@ -17,6 +17,7 @@ import { formatTime } from '../lib/utils';
 import { ExamSectionResult } from '../lib/stats';
 import { MockDraft, fontScaleMultiplier, useAppStore } from '../store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '../lib/theme';
+import { createSectionTimerState, firstUnlockedSection, isSectionLocked, lockedFlags, remainingMs, snapshotSpentMs, type SectionTimerState } from '../lib/sectionTimers';
 
 export interface ExamMeta {
   source: 'mock' | 'pyq';
@@ -28,6 +29,8 @@ export interface ExamMeta {
 interface ExamPlayerProps {
   durationSec: number;
   sections: ExamSection[];
+  /** When set, each section has its own countdown and closes when it ends. */
+  sectionDurationSec?: number;
   correctMark?: number;
   wrongMark?: number;
   resultNote?: string;
@@ -56,6 +59,7 @@ function reportQuestion(question: Question, context: QuestionReportContext) {
 export function ExamPlayer({
   durationSec,
   sections: rawSections,
+  sectionDurationSec,
   correctMark = 2,
   wrongMark = -0.5,
   resultNote,
@@ -116,6 +120,15 @@ export function ExamPlayer({
   const [showReview, setShowReview] = useState(true);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'skipped'>('all');
   const submittedRef = useRef(false);
+  const sectionLimitMs = sectionDurationSec && sectionDurationSec > 0 ? sectionDurationSec * 1000 : 0;
+  const [sectionClocks, setSectionClocks] = useState<SectionTimerState>(() => {
+    const state = createSectionTimerState(sections.length, initialDraft?.sectionSpentMs);
+    const first = flat[Math.max(0, Math.min(total - 1, initialDraft?.idx ?? 0))]?.sectionIndex ?? 0;
+    state.startedAt[first] = Date.now();
+    return state;
+  });
+  const lockedSections =
+    sectionLimitMs > 0 ? lockedFlags(sectionClocks, nowMs, sectionLimitMs) : sections.map(() => false);
 
   usePreventRemove(!finished && total > 0, ({ repeat }) => {
     Alert.alert(
@@ -157,6 +170,22 @@ export function ExamPlayer({
       const bounded = Math.max(0, Math.min(total - 1, nextIdx));
       if (bounded === currentIdxRef.current) return;
       const now = Date.now();
+      if (sectionLimitMs > 0) {
+        const si = flat[bounded]?.sectionIndex;
+        if (si != null && isSectionLocked(sectionClocks, si, now, sectionLimitMs)) return;
+      }
+      setSectionClocks(prev => {
+        const baseSpentMs = [...prev.baseSpentMs];
+        const startedAt = [...prev.startedAt];
+        const from = flat[currentIdxRef.current]?.sectionIndex;
+        if (from != null && startedAt[from] != null) {
+          baseSpentMs[from] += Math.max(0, now - startedAt[from]!);
+          startedAt[from] = null;
+        }
+        const to = flat[bounded]?.sectionIndex;
+        if (to != null && startedAt[to] == null) startedAt[to] = now;
+        return { baseSpentMs, startedAt };
+      });
       flushCurrentQuestionTime(now);
       currentIdxRef.current = bounded;
       setQBaseTimeMs(questionTimesRef.current[bounded] ?? 0);
@@ -164,7 +193,7 @@ export function ExamPlayer({
       setNowMs(now);
       setIdx(bounded);
     },
-    [total, flushCurrentQuestionTime]
+    [total, flat, sectionLimitMs, sectionClocks, flushCurrentQuestionTime]
   );
 
   // Autosave mock progress in its own MMKV key, flushing pending state on exit/unmount.
@@ -181,6 +210,8 @@ export function ExamPlayer({
       answers,
       marked,
       questionTimesMs: [...questionTimesRef.current],
+      sectionSpentMs:
+        sectionLimitMs > 0 ? snapshotSpentMs(sectionClocks, Date.now()) : undefined,
       idx,
       startedAt,
       durationSec,
@@ -193,7 +224,7 @@ export function ExamPlayer({
       if (!submittedRef.current) saveMockDraft(draft);
     }, 250);
     return () => clearTimeout(t);
-  }, [draftId, finished, total, sections, answers, marked, idx, startedAt, durationSec, correctMark, wrongMark, examMeta?.title, saveMockDraft]);
+  }, [draftId, finished, total, sections, answers, marked, idx, startedAt, durationSec, sectionLimitMs, sectionClocks, correctMark, wrongMark, examMeta?.title, saveMockDraft]);
 
   useEffect(() => {
     return () => {
@@ -310,9 +341,15 @@ export function ExamPlayer({
   const current = flat[safeIdx];
   const answeredCount = answers.filter(a => a !== null).length;
   const markedCount = marked.filter(Boolean).length;
+  const currentSectionIndex = current?.sectionIndex ?? 0;
+  const currentSectionLocked = lockedSections[currentSectionIndex] ?? false;
+  const currentSectionRemainingSec =
+    sectionLimitMs > 0
+      ? Math.ceil(remainingMs(sectionClocks, currentSectionIndex, nowMs, sectionLimitMs) / 1000)
+      : 0;
 
   const toggleMark = () => {
-    if (finished) return;
+    if (finished || currentSectionLocked) return;
     setMarked(prev => {
       const next = [...prev];
       next[safeIdx] = !next[safeIdx];
@@ -321,7 +358,7 @@ export function ExamPlayer({
   };
 
   const selectOption = (optionIndex: number) => {
-    if (finished) return;
+    if (finished || currentSectionLocked) return;
     setAnswers(prev => {
       const next = [...prev];
       next[safeIdx] = optionIndex;
@@ -330,7 +367,7 @@ export function ExamPlayer({
   };
 
   const clearResponse = () => {
-    if (finished) return;
+    if (finished || currentSectionLocked) return;
     setAnswers(prev => {
       const next = [...prev];
       next[safeIdx] = null;
@@ -371,6 +408,11 @@ export function ExamPlayer({
     setAddedMistakesCount(0);
     setStartedAt(now);
     setNowMs(now);
+    setSectionClocks(() => {
+      const state = createSectionTimerState(freshSections.length);
+      state.startedAt[0] = now;
+      return state;
+    });
     setShowReview(true);
     setReviewFilter('all');
   };
@@ -595,6 +637,7 @@ export function ExamPlayer({
   // -------------------------------------------------------------------------
   const userAnswer = answers[safeIdx];
   const lowTime = remaining <= 300;
+  const lowSectionTime = sectionLimitMs > 0 && !currentSectionLocked && currentSectionRemainingSec <= 60;
   const isLast = safeIdx === total - 1;
 
   return (
@@ -606,6 +649,18 @@ export function ExamPlayer({
             <View style={styles.qTimerPill}>
               <Text style={styles.qTimerText}>Q {formatTime(qElapsedSec)}</Text>
             </View>
+            {sectionLimitMs > 0 && (
+              <View style={[styles.timerPill, (currentSectionLocked || lowSectionTime) && styles.timerPillLow]}>
+                <Ionicons
+                  name={currentSectionLocked ? 'lock-closed' : 'hourglass-outline'}
+                  size={15}
+                  color={currentSectionLocked || lowSectionTime ? theme.danger : theme.primary}
+                />
+                <Text style={[styles.timerText, (currentSectionLocked || lowSectionTime) && styles.timerTextLow]}>
+                  {currentSectionLocked ? 'Locked' : formatTime(currentSectionRemainingSec)}
+                </Text>
+              </View>
+            )}
             <View style={[styles.timerPill, lowTime && styles.timerPillLow]}>
               <Ionicons name="timer-outline" size={15} color={lowTime ? theme.danger : theme.primary} />
               <Text style={[styles.timerText, lowTime && styles.timerTextLow]}>{formatTime(remaining)}</Text>
@@ -624,13 +679,23 @@ export function ExamPlayer({
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sectionTabs}>
             {sectionOffsets.map(sec => {
               const active = sec.index === current.sectionIndex;
+              const locked = lockedSections[sec.index] ?? false;
               return (
                 <TouchableOpacity
                   key={sec.id}
-                  style={[styles.sectionTab, active && styles.sectionTabActive]}
+                  style={[styles.sectionTab, active && styles.sectionTabActive, locked && styles.sectionTabLocked]}
                   onPress={() => goToQuestion(sec.startIdx)}
+                  disabled={locked}
                 >
-                  <Text style={[styles.sectionTabText, active && styles.sectionTabTextActive]} numberOfLines={1}>
+                  {locked ? <Ionicons name="lock-closed" size={10} color={theme.textMuted} /> : null}
+                  <Text
+                    style={[
+                      styles.sectionTabText,
+                      active && styles.sectionTabTextActive,
+                      locked && styles.sectionTabTextLocked,
+                    ]}
+                    numberOfLines={1}
+                  >
                     {sec.name}
                   </Text>
                 </TouchableOpacity>
@@ -639,10 +704,11 @@ export function ExamPlayer({
           </ScrollView>
         )}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.palette}>
-          {flat.map((_, i) => {
+          {flat.map((f, i) => {
             const isCurrent = i === safeIdx;
             const isAnswered = answers[i] !== null;
             const isMarked = marked[i];
+            const isLocked = lockedSections[f.sectionIndex] ?? false;
             return (
               <TouchableOpacity
                 key={i}
@@ -651,8 +717,10 @@ export function ExamPlayer({
                   isAnswered && styles.paletteChipAnswered,
                   isMarked && styles.paletteChipMarked,
                   isCurrent && styles.paletteChipCurrent,
+                  isLocked && styles.paletteChipLocked,
                 ]}
                 onPress={() => goToQuestion(i)}
+                disabled={isLocked}
               >
                 <Text
                   style={[
@@ -672,6 +740,27 @@ export function ExamPlayer({
       </View>
 
       <ScrollView key={safeIdx} contentContainerStyle={styles.content}>
+        {currentSectionLocked ? (
+          <View style={styles.lockBox}>
+            <Ionicons name="lock-closed" size={22} color={theme.danger} />
+            <Text style={styles.lockTitle}>Section time is over</Text>
+            <Text style={styles.lockSub}>
+              This subject has closed. Your answers in it are locked.
+            </Text>
+            {firstUnlockedSection(lockedSections, currentSectionIndex) !== null ? (
+              <TouchableOpacity
+                style={styles.lockBtn}
+                onPress={() => {
+                  const next = firstUnlockedSection(lockedSections, currentSectionIndex);
+                  if (next !== null) goToQuestion(sectionOffsets[next]?.startIdx ?? 0);
+                }}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.lockBtnText}>Go to next section</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
         {current.q.passage ? (
           <View style={styles.passageBox}>
             <Text style={styles.passageLabel}>Passage</Text>
@@ -706,7 +795,7 @@ export function ExamPlayer({
               <TouchableOpacity
                 key={i}
                 activeOpacity={0.8}
-                style={[styles.option, selected && styles.optionSelected]}
+                style={[styles.option, selected && styles.optionSelected, currentSectionLocked && styles.optionDisabled]}
                 onPress={() => selectOption(i)}
               >
                 <View style={[styles.optionMarker, selected && styles.optionMarkerSelected]}>
@@ -784,8 +873,17 @@ const createStyles = (t: AppTheme) => ({
   sectionTabs: { paddingHorizontal: 16, paddingTop: 8, gap: 6 },
   sectionTab: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: t.elevated, borderWidth: 1, borderColor: t.border },
   sectionTabActive: { backgroundColor: t.primarySoft, borderColor: t.primaryBorder },
+  sectionTabLocked: { opacity: 0.55, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 3 },
   sectionTabText: { fontSize: 11, fontWeight: '600' as const, color: t.textSub, maxWidth: 130 },
   sectionTabTextActive: { color: t.primary, fontWeight: '700' as const },
+  sectionTabTextLocked: { color: t.textMuted },
+  paletteChipLocked: { opacity: 0.35 },
+  lockBox: { backgroundColor: t.dangerSoft, borderRadius: 12, borderWidth: 1, borderColor: t.dangerBorder, padding: 14, marginBottom: 12, alignItems: 'center' as const },
+  lockTitle: { fontSize: 15, fontWeight: '700' as const, color: t.danger, marginTop: 6 },
+  lockSub: { fontSize: 12, color: t.textSub, textAlign: 'center' as const, marginTop: 3 },
+  lockBtn: { backgroundColor: t.danger, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 9, marginTop: 10 },
+  lockBtnText: { fontSize: 13, fontWeight: '700' as const, color: '#fff' },
+  optionDisabled: { opacity: 0.5 },
   palette: { paddingHorizontal: 16, paddingTop: 8, gap: 6 },
   paletteChip: { width: 30, height: 30, borderRadius: 8, borderWidth: 1, borderColor: t.border, backgroundColor: t.card, alignItems: 'center' as const, justifyContent: 'center' as const },
   paletteChipAnswered: { backgroundColor: t.successSoft, borderColor: t.successBorder },

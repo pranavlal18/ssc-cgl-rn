@@ -36,8 +36,9 @@ export default function CbatHubScreen() {
           <View style={styles.heroText}>
             <Text style={styles.heroTitle}>Station Master CBAT (Psycho)</Text>
             <Text style={styles.heroSub}>
-              Practice estimate only - not an official SSC T-score. Qualify ALL 5 batteries with
-              practice T-Score ≥ 42 individually · Contributes 30% to Level-6 merit.
+              Official criterion: T-score ≥ 42 in every battery, scored by RDSO. Practice estimates
+              here are illustrative only and cannot establish qualification · CBAT carries 30% weight
+              in Level-6 merit.
             </Text>
           </View>
         </View>
@@ -47,7 +48,7 @@ export default function CbatHubScreen() {
             <Text style={styles.metricValue}>
               {summary.passedCount} / {summary.totalBatteries}
             </Text>
-            <Text style={styles.metricLabel}>Est. Batteries ≥ 42</Text>
+            <Text style={styles.metricLabel}>Practice batteries ≥ 42</Text>
           </View>
           <View style={styles.metricBox}>
             <Text style={styles.metricValue}>
@@ -59,7 +60,7 @@ export default function CbatHubScreen() {
             <Text style={styles.metricValue}>
               {summary.compositeScorePct !== null ? `${summary.compositeScorePct}%` : '—'}
             </Text>
-            <Text style={styles.metricLabel}>Est. Composite</Text>
+            <Text style={styles.metricLabel}>Illustrative composite</Text>
           </View>
         </View>
       </View>
@@ -67,7 +68,9 @@ export default function CbatHubScreen() {
       <View style={styles.ruleBox}>
         <Ionicons name="information-circle" size={16} color={theme.primaryText} />
         <Text style={styles.ruleText}>
-          Practice estimate only - not an official SSC T-score. No negative marking in CBAT. Work rapidly and accurately—failing even one battery disqualifies for Station Master.
+          Practice scores are illustrative only - not official RDSO T-scores or qualification
+          results. CBAT has no negative marking. Official T-scores use the test cohort’s mean and
+          standard deviation; failing even one battery disqualifies for Station Master.
         </Text>
       </View>
 
@@ -93,7 +96,11 @@ export default function CbatHubScreen() {
         })}
       </View>
 
-      <Text style={styles.sectionTitle}>5 Test Batteries</Text>
+      <Text style={styles.sectionTitle}>5 Practice Batteries</Text>
+      <Text style={styles.practiceNote}>
+        Badges show illustrative practice T-scores, not official RDSO results. Item counts and
+        timers are the app’s practice format.
+      </Text>
       <View style={styles.list}>
         {CBAT_BATTERIES.map(b => {
           const latest = summary.latestByBattery[b.id];
@@ -172,6 +179,7 @@ const createStyles = (t: AppTheme) => ({
   modeBtnText: { fontSize: 12, fontWeight: '700' as const, color: t.textSub },
   modeBtnTextActive: { color: '#fff' },
   sectionTitle: { fontSize: 17, fontWeight: '700' as const, color: t.text, marginBottom: 10 },
+  practiceNote: { fontSize: 11, color: t.textSub, lineHeight: 16, marginTop: -4, marginBottom: 10 },
   list: { gap: 10 },
   card: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.border, padding: 14 },
   iconWrap: { width: 46, height: 46, borderRadius: 12, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },

@@ -43,6 +43,7 @@ export default function ReminderCentreScreen() {
   const gkCards = useAppStore(s => s.gkCards);
   const gkNewSeen = useAppStore(s => s.gkNewSeen);
   const gkSettings = useAppStore(s => s.gkSettings);
+  const activeExam = useAppStore(s => s.examProfile.activeExam);
   const setGkSettings = useAppStore(s => s.setGkSettings);
 
   const [summary, setSummary] = useState<ReminderSummary | null>(null);
@@ -57,10 +58,11 @@ export default function ReminderCentreScreen() {
         gkCards,
         gkNewSeen,
         gkSettings,
+        activeExam,
       })
     );
     setPermission(await getNotificationPermission());
-  }, [studyRecords, gkCards, gkNewSeen, gkSettings]);
+  }, [studyRecords, gkCards, gkNewSeen, gkSettings, activeExam]);
 
   useEffect(() => {
     let cancelled = false;

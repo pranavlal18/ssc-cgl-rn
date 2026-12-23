@@ -22,6 +22,10 @@ const SECTION_ICONS: Record<string, IoniconName> = {
   english: 'language-outline',
   math: 'calculator-outline',
   computer: 'desktop-outline',
+  dest: 'keypad-outline',
+  basic_science: 'flask-outline',
+  logical: 'git-branch-outline',
+  mental_reasoning: 'bulb-outline',
 };
 
 export default function ExamPatternScreen() {
@@ -106,20 +110,35 @@ export default function ExamPatternScreen() {
       <View style={styles.overviewCard}>
         <Text style={styles.overviewTitle}>{pattern.title}</Text>
         <Text style={styles.overviewTagline}>{pattern.tagline}</Text>
-        <View style={styles.statGrid}>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>{pattern.totalQuestions}</Text>
-            <Text style={styles.statLabel}>Questions</Text>
+        <Text style={styles.noticeLine}>
+          {pattern.notificationId}
+          {pattern.auditDate ? ` · audited ${pattern.auditDate}` : ''}
+        </Text>
+        {pattern.stats ? (
+          <View style={styles.statGrid}>
+            {pattern.stats.map(st => (
+              <View key={st.label} style={styles.statBox}>
+                <Text style={styles.statValue}>{st.value}</Text>
+                <Text style={styles.statLabel}>{st.label}</Text>
+              </View>
+            ))}
           </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>{pattern.totalMarks}</Text>
-            <Text style={styles.statLabel}>Marks</Text>
+        ) : (
+          <View style={styles.statGrid}>
+            <View style={styles.statBox}>
+              <Text style={styles.statValue}>{pattern.totalQuestions}</Text>
+              <Text style={styles.statLabel}>Questions</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statValue}>{pattern.totalMarks}</Text>
+              <Text style={styles.statLabel}>Marks</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statValue}>{pattern.durationMin}</Text>
+              <Text style={styles.statLabel}>Minutes</Text>
+            </View>
           </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statValue}>{pattern.durationMin}</Text>
-            <Text style={styles.statLabel}>Minutes</Text>
-          </View>
-        </View>
+        )}
         <View style={styles.markBox}>
           <Ionicons name="pricetag-outline" size={15} color="#1e3a8a" />
           <Text style={styles.markText}>{pattern.markScheme}</Text>
@@ -152,7 +171,10 @@ export default function ExamPatternScreen() {
                 <Text style={styles.secName}>{sec.name}</Text>
                 {sec.session ? <Text style={styles.secSession}>{sec.session}</Text> : null}
                 <Text style={styles.secMeta}>
-                  {sec.questions} Q · {sec.marks} marks · {sec.minutes} min
+                  {sec.questions === 1 && sec.marks === 0 ? '1 task' : `${sec.questions} Q`}
+                  {sec.marks > 0 ? ` · ${sec.marks} marks` : ''} · {sec.minutes} min
+                  {sec.qualifying ? ' · Qualifying' : ''}
+                  {sec.indicative ? ' · indicative' : ''}
                 </Text>
               </View>
               <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textMuted} />
@@ -218,6 +240,12 @@ export default function ExamPatternScreen() {
               <Text style={styles.paperMeta}>
                 {paper.questions} Q · {paper.marks} marks · {paper.minutes} min
               </Text>
+              {paper.restrictedTo ? (
+                <View style={styles.restrictedRow}>
+                  <Ionicons name="lock-closed-outline" size={12} color={theme.warning} />
+                  <Text style={styles.restrictedText}>{paper.restrictedTo}</Text>
+                </View>
+              ) : null}
               <Text style={styles.paperNote}>{paper.note}</Text>
             </View>
           ))}
@@ -227,10 +255,22 @@ export default function ExamPatternScreen() {
       {/* Score simulator (or CBAT qualification card) */}
       {pattern.id === 'rrb_cbat' ? (
         <>
-          <Text style={styles.sectionHeading}>Station Master CBAT Qualification</Text>
+          <Text style={styles.sectionHeading}>Station Master CBAT Rules</Text>
           <View style={styles.simCard}>
             <Text style={styles.simSubtitle}>
-              Must score T-Score ≥ 42 in EVERY ONE of the 5 test batteries. No negative marking; CBAT carries 30% weightage in Station Master final merit (70% CBT-2 + 30% CBAT).
+              Official: T-score ≥ 42 in every battery, no negative marking, questions and options only in English and Hindi, and 30% CBAT weight in merit among qualified candidates (70:30 CBT:CBAT; CBT-2 for the NTPC SM/TA route). No category relaxation applies.
+            </Text>
+            <Text style={styles.simNote}>
+              The practice T-score shown in this app is an illustrative estimate from local accuracy and speed. RDSO computes official T-scores from the test cohort’s mean and standard deviation, so this app cannot predict official qualification.
+            </Text>
+          </View>
+        </>
+      ) : pattern.id === 'rrb_sm_cbt' ? (
+        <>
+          <Text style={styles.sectionHeading}>Recruitment Stages</Text>
+          <View style={styles.simCard}>
+            <Text style={styles.simSubtitle}>
+              Single-stage CBT → CBAT → Document Verification → Medical Examination. The CBT is one 120-minute paper with no official sectional time limit; the section timings shown are a suggested plan.
             </Text>
           </View>
         </>
@@ -338,11 +378,13 @@ export default function ExamPatternScreen() {
           router.push(
             pattern.id === 'rrb_cbat'
               ? '/study/cbat'
-              : pattern.id === 'rrb_cbt2'
-                ? '/mock/rrb-cbt2-sm-1'
-                : pattern.id === 'rrb_cbt1'
-                  ? '/mock/rrb-cbt1-1'
-                  : '/mock/mock-full-1'
+              : pattern.id === 'rrb_sm_cbt'
+                ? '/mock/rrb-sm-cen-08-2026-1'
+                : pattern.id === 'rrb_cbt2'
+                  ? '/mock/rrb-cbt2-sm-1'
+                  : pattern.id === 'rrb_cbt1'
+                    ? '/mock/rrb-cbt1-1'
+                    : '/mock/mock-full-1'
           )
         }
         activeOpacity={0.85}
@@ -356,20 +398,24 @@ export default function ExamPatternScreen() {
           <Text style={styles.mockBtnTitle}>
             {pattern.id === 'rrb_cbat'
               ? 'Open Station Master CBAT Trainer'
-              : pattern.id === 'rrb_cbt2'
-                ? 'Start Station Master CBT-2 Mock · 120 Q'
-                : pattern.id === 'rrb_cbt1'
-                  ? 'Start RRB NTPC CBT-1 Mock · 100 Q'
-                  : 'Start Full Mock · 100 Q'}
+              : pattern.id === 'rrb_sm_cbt'
+                ? 'Start SM CEN 08/2026 CBT Mock · 100 Q'
+                : pattern.id === 'rrb_cbt2'
+                  ? 'Start NTPC Graduate CBT-2 Mock · CEN 06/2025 · 120 Q'
+                  : pattern.id === 'rrb_cbt1'
+                    ? 'Start NTPC Graduate CBT-1 Mock · CEN 06/2025 · 100 Q'
+                    : 'Start Full Mock · 100 Q'}
           </Text>
           <Text style={styles.mockBtnSub}>
             {pattern.id === 'rrb_cbat'
-              ? 'Practice all 5 timed psycho batteries (T-Score ≥ 42)'
-              : pattern.id === 'rrb_cbt2'
-                ? '50 GA · 35 Math · 35 Reasoning · 90 min · +1 / −0.33'
-                : pattern.id === 'rrb_cbt1'
-                  ? '40 GA · 30 Math · 30 Reasoning · 90 min · +1 / −0.33'
-                  : '25 Reasoning · 25 GA · 25 Quant · 25 English · 60 min'}
+              ? 'Practice all 5 timed psycho batteries'
+              : pattern.id === 'rrb_sm_cbt'
+                ? '60 Basic Science/Math/Analytical · 20 Logical · 20 Mental Reasoning · 120 min · +1 / −0.33'
+                : pattern.id === 'rrb_cbt2'
+                  ? 'CEN 06/2025 · 50 GA · 35 Math · 35 Reasoning · 90 min · +1 / −0.33'
+                  : pattern.id === 'rrb_cbt1'
+                    ? 'CEN 06/2025 · 40 GA · 30 Math · 30 Reasoning · 90 min · +1 / −0.33'
+                    : '25 Reasoning · 25 GA · 25 Quant · 25 English · 60 min'}
           </Text>
         </View>
         <Ionicons name="arrow-forward" size={20} color="#fff" />
@@ -417,6 +463,7 @@ const createStyles = (t: AppTheme) => ({
   },
   overviewTitle: { fontSize: 17, fontWeight: '700' as const, color: '#fff', lineHeight: 23 },
   overviewTagline: { fontSize: 12, color: '#bfdbfe', marginTop: 4, lineHeight: 18 },
+  noticeLine: { fontSize: 10, color: '#93c5fd', marginTop: 6, fontWeight: '600' as const },
   statGrid: { flexDirection: 'row' as const, gap: 8, marginTop: 14 },
   statBox: {
     flex: 1,
@@ -498,6 +545,8 @@ const createStyles = (t: AppTheme) => ({
   paperName: { fontSize: 14, fontWeight: '700' as const, color: t.text },
   paperMeta: { fontSize: 12, color: t.primary, fontWeight: '600' as const, marginTop: 3 },
   paperNote: { fontSize: 12, color: t.textSub, lineHeight: 18, marginTop: 4 },
+  restrictedRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, marginTop: 5 },
+  restrictedText: { flex: 1, fontSize: 11, fontWeight: '600' as const, color: t.warning },
   simCard: {
     backgroundColor: t.card,
     borderRadius: 16,
@@ -507,6 +556,7 @@ const createStyles = (t: AppTheme) => ({
     marginBottom: 14,
   },
   simSubtitle: { fontSize: 12, color: t.textSub, lineHeight: 18, marginBottom: 12 },
+  simNote: { fontSize: 11, color: t.warning, lineHeight: 17 },
   stepperRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

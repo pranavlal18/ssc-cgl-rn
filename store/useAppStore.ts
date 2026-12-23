@@ -4,7 +4,7 @@ import { mmkv, syncStorage } from '../lib/storage';
 import { Question, countBankQuestions, getAptitudeChapter, getChapter, getOnelinerCardsAfter, getOnelinerCardsByQids, getTopic, pickBankEntriesAtOffsets, type OnelinerCard } from '../lib/data';
 import { calculateSessionCoins, CoinBreakdownItem, pickDailyIndices } from '../lib/mechanics';
 import { buildChapterSetKeys, isNewSetKey } from '../lib/practiceSets';
-import { isLegacyBankQid, isStableBankQid, migratePersistedState } from '../lib/contentIds';
+import { isLegacyBankQid, isStableBankQid, migratePersistedState, validateStrictState } from '../lib/contentIds';
 import { getDbProgressResolver } from '../lib/progressResolver';
 import { isMigrationComplete, MOCK_DRAFT_KEY } from './progressMigration';
 import { parseBackup } from '../lib/progressBackup';
@@ -102,6 +102,8 @@ export interface MockDraft {
   marked: boolean[];
   /** Cumulative milliseconds spent viewing each flattened question index. */
   questionTimesMs?: number[];
+  /** Per-section elapsed ms for separately timed exams (resume support). */
+  sectionSpentMs?: number[];
   idx: number;
   startedAt: number;
   durationSec: number;
@@ -1237,6 +1239,13 @@ export const useAppStore = create<AppState>()(
               error: `Backup progress could not be matched to the current content: ${migrated.errors
                 .slice(0, 3)
                 .join('; ')}`,
+            };
+          }
+          const strict = validateStrictState(migrated.value);
+          if (!strict.ok) {
+            return {
+              ok: false,
+              error: `Backup progress failed validation: ${strict.errors.slice(0, 3).join('; ')}`,
             };
           }
           const clean = sanitizePersistedData(migrated.value, get().darkMode, true);

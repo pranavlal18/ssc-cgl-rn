@@ -20,6 +20,7 @@ import { File, Paths } from 'expo-file-system';
 import { FontScaleMode, useAppStore } from '@/store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { mmkv } from '@/lib/storage';
+import { syncDailyReminder } from '@/lib/notifications';
 import {
   backupFileName,
   buildBackupEnvelope,
@@ -123,6 +124,10 @@ export default function SettingsScreen() {
   const exportBackup = async () => {
     try {
       const json = currentBackupJson();
+      if (json.length > MAX_BACKUP_BYTES) {
+        Alert.alert('Backup too large', 'Your progress is too large for a JSON backup (max 5 MB).');
+        return;
+      }
       await Share.share({
         title: 'SSC Mock Progress Backup',
         message: json,
@@ -135,10 +140,14 @@ export default function SettingsScreen() {
   const exportBackupFile = async () => {
     try {
       const json = currentBackupJson();
+      if (json.length > MAX_BACKUP_BYTES) {
+        Alert.alert('Backup too large', 'Your progress is too large for a JSON backup (max 5 MB).');
+        return;
+      }
       const file = new File(Paths.cache, backupFileName());
       if (file.exists) file.delete();
       file.create();
-      file.write(json);
+      await file.write(json);
       if (!(await Sharing.isAvailableAsync())) {
         await Share.share({ title: 'SSC Mock Progress Backup', message: json });
         return;
@@ -207,6 +216,7 @@ export default function SettingsScreen() {
     setPending(null);
     setBackupText('');
     setRestoreOpen(false);
+    void syncDailyReminder(useAppStore.getState().gkSettings);
     Alert.alert('Backup restored', res.summary, [
       { text: 'OK' },
       {
@@ -219,6 +229,7 @@ export default function SettingsScreen() {
             return;
           }
           mmkv.remove(PREVIOUS_SNAPSHOT_KEY);
+          void syncDailyReminder(useAppStore.getState().gkSettings);
           Alert.alert('Restore undone', 'Your previous progress is back.');
         },
       },
@@ -236,6 +247,7 @@ export default function SettingsScreen() {
           style: 'destructive',
           onPress: () => {
             resetAllProgress();
+            void syncDailyReminder(useAppStore.getState().gkSettings);
             Alert.alert('Progress cleared', 'All local progress has been removed.');
           },
         },

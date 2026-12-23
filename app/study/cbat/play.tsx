@@ -150,16 +150,17 @@ export default function CbatPlayScreen() {
           >
             <Text style={styles.resultBadge}>
               {finalStats.passed
-                ? 'PRACTICE ESTIMATE ONLY · T ≥ 42'
-                : 'PRACTICE ESTIMATE ONLY · BELOW T 42'}
+                ? 'PRACTICE ONLY · AT/ABOVE T 42 TARGET'
+                : 'PRACTICE ONLY · BELOW T 42 TARGET'}
             </Text>
-            <Text style={styles.resultTScore}>Practice Est. T-Score: {finalStats.tScore}</Text>
+            <Text style={styles.resultTScore}>Practice T-Score (illustrative): {finalStats.tScore}</Text>
             <Text style={styles.resultSub}>
               {finalStats.correct}/{total} correct ({finalStats.accuracy}%) ·{' '}
               {(finalStats.avgTimeMs / 1000).toFixed(1)}s per item
             </Text>
             <Text style={styles.resultNote}>
-              Practice estimate only - not an official SSC T-score.
+              Illustrative estimate from local accuracy and speed. RDSO computes official T-scores
+              from the cohort mean and SD - this is not a qualification result.
             </Text>
           </View>
 

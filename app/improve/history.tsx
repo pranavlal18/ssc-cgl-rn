@@ -112,7 +112,7 @@ export default function HistoryScreen() {
         </View>
         <View style={styles.metricCard}>
           <Text style={styles.metricValue}>{filter === 'cbat' ? `${cbatSummary.passedCount}/5` : `${stats.avgPct}%`}</Text>
-          <Text style={styles.metricLabel}>{filter === 'cbat' ? 'Passed ≥ 42' : 'Avg Score'}</Text>
+          <Text style={styles.metricLabel}>{filter === 'cbat' ? 'Practice ≥ 42' : 'Avg Score'}</Text>
         </View>
         <View style={styles.metricCard}>
           <Text style={styles.metricValue}>
@@ -122,7 +122,7 @@ export default function HistoryScreen() {
                 : '—'
               : `${stats.bestPct}%`}
           </Text>
-          <Text style={styles.metricLabel}>{filter === 'cbat' ? 'Est. Merit' : 'Best Score'}</Text>
+          <Text style={styles.metricLabel}>{filter === 'cbat' ? 'Illustrative composite' : 'Best Score'}</Text>
         </View>
       </View>
 
@@ -154,7 +154,7 @@ export default function HistoryScreen() {
 
       {filteredCbat.length > 0 && (
         <>
-          <Text style={styles.sectionTitle}>CBAT Battery Runs ({filteredCbat.length})</Text>
+          <Text style={styles.sectionTitle}>CBAT Battery Runs - practice T-scores ({filteredCbat.length})</Text>
           {filteredCbat.map(entry => {
             const meta = CBAT_BATTERIES.find(b => b.id === entry.batteryId);
             const dateStr = toLocalISO(entry.at);
@@ -167,7 +167,7 @@ export default function HistoryScreen() {
                   </View>
                   <View style={[styles.badge, entry.passed ? styles.badgePass : styles.badgeFail]}>
                     <Text style={[styles.badgeText, entry.passed ? styles.badgeTextPass : styles.badgeTextFail]}>
-                      T {entry.estimatedTScore} {entry.passed ? 'PASS' : 'LOW'}
+                      T {entry.estimatedTScore} {entry.passed ? 'ABOVE' : 'BELOW'}
                     </Text>
                   </View>
                 </View>
