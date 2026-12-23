@@ -105,7 +105,7 @@ export default function ChapterDetailScreen() {
                     : ''}
                 </Text>
                 <Text style={[styles.setReward, done && styles.setRewardDone]}>
-                  {done ? 'Completed ✓ · Retake gives no points' : 'Earn points · Rewards paid once'}
+                  {done ? 'Completed ✓ · Retake gives no points' : 'Earn points'}
                 </Text>
               </View>
               <Ionicons name="play-circle" size={30} color={theme.primary} />
