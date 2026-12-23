@@ -8,7 +8,7 @@ import { isLegacyBankQid, isStableBankQid, migratePersistedState, validateStrict
 import { getDbProgressResolver } from '../lib/progressResolver';
 import { isMigrationComplete, MOCK_DRAFT_KEY } from './progressMigration';
 import { parseBackup } from '../lib/progressBackup';
-import { readStoredPoints } from '../lib/points';
+import { readStoredPoints, evaluateRewardGate, sanitizeRewardedAttempts } from '../lib/points';
 import {
   sanitizeNotificationHistory,
   type NotificationEvent,
@@ -179,6 +179,8 @@ interface AppState {
   streak: number;
   lastStreakDate: string | null;
   points: number;
+  /** Content-identity keys of repeatable quizzes that already earned points. */
+  rewardedAttempts: Record<string, true>;
   dailyQuizDone: string | null;
   activeQuiz: ActiveQuiz | null;
   mockDraft: MockDraft | null;
@@ -434,6 +436,7 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean, strict = false
     streak: Math.max(0, Math.min(100_000, rawStreak)),
     lastStreakDate: isValidISODate(p.lastStreakDate) ? p.lastStreakDate : null,
     points: rawPoints,
+    rewardedAttempts: sanitizeRewardedAttempts(p.rewardedAttempts),
     dailyQuizDone: isValidISODate(p.dailyQuizDone) ? p.dailyQuizDone : null,
     chapterStats: sanitizeChapterStats(p.chapterStats),
     quizHistory: sanitizeQuizHistory(p.quizHistory),
@@ -521,6 +524,7 @@ export const useAppStore = create<AppState>()(
       streak: 0,
       lastStreakDate: null,
       points: 0,
+      rewardedAttempts: {},
       dailyQuizDone: null,
       activeQuiz: null,
       mockDraft: readMockDraftFromStorage(),
@@ -810,10 +814,17 @@ export const useAppStore = create<AppState>()(
         const quiz = state.activeQuiz;
         if (!quiz) return null;
 
+        const rewardGate = evaluateRewardGate(quiz.mode, quiz.qids, state.rewardedAttempts);
         const alreadyCompleted =
-          quiz.mode === 'practice' && !!quiz.setKey && !!state.completedSets[quiz.setKey];
+          (quiz.mode === 'practice' && !!quiz.setKey && !!state.completedSets[quiz.setKey]) ||
+          rewardGate.repeatBlocked;
 
         const reward = calculateSessionPoints(quiz.answers, quiz.questions, { alreadyCompleted });
+
+        // Atomic with the balance below: the key is recorded in the same set().
+        const rewardedAttempts = rewardGate.shouldRecord && rewardGate.attemptKey
+          ? { ...state.rewardedAttempts, [rewardGate.attemptKey]: true as const }
+          : state.rewardedAttempts;
 
         const correctQids: string[] = [];
         const wrongQids: string[] = [];
@@ -886,6 +897,7 @@ export const useAppStore = create<AppState>()(
         set({
           points: state.points + reward.points,
           completedSets,
+          rewardedAttempts,
           dailyQuizDone,
           activeQuiz: null,
           chapterStats,
@@ -939,6 +951,7 @@ export const useAppStore = create<AppState>()(
           streak: 0,
           lastStreakDate: null,
           points: 0,
+          rewardedAttempts: {},
           dailyQuizDone: null,
           activeQuiz: null,
           mockDraft: null,
@@ -1260,6 +1273,7 @@ export const useAppStore = create<AppState>()(
               streak: s.streak,
               lastStreakDate: s.lastStreakDate,
               points: s.points,
+              rewardedAttempts: s.rewardedAttempts,
               dailyQuizDone: s.dailyQuizDone,
               chapterStats: s.chapterStats,
               quizHistory: s.quizHistory,
@@ -1308,6 +1322,7 @@ export const useAppStore = create<AppState>()(
             'dormantCompletedSets',
             'streak',
             'points',
+            'rewardedAttempts',
             'coins',
             'chapterStats',
             'quizHistory',
@@ -1382,6 +1397,7 @@ export const useAppStore = create<AppState>()(
         streak: s.streak,
         lastStreakDate: s.lastStreakDate,
         points: s.points,
+        rewardedAttempts: s.rewardedAttempts,
         dailyQuizDone: s.dailyQuizDone,
         chapterStats: s.chapterStats,
         quizHistory: s.quizHistory,

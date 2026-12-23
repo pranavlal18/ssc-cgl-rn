@@ -212,7 +212,7 @@ export default function QuizResultScreen() {
         <View style={styles.noticeBox}>
           <Ionicons name="information-circle" size={18} color={theme.warning} />
           <Text style={styles.noticeText}>
-            You already completed this set, so no points were awarded this time. Practice still counts — keep revising!
+            You already earned points for this quiz, so no points were awarded this time. Practice still counts — keep revising!
           </Text>
         </View>
       ) : (

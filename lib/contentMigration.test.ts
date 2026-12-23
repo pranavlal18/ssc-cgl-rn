@@ -174,14 +174,16 @@ test('app-only state (GK session, notification history) passes migration untouch
   const notificationHistory = [
     { id: 'ntf_1', at: 20, kind: 'scheduled', title: 'Daily reminder scheduled', route: '/study/reminders' },
   ];
+  const rewardedAttempts = { [`retest:${'a'.repeat(64)}`]: true };
   const result = migratePersistedState(
-    { bookmarks: ['polity|ch_1|0'], gkSession, notificationHistory },
+    { bookmarks: ['polity|ch_1|0'], gkSession, notificationHistory, rewardedAttempts },
     resolver
   );
   assert.equal(result.ok, true);
   if (result.ok) {
     assert.deepEqual(result.value.gkSession, gkSession);
     assert.deepEqual(result.value.notificationHistory, notificationHistory);
+    assert.deepEqual(result.value.rewardedAttempts, rewardedAttempts);
     assert.deepEqual(result.value.bookmarks, ['bq_000001']);
   }
 });
