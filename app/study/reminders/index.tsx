@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, ScrollView, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, AppState, Linking, ScrollView, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
 import { useAppStore } from '@/store/useAppStore';
@@ -74,6 +74,14 @@ export default function ReminderCentreScreen() {
       cancelled = true;
     };
   }, [refresh]);
+
+  // Re-check permission after the user returns from system settings.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') void getNotificationPermission().then(setPermission);
+    });
+    return () => sub.remove();
+  }, []);
 
   const toggleReminder = async () => {
     if (!gkSettings.reminderEnabled) {

@@ -1,10 +1,10 @@
-import { ReactNode, useCallback, useEffect, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Share, Text, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import Constants from 'expo-constants';
 import { initContentDb } from '../lib/data';
-import { cleanupContentDbs, CONTENT_MANIFEST, openContentDb, recordSuccessfulLaunch } from '../lib/contentDb';
+import { cleanupContentDbs, CONTENT_MANIFEST, discardActiveContentDb, openContentDb, recordSuccessfulLaunch } from '../lib/contentDb';
 import { getDbProgressResolver, resetDbProgressResolver } from '../lib/progressResolver';
 import { syncDailyReminder, useNotificationTapNavigation } from '../lib/notifications';
 import { syncStorage } from '../lib/storage';
@@ -103,8 +103,24 @@ export function Providers({ children }: { children: ReactNode }) {
 
   const bootstrap = useCallback(async (retry = false): Promise<GateState> => {
     try {
-      const { db } = await openContentDb();
-      initContentDb(db);
+      // One recovery attempt: if the DB opens but cannot initialize, discard
+      // the active file (progress lives in MMKV) and fall back/reinstall once.
+      let initialized = false;
+      let lastError: unknown = null;
+      for (let attempt = 0; attempt < 2 && !initialized; attempt++) {
+        const { db } = await openContentDb();
+        try {
+          initContentDb(db);
+          initialized = true;
+        } catch (e) {
+          lastError = e;
+          await db.closeAsync().catch(() => {});
+          if (attempt === 0) await discardActiveContentDb().catch(() => {});
+        }
+      }
+      if (!initialized) {
+        throw lastError instanceof Error ? lastError : new Error(String(lastError));
+      }
       resetDbProgressResolver();
       const result = runProgressMigration({
         storage: syncStorage,
@@ -129,22 +145,35 @@ export function Providers({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const inFlightRef = useRef<Promise<GateState> | null>(null);
+  const startBootstrap = useCallback(
+    (retryFlag: boolean): Promise<GateState> => {
+      if (inFlightRef.current) return inFlightRef.current;
+      const run = bootstrap(retryFlag).finally(() => {
+        inFlightRef.current = null;
+      });
+      inFlightRef.current = run;
+      return run;
+    },
+    [bootstrap]
+  );
+
   useEffect(() => {
     let cancelled = false;
-    void bootstrap().then(next => {
+    void startBootstrap(false).then(next => {
       if (!cancelled) setGate(next);
     });
     return () => {
       cancelled = true;
     };
-  }, [bootstrap]);
+  }, [startBootstrap]);
 
   const retry = useCallback(
     (withRetryFlag: boolean) => {
       setGate({ status: 'loading' });
-      void bootstrap(withRetryFlag).then(setGate);
+      void startBootstrap(withRetryFlag).then(setGate);
     },
-    [bootstrap]
+    [startBootstrap]
   );
 
   if (gate.status === 'loading') {

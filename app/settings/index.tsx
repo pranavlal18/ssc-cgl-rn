@@ -189,11 +189,12 @@ export default function SettingsScreen() {
       if (res.canceled) return;
       const asset = res.assets[0];
       if (!asset) return;
-      if (asset.size && asset.size > MAX_BACKUP_BYTES) {
+      const picked = new File(asset.uri);
+      if (picked.size > MAX_BACKUP_BYTES || (asset.size && asset.size > MAX_BACKUP_BYTES)) {
         Alert.alert('File too large', 'Backup files are limited to 5 MB.');
         return;
       }
-      const text = await new File(asset.uri).text();
+      const text = await picked.text();
       if (text.length > MAX_BACKUP_BYTES) {
         Alert.alert('File too large', 'Backup files are limited to 5 MB.');
         return;

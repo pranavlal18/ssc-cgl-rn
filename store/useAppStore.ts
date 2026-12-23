@@ -13,6 +13,7 @@ import {
   dueGkQids,
   gradeGkCard as gradeGkCardPure,
   isGkCardId,
+  isGkSubjectVisible,
   newGkRemaining,
   sanitizeGkCards,
   sanitizeGkCursor,
@@ -1115,6 +1116,7 @@ export const useAppStore = create<AppState>()(
 
       startGkSession: (todayISO, nowMs) => {
         const s = get();
+        const activeExam = s.examProfile.activeExam;
         const dueQids = dueGkQids(s.gkCards, nowMs);
         const dueBatch = dueQids.slice(0, s.gkSettings.sessionBatchSize);
         const newSlots = Math.max(0, s.gkSettings.sessionBatchSize - dueBatch.length);
@@ -1126,14 +1128,14 @@ export const useAppStore = create<AppState>()(
           cursor: s.gkNewCursor,
           limit: newLimit,
           isKnown: qid => !!s.gkCards[qid],
-          fetchAfter: (c, n) => getOnelinerCardsAfter(c, n),
+          fetchAfter: (c, n) => getOnelinerCardsAfter(c, n, activeExam === 'rrb_ntpc_sm'),
         });
         const fresh = scan.picked;
         const dueMap = getOnelinerCardsByQids(dueBatch);
         const dueCards: OnelinerCard[] = [];
         for (const qid of dueBatch) {
           const card = dueMap.get(qid);
-          if (card) dueCards.push(card);
+          if (card && isGkSubjectVisible(card.subjectId, activeExam)) dueCards.push(card);
         }
         if (scan.committedCursor !== s.gkNewCursor) {
           set({ gkNewCursor: scan.committedCursor });

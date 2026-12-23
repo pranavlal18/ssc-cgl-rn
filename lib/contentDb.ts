@@ -110,7 +110,11 @@ function writePointer(pointer: ContentDbPointer): void {
 }
 
 function contentDbDirectoryPath(): string {
-  return String(defaultDatabaseDirectory);
+  const path = defaultDatabaseDirectory;
+  if (typeof path !== 'string' || path.length === 0) {
+    throw new Error('SQLite database directory is unavailable on this device');
+  }
+  return path;
 }
 
 /** Directory object for the SQLite database folder (same folder expo-sqlite uses). */
@@ -122,6 +126,18 @@ export function contentDbDirectory(): Directory {
 
 function contentDbFile(name: string): File {
   return new File(contentDbDirectory(), name);
+}
+
+/** Remove stale journal/WAL sidecars so a leftover can never be applied to a fresh copy. */
+function deleteDbSidecars(name: string): void {
+  for (const suffix of ['-journal', '-wal', '-shm']) {
+    try {
+      const f = contentDbFile(`${name}${suffix}`);
+      if (f.exists) f.delete();
+    } catch {
+      // Best effort; the next launch retries.
+    }
+  }
 }
 
 /** Content-addressed install name, so a new release never overwrites the active DB. */
@@ -289,7 +305,9 @@ export async function installContentDb(pointer: ContentDbPointer = readPointer()
       const aside = new File(contentDbDirectory(), `${name}.bad`);
       try {
         if (aside.exists) aside.delete();
+        deleteDbSidecars(`${name}.bad`);
         target.rename(`${name}.bad`);
+        deleteDbSidecars(name);
       } catch {
         // If it cannot be moved aside, let the install fail loudly below.
       }
@@ -299,6 +317,7 @@ export async function installContentDb(pointer: ContentDbPointer = readPointer()
     } else {
       // A leftover partial install can be discarded safely.
       await deleteDatabaseAsync(name).catch(() => {});
+      deleteDbSidecars(name);
     }
   }
 
@@ -320,54 +339,105 @@ export async function installContentDb(pointer: ContentDbPointer = readPointer()
   const errors = await validateContentDb(name);
   if (errors.length > 0) {
     await deleteDatabaseAsync(name).catch(() => {});
+    deleteDbSidecars(name);
     throw new Error(`Content database failed validation: ${errors.slice(0, 3).join('; ')}`);
   }
   return commitInstalled(name, pointer);
 }
 
-async function tryOpenRecord(
-  record: ContentDbRecord,
-  requireContentRelease: boolean
-): Promise<OpenedContentDb | null> {
-  if (!contentDbFile(record.name).exists) return null;
-  let db: SQLiteDatabase | null = null;
+/**
+ * Drop the active database after it opened but could not be initialized.
+ * Progress lives in MMKV, so the content DB can always be reinstalled.
+ */
+export async function discardActiveContentDb(): Promise<void> {
+  const pointer = readPointer();
+  if (!pointer.active) return;
+  const name = pointer.active.name;
+  await deleteDatabaseAsync(name).catch(async () => {
+    try {
+      const file = contentDbFile(name);
+      if (file.exists) file.rename(`${name}.bad`);
+    } catch {
+      // Cleanup retries on the next launch.
+    }
+  });
+  deleteDbSidecars(name);
+  writePointer({
+    active: null,
+    previous: pointer.previous && pointer.previous.name !== name ? pointer.previous : null,
+  });
+}
+
+async function tryOpenRecord(name: string): Promise<OpenedContentDb | null> {
+  if (!contentDbFile(name).exists) return null;
   try {
-    db = await openDatabaseAsync(record.name);
-    checkDbMeta(db, requireContentRelease);
-    return { db, name: record.name };
+    return { db: await openDatabaseAsync(name), name };
   } catch {
-    if (db) await db.closeAsync().catch(() => {});
     return null;
   }
 }
 
-/**
- * Open the active content DB, falling back to the retained previous one, and
- * finally to a fresh install. Never deletes a working database.
- */
-export async function openContentDb(): Promise<OpenedContentDb> {
-  const pointer = readPointer();
-  if (pointer.active) {
-    const opened = await tryOpenRecord(pointer.active, true);
-    if (opened) return opened;
-  }
-  if (pointer.previous && pointer.previous.name !== pointer.active?.name) {
-    // The rollback DB is from an older content release: schema must match, release need not.
-    const opened = await tryOpenRecord(pointer.previous, false);
-    if (opened) {
-      writePointer({ active: pointer.previous, previous: null });
-      return opened;
-    }
-  }
-  const record = await installContentDb(pointer);
-  const db = await openDatabaseAsync(record.name);
+async function openRecordOrThrow(name: string, requireContentRelease: boolean): Promise<OpenedContentDb> {
+  const db = await openDatabaseAsync(name);
   try {
-    checkDbMeta(db);
+    checkDbMeta(db, requireContentRelease);
   } catch (e) {
     await db.closeAsync().catch(() => {});
     throw e;
   }
-  return { db, name: record.name };
+  return { db, name };
+}
+
+/**
+ * Open the active content DB, install a newer content release when the active
+ * DB is merely outdated, fall back to the retained rollback DB only when the
+ * active one is unusable, and finally install fresh. Never deletes a working
+ * database, and never rolls back to older content just because a newer one is
+ * available.
+ */
+export async function openContentDb(): Promise<OpenedContentDb> {
+  const pointer = readPointer();
+
+  if (pointer.active) {
+    const activeFile = contentDbFile(pointer.active.name);
+    // Cheap truncation guard: a file that cannot match the recorded size is
+    // never opened (openDatabaseAsync would create a usable-looking empty DB).
+    if (activeFile.exists && activeFile.size === pointer.active.bytes) {
+      const opened = await tryOpenRecord(pointer.active.name);
+      if (opened) {
+        try {
+          checkDbMeta(opened.db, true);
+          return opened;
+        } catch {
+          // Readable but not the current schema/release: install the new content
+          // and keep this DB as the rollback target.
+          await opened.db.closeAsync().catch(() => {});
+          const record = await installContentDb(pointer);
+          return openRecordOrThrow(record.name, true);
+        }
+      }
+    }
+  }
+
+  if (pointer.previous && pointer.previous.name !== pointer.active?.name) {
+    // The rollback DB is from an older content release: schema must match, release need not.
+    const prevFile = contentDbFile(pointer.previous.name);
+    if (prevFile.exists && prevFile.size === pointer.previous.bytes) {
+      const opened = await tryOpenRecord(pointer.previous.name);
+      if (opened) {
+        try {
+          checkDbMeta(opened.db, false);
+          writePointer({ active: pointer.previous, previous: null });
+          return opened;
+        } catch {
+          await opened.db.closeAsync().catch(() => {});
+        }
+      }
+    }
+  }
+
+  const record = await installContentDb(pointer);
+  return openRecordOrThrow(record.name, true);
 }
 
 /** Count one successful cold launch for the retained rollback DB. */
@@ -417,6 +487,7 @@ export async function cleanupContentDbs(): Promise<void> {
     if (name.endsWith('.db.bad')) {
       try {
         entry.delete();
+        deleteDbSidecars(name.replace(/\.bad$/, ''));
       } catch {
         // Retried on the next launch.
       }

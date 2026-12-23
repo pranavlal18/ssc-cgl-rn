@@ -9,6 +9,7 @@ import {
   gradeGkCard,
   isGkCardDue,
   isGkCardId,
+  isGkSubjectVisible,
   isValidReminderTime,
   newGkRemaining,
   nextReminderAt,
@@ -31,6 +32,14 @@ test('card ids and reminder times are validated strictly', () => {
   assert.ok(!isValidReminderTime('24:00'));
   assert.ok(!isValidReminderTime('8:00'));
   assert.ok(!isValidReminderTime('20:60'));
+});
+
+test('English grammar one-liners follow the Railway-only hiding rule', () => {
+  assert.equal(isGkSubjectVisible('english_grammar', 'rrb_ntpc_sm'), false);
+  assert.equal(isGkSubjectVisible('english_grammar', 'ssc_cgl'), true);
+  assert.equal(isGkSubjectVisible('english_grammar', 'both'), true);
+  assert.equal(isGkSubjectVisible('history', 'rrb_ntpc_sm'), true);
+  assert.equal(isGkSubjectVisible('english_grammar', undefined), true);
 });
 
 test('again returns after the delay; good and easy grow the box', () => {

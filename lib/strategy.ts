@@ -59,6 +59,10 @@ export interface ExamPattern {
   auditDate?: string;
   /** Optional overview stats for patterns without conventional marks. */
   stats?: PatternStat[];
+  /** Marks per correct answer for the score simulator. */
+  correctMark?: number;
+  /** Marks per wrong answer for the score simulator. */
+  wrongMark?: number;
   totalQuestions: number;
   totalMarks: number;
   durationMin: number;

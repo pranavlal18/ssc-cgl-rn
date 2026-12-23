@@ -40,6 +40,7 @@ export default function ExamPatternScreen() {
   );
   const [expanded, setExpanded] = useState<string | null>(null);
   const [accuracy, setAccuracy] = useState<number>(75);
+  const [tier2Target, setTier2Target] = useState<number>(300);
 
   const pattern = useMemo(
     () => PATTERNS.find(p => p.id === patternId) ?? PATTERNS[0],
@@ -47,16 +48,19 @@ export default function ExamPatternScreen() {
   );
 
   const isRrbSim = pattern?.id === 'rrb_cbt1' || pattern?.id === 'rrb_cbt2' || pattern?.id === 'rrb_cbat';
-  const simMaxMarks = pattern?.id === 'rrb_cbt2' ? 120 : pattern?.id === 'rrb_cbt1' ? 100 : 200;
-  const simQuestions = pattern?.id === 'rrb_cbt2' ? 120 : 100;
-  const simCorrect = isRrbSim ? 1 : 2;
-  const simWrong = isRrbSim ? RRB_WRONG_MARK : -0.5;
-  const simTarget =
-    pattern?.id === 'rrb_cbt2'
+  const usesProfileTarget =
+    pattern?.id === 'tier1' || pattern?.id === 'rrb_cbt1' || pattern?.id === 'rrb_cbt2';
+  const simMaxMarks = pattern?.totalMarks ?? 0;
+  const simQuestions = pattern?.totalQuestions ?? 0;
+  const simCorrect = pattern?.correctMark ?? (isRrbSim ? 1 : 2);
+  const simWrong = pattern?.wrongMark ?? (isRrbSim ? RRB_WRONG_MARK : -0.5);
+  const simTarget = usesProfileTarget
+    ? pattern?.id === 'rrb_cbt2'
       ? examProfile.rrbCbt2Target
       : pattern?.id === 'rrb_cbt1'
         ? examProfile.rrbCbt1Target
-        : examProfile.sscTarget;
+        : examProfile.sscTarget
+    : tier2Target;
 
   const plan = useMemo(
     () => simulateScore(simTarget, accuracy, simQuestions, simCorrect, simWrong),
@@ -67,7 +71,8 @@ export default function ExamPatternScreen() {
     const next = Math.max(0, Math.min(simMaxMarks, simTarget + delta));
     if (pattern?.id === 'rrb_cbt2') setExamProfile({ rrbCbt2Target: next });
     else if (pattern?.id === 'rrb_cbt1') setExamProfile({ rrbCbt1Target: next });
-    else setExamProfile({ sscTarget: next });
+    else if (pattern?.id === 'tier1') setExamProfile({ sscTarget: next });
+    else setTier2Target(next);
   };
 
   const stepAccuracy = (delta: number) => {

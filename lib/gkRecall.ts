@@ -53,6 +53,11 @@ export function isGkCardId(value: unknown): value is string {
   return typeof value === 'string' && CARD_ID_RE.test(value);
 }
 
+/** English grammar one-liners follow the Railway-only English hiding rule. */
+export function isGkSubjectVisible(subjectId: string, activeExam?: string): boolean {
+  return !(activeExam === 'rrb_ntpc_sm' && subjectId === 'english_grammar');
+}
+
 export function isValidReminderTime(value: unknown): value is string {
   return typeof value === 'string' && TIME_RE.test(value);
 }

@@ -42,6 +42,8 @@ interface Pattern {
   totalMarks: number;
   durationMin: number;
   qualifying: boolean;
+  correctMark?: number;
+  wrongMark?: number;
   markScheme: string;
   sections: PatternSection[];
   papers?: PatternPaper[];
@@ -105,6 +107,8 @@ test('SSC CGL 2026 Tier-I: 100 Q, 200 marks, 60 min, four 15-min subject timers'
   assert.deepEqual(p.sections.map(s => s.questions), [25, 25, 25, 25]);
   assert.match(p.markScheme, /\+2/);
   assert.match(p.markScheme, /−0\.5/);
+  assert.equal(p.correctMark, 2);
+  assert.equal(p.wrongMark, -0.5);
   assert.match(notes(p), /separately timed 15-minute block/);
   assert.equal(p.qualifying, true);
 });
@@ -122,6 +126,8 @@ test('SSC CGL 2026 Tier-II Paper-I: structure, timers, marks, negative marking a
   assert.equal(sum([...f.sectionMinutes]) + f.destMinutes, p.durationMin);
   assert.equal(p.totalMarks, f.paper1Marks);
   assert.match(p.markScheme, /−1 wrong/);
+  assert.equal(p.correctMark, 3);
+  assert.equal(p.wrongMark, -1);
   assert.match(notes(p), /qualified separately/);
   assert.match(notes(p), /CKT and DEST are mandatory and qualifying/);
 });
@@ -157,6 +163,8 @@ test('RRB NTPC Graduate CBT-1 (CEN 06/2025) keeps 100 Q / 90 min / 40-30-30 / +1
   for (const s of p.sections) assert.equal(s.indicative, true, `${s.id} indicative`);
   assert.match(p.markScheme, /\+1/);
   assert.match(p.markScheme, /−1\/3/);
+  assert.equal(p.correctMark, 1);
+  assert.ok(Math.abs((p.wrongMark ?? 0) + 1 / 3) < 1e-12);
   assert.match(notes(p), /indicative/);
   assert.equal(p.qualifying, true);
 });
@@ -186,6 +194,8 @@ test('Standalone Station Master CEN 08/2026 CBT: 100 Q / 120 min / 60-20-20 / +1
   for (const s of p.sections) assert.equal(s.indicative, true);
   assert.match(p.markScheme, /\+1/);
   assert.match(p.markScheme, /−1\/3/);
+  assert.equal(p.correctMark, 1);
+  assert.ok(Math.abs((p.wrongMark ?? 0) + 1 / 3) < 1e-12);
   assert.match(notes(p), /CBAT follows the CBT/);
   assert.match(notes(p), /separate recruitment from NTPC Graduate CEN 06\/2025 CBT-2/);
 });

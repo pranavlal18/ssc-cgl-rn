@@ -77,8 +77,25 @@ async function cancelScheduledReminders(): Promise<void> {
 /**
  * Reconcile the OS schedule with the stored settings. Called on app start and
  * whenever the reminder toggle or time changes. Never writes progress state.
+ * Runs are serialized so a startup sync cannot cancel a just-scheduled reminder.
  */
-export async function syncDailyReminder(
+export function syncDailyReminder(
+  settings: GkRecallSettings
+): Promise<{ scheduled: boolean; permission: NotificationPermission }> {
+  const run = syncQueue.then(
+    () => performSync(settings),
+    () => performSync(settings)
+  );
+  syncQueue = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
+let syncQueue: Promise<void> = Promise.resolve();
+
+async function performSync(
   settings: GkRecallSettings
 ): Promise<{ scheduled: boolean; permission: NotificationPermission }> {
   configureNotifications();
