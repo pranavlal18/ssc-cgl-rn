@@ -7,6 +7,8 @@ import { buildChapterSetKeys, isNewSetKey } from '../lib/practiceSets';
 import { isLegacyBankQid, isStableBankQid, migratePersistedState } from '../lib/contentIds';
 import { getDbProgressResolver } from '../lib/progressResolver';
 import { isMigrationComplete, MOCK_DRAFT_KEY } from './progressMigration';
+import { parseBackup } from '../lib/progressBackup';
+import contentManifest from '../assets/data/sscmock.manifest.json';
 import type { ExamSection } from '../lib/mock';
 import { shuffleQuizPayload } from '../lib/shuffle';
 import { getTodayISO, hashString, seededIndices } from '../lib/utils';
@@ -1081,15 +1083,12 @@ export const useAppStore = create<AppState>()(
           if (trimmed.length > MAX_BACKUP_BYTES) {
             return { ok: false, error: 'Backup JSON is too large (max 5 MB).' };
           }
-          const parsed: any = JSON.parse(trimmed);
-          const payload =
-            parsed && typeof parsed === 'object'
-              ? parsed.data && typeof parsed.data === 'object'
-                ? parsed.data
-                : parsed.state && typeof parsed.state === 'object'
-                  ? parsed.state
-                  : parsed
-              : null;
+          const parsed = parseBackup(trimmed, {
+            schemaVersion: contentManifest.schemaVersion,
+            contentRelease: contentManifest.contentRelease,
+          });
+          if (!parsed.ok) return { ok: false, error: parsed.error };
+          const payload: any = parsed.payload;
           if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
             return { ok: false, error: 'Backup JSON must be an object exported from SSC Mock.' };
           }

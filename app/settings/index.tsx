@@ -14,9 +14,24 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
+import * as DocumentPicker from 'expo-document-picker';
+import * as Sharing from 'expo-sharing';
+import { File, Paths } from 'expo-file-system';
 import { FontScaleMode, useAppStore } from '@/store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
+import { mmkv } from '@/lib/storage';
+import {
+  backupFileName,
+  buildBackupEnvelope,
+  parseBackup,
+  previewBackup,
+  type BackupPreview,
+} from '@/lib/progressBackup';
 import { formatNumber } from '@/lib/utils';
+import contentManifest from '../../assets/data/sscmock.manifest.json';
+
+const PREVIOUS_SNAPSHOT_KEY = 'progress_backup_previous_v1';
+const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 
 export default function SettingsScreen() {
   const darkMode = useAppStore(s => s.darkMode);
@@ -40,6 +55,12 @@ export default function SettingsScreen() {
 
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [backupText, setBackupText] = useState('');
+  const [pending, setPending] = useState<{
+    raw: string;
+    source: string;
+    preview: BackupPreview;
+    warnings: string[];
+  } | null>(null);
 
   const appVersion = Constants.expoConfig?.version ?? '1.1.0';
   const updatesEnabled = Updates.isEnabled;
@@ -90,9 +111,18 @@ export default function SettingsScreen() {
     }
   };
 
+  const currentBackupJson = () => {
+    const legacy = JSON.parse(exportProgressJson());
+    return buildBackupEnvelope(legacy.data ?? legacy, {
+      appVersion,
+      contentRelease: contentManifest.contentRelease,
+      schemaVersion: contentManifest.schemaVersion,
+    });
+  };
+
   const exportBackup = async () => {
     try {
-      const json = exportProgressJson();
+      const json = currentBackupJson();
       await Share.share({
         title: 'SSC Mock Progress Backup',
         message: json,
@@ -102,31 +132,97 @@ export default function SettingsScreen() {
     }
   };
 
-  const applyRestore = () => {
-    if (!backupText.trim()) {
-      Alert.alert('Empty input', 'Paste your exported JSON backup first.');
+  const exportBackupFile = async () => {
+    try {
+      const json = currentBackupJson();
+      const file = new File(Paths.cache, backupFileName());
+      if (file.exists) file.delete();
+      file.create();
+      file.write(json);
+      if (!(await Sharing.isAvailableAsync())) {
+        await Share.share({ title: 'SSC Mock Progress Backup', message: json });
+        return;
+      }
+      await Sharing.shareAsync(file.uri, {
+        mimeType: 'application/json',
+        dialogTitle: 'Save progress backup',
+        UTI: 'public.json',
+      });
+    } catch (e: any) {
+      Alert.alert('Export failed', e?.message ?? 'Could not create the backup file.');
+    }
+  };
+
+  const stageRestore = (raw: string, source: string) => {
+    const parsed = parseBackup(raw, {
+      schemaVersion: contentManifest.schemaVersion,
+      contentRelease: contentManifest.contentRelease,
+    });
+    if (!parsed.ok) {
+      Alert.alert('Cannot use this backup', parsed.error);
       return;
     }
-    Alert.alert(
-      'Restore Backup?',
-      'This replaces your current coins, streak, bookmarks, mistakes, completed sets, and exam history with the pasted backup.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Restore',
-          onPress: () => {
-            const res = importProgressJson(backupText);
-            if (!res.ok) {
-              Alert.alert('Restore failed', res.error);
-              return;
-            }
-            setBackupText('');
-            setRestoreOpen(false);
-            Alert.alert('Backup restored', res.summary);
-          },
+    setPending({
+      raw,
+      source,
+      preview: previewBackup(parsed.payload, parsed.kind === 'envelope' ? parsed.envelope : null),
+      warnings: parsed.warnings,
+    });
+  };
+
+  const pickBackupFile = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: ['application/json', 'text/plain', '*/*'],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (res.canceled) return;
+      const asset = res.assets[0];
+      if (!asset) return;
+      if (asset.size && asset.size > MAX_BACKUP_BYTES) {
+        Alert.alert('File too large', 'Backup files are limited to 5 MB.');
+        return;
+      }
+      const text = await new File(asset.uri).text();
+      if (text.length > MAX_BACKUP_BYTES) {
+        Alert.alert('File too large', 'Backup files are limited to 5 MB.');
+        return;
+      }
+      stageRestore(text, asset.name);
+    } catch (e: any) {
+      Alert.alert('Could not read file', e?.message ?? 'Pick a JSON backup exported from SSC Mock.');
+    }
+  };
+
+  const applyPendingRestore = () => {
+    if (!pending) return;
+    const before = currentBackupJson();
+    const res = importProgressJson(pending.raw);
+    if (!res.ok) {
+      Alert.alert('Restore failed', res.error);
+      return;
+    }
+    mmkv.set(PREVIOUS_SNAPSHOT_KEY, before);
+    setPending(null);
+    setBackupText('');
+    setRestoreOpen(false);
+    Alert.alert('Backup restored', res.summary, [
+      { text: 'OK' },
+      {
+        text: 'Undo',
+        style: 'destructive',
+        onPress: () => {
+          const undo = importProgressJson(before);
+          if (!undo.ok) {
+            Alert.alert('Undo failed', undo.error);
+            return;
+          }
+          mmkv.remove(PREVIOUS_SNAPSHOT_KEY);
+          Alert.alert('Restore undone', 'Your previous progress is back.');
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const confirmReset = () => {
@@ -247,8 +343,14 @@ export default function SettingsScreen() {
         <View style={styles.backupRow}>
           <TouchableOpacity style={styles.backupBtn} onPress={exportBackup} activeOpacity={0.8}>
             <Ionicons name="share-outline" size={18} color={theme.primary} />
-            <Text style={styles.backupBtnText}>Export Backup</Text>
+            <Text style={styles.backupBtnText}>Export Text</Text>
           </TouchableOpacity>
+          <TouchableOpacity style={styles.backupBtn} onPress={() => void exportBackupFile()} activeOpacity={0.8}>
+            <Ionicons name="document-outline" size={18} color={theme.primary} />
+            <Text style={styles.backupBtnText}>Export File</Text>
+          </TouchableOpacity>
+        </View>
+        <View style={styles.backupRow}>
           <TouchableOpacity style={styles.backupBtn} onPress={() => setRestoreOpen(true)} activeOpacity={0.8}>
             <Ionicons name="download-outline" size={18} color={theme.primary} />
             <Text style={styles.backupBtnText}>Restore Backup</Text>
@@ -259,7 +361,7 @@ export default function SettingsScreen() {
           <Text style={styles.dangerBtnText}>Clear All Progress</Text>
         </TouchableOpacity>
         <Text style={styles.helperText}>
-          Export shares a JSON backup of your progress; Restore imports a pasted backup. Clearing removes bookmarks, mistakes, completed sets, coins, streak and daily quiz status.
+          Export shares or saves a versioned JSON backup (with checksum) of your progress; Restore accepts a backup file or pasted backup text and shows a preview before replacing anything. Clearing removes bookmarks, mistakes, completed sets, coins, streak and daily quiz status.
         </Text>
       </View>
 
@@ -325,38 +427,112 @@ export default function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
-      <Modal visible={restoreOpen} transparent animationType="fade" onRequestClose={() => setRestoreOpen(false)}>
+      <Modal
+        visible={restoreOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setRestoreOpen(false);
+          setPending(null);
+          setBackupText('');
+        }}
+      >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Restore Progress Backup</Text>
-            <Text style={styles.modalSub}>
-              Paste the JSON text created by Export Backup below.
-            </Text>
-            <TextInput
-              style={styles.modalInput}
-              value={backupText}
-              onChangeText={setBackupText}
-              placeholder='{"app":"ssc-mock","version":1,...}'
-              placeholderTextColor={theme.textMuted}
-              multiline
-              textAlignVertical="top"
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => {
-                  setRestoreOpen(false);
-                  setBackupText('');
-                }}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.modalApplyBtn} onPress={applyRestore}>
-                <Text style={styles.modalApplyText}>Restore</Text>
-              </TouchableOpacity>
-            </View>
+            {pending ? (
+              <>
+                <Text style={styles.modalTitle}>Confirm Restore</Text>
+                <Text style={styles.modalSub}>
+                  From {pending.source}. This replaces your current progress.
+                </Text>
+                <View style={styles.previewBox}>
+                  <Text style={styles.previewLine}>Bookmarks: {pending.preview.bookmarks}</Text>
+                  <Text style={styles.previewLine}>Mistakes: {pending.preview.mistakes}</Text>
+                  <Text style={styles.previewLine}>Completed sets: {pending.preview.completedSets}</Text>
+                  {pending.preview.dormantSets > 0 ? (
+                    <Text style={styles.previewLine}>
+                      Unmatched old sets kept: {pending.preview.dormantSets}
+                    </Text>
+                  ) : null}
+                  {pending.preview.coins !== null ? (
+                    <Text style={styles.previewLine}>Coins: {pending.preview.coins}</Text>
+                  ) : null}
+                  {pending.preview.streak !== null ? (
+                    <Text style={styles.previewLine}>Streak: {pending.preview.streak} days</Text>
+                  ) : null}
+                  {pending.preview.appVersion ? (
+                    <Text style={styles.previewLine}>
+                      Made by app {pending.preview.appVersion}
+                      {pending.preview.contentRelease
+                        ? ` · content ${pending.preview.contentRelease}`
+                        : ''}
+                    </Text>
+                  ) : null}
+                </View>
+                {pending.warnings.map((w, i) => (
+                  <Text key={i} style={styles.previewWarn}>
+                    {w}
+                  </Text>
+                ))}
+                <View style={styles.modalActions}>
+                  <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setPending(null)}>
+                    <Text style={styles.modalCancelText}>Back</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.modalApplyBtn} onPress={applyPendingRestore}>
+                    <Text style={styles.modalApplyText}>Restore</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={styles.modalTitle}>Restore Progress Backup</Text>
+                <Text style={styles.modalSub}>
+                  Pick a backup file, or paste the JSON text created by Export Text.
+                </Text>
+                <TouchableOpacity
+                  style={styles.pickFileBtn}
+                  onPress={() => void pickBackupFile()}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="folder-open-outline" size={18} color={theme.primary} />
+                  <Text style={styles.pickFileText}>Choose Backup File</Text>
+                </TouchableOpacity>
+                <TextInput
+                  style={styles.modalInput}
+                  value={backupText}
+                  onChangeText={setBackupText}
+                  placeholder='{"format":"ssc-mock-backup","formatVersion":2,...}'
+                  placeholderTextColor={theme.textMuted}
+                  multiline
+                  textAlignVertical="top"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                <View style={styles.modalActions}>
+                  <TouchableOpacity
+                    style={styles.modalCancelBtn}
+                    onPress={() => {
+                      setRestoreOpen(false);
+                      setBackupText('');
+                    }}
+                  >
+                    <Text style={styles.modalCancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.modalApplyBtn}
+                    onPress={() => {
+                      if (!backupText.trim()) {
+                        Alert.alert('Empty input', 'Paste your exported JSON backup first.');
+                        return;
+                      }
+                      stageRestore(backupText, 'pasted text');
+                    }}
+                  >
+                    <Text style={styles.modalApplyText}>Preview</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
           </View>
         </View>
       </Modal>
@@ -410,4 +586,9 @@ const createStyles = (t: AppTheme) => ({
   modalCancelText: { fontSize: 14, fontWeight: '600' as const, color: t.text },
   modalApplyBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: t.primary, alignItems: 'center' as const },
   modalApplyText: { fontSize: 14, fontWeight: '700' as const, color: '#fff' },
+  previewBox: { backgroundColor: t.bg, borderRadius: 10, borderWidth: 1, borderColor: t.border, padding: 12, gap: 4 },
+  previewLine: { fontSize: 13, color: t.text },
+  previewWarn: { fontSize: 12, color: t.warning, lineHeight: 17, marginTop: 8 },
+  pickFileBtn: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 8, backgroundColor: t.primarySoft, borderWidth: 1, borderColor: t.primaryBorder, paddingVertical: 12, borderRadius: 10, marginBottom: 10 },
+  pickFileText: { fontSize: 14, fontWeight: '700' as const, color: t.primary },
 });

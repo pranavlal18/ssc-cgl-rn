@@ -47,7 +47,8 @@
       "expo-router",
       "expo-sqlite",
       "./plugins/withArm64",
-      "./plugins/withAndroidPackaging"
+      "./plugins/withAndroidPackaging",
+      "expo-sharing"
     ],
     "extra": {
       "router": {
