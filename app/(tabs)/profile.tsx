@@ -4,7 +4,6 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  Switch,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -27,8 +26,6 @@ export default function ProfileScreen() {
   const points = useAppStore(s => s.points);
   const bookmarks = useAppStore(s => s.bookmarks);
   const mistakes = useAppStore(s => s.mistakes);
-  const darkMode = useAppStore(s => s.darkMode);
-  const toggleDarkMode = useAppStore(s => s.toggleDarkMode);
   const activeExam = useAppStore(s => s.examProfile.activeExam);
   const router = useRouter();
   const theme = useTheme();
@@ -46,7 +43,7 @@ export default function ProfileScreen() {
       ? 'CBT-1 · CBT-2 Level-6 · CBAT Psycho Prep'
       : activeExam === 'both'
         ? 'Dual Track: SSC CGL + RRB Station Master'
-        : 'Preparing for the 2027 exam';
+        : 'Preparing for exam';
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -95,29 +92,6 @@ export default function ProfileScreen() {
           ))}
         </View>
       </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Preferences</Text>
-        <View style={styles.settingsRow}>
-          <View style={styles.settingsLeft}>
-            <Ionicons name={darkMode ? 'moon' : 'sunny'} size={22} color={theme.primary} />
-            <Text style={styles.settingsLabel}>Dark Mode</Text>
-          </View>
-          <Switch
-            value={darkMode}
-            onValueChange={toggleDarkMode}
-            thumbColor={theme.primary}
-            trackColor={{ false: theme.border, true: theme.primaryBorder }}
-          />
-        </View>
-        <TouchableOpacity style={styles.settingsRow} onPress={() => router.push('/settings')}>
-          <View style={styles.settingsLeft}>
-            <Ionicons name="settings" size={22} color={theme.primary} />
-            <Text style={styles.settingsLabel}>All Settings</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={22} color={theme.textMuted} />
-        </TouchableOpacity>
-      </View>
     </ScrollView>
   );
 }
@@ -138,7 +112,4 @@ const createStyles = (t: AppTheme) => ({
   menuCard: { width: '47%' as const, flexGrow: 1, flexDirection: 'row' as const, alignItems: 'center' as const, borderRadius: 14, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, padding: 14 },
   menuIconWrap: { width: 38, height: 38, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 10 },
   menuLabel: { fontSize: 15, fontWeight: '600' as const, color: t.text },
-  settingsRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, padding: 14, backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, marginBottom: 8 },
-  settingsLeft: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 },
-  settingsLabel: { fontSize: 15, fontWeight: '600' as const, color: t.text },
 });

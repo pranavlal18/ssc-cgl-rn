@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { mmkv, syncStorage } from '../lib/storage';
 import { Question, countBankQuestions, getAptitudeChapter, getChapter, getOnelinerCardsAfter, getOnelinerCardsByQids, getTopic, pickBankEntriesAtOffsets, type OnelinerCard } from '../lib/data';
-import { calculateSessionPoints, PointBreakdownItem, pickDailyIndices } from '../lib/mechanics';
+import { calculateSessionPoints, DAILY_QUIZ_TIME_LIMIT_SEC, PointBreakdownItem, pickDailyIndices } from '../lib/mechanics';
 import { buildChapterSetKeys, isNewSetKey } from '../lib/practiceSets';
 import { isLegacyBankQid, isStableBankQid, migratePersistedState, validateStrictState } from '../lib/contentIds';
 import { getDbProgressResolver } from '../lib/progressResolver';
@@ -700,7 +700,7 @@ export const useAppStore = create<AppState>()(
         if (state.dailyQuizDone === dateISO) return false;
         const excludeEnglish = state.examProfile.activeExam === 'rrb_ntpc_sm';
         const total = countBankQuestions(excludeEnglish);
-        const indices = pickDailyIndices(dateISO, total, 20);
+        const indices = pickDailyIndices(dateISO, total);
         if (indices.length === 0) return false;
         const entries = pickBankEntriesAtOffsets(indices, excludeEnglish);
         if (entries.length === 0) return false;
@@ -720,7 +720,7 @@ export const useAppStore = create<AppState>()(
             qids,
             answers: Array(questions.length).fill(null),
             setKey: null,
-            timeLimitSec: 15 * 60,
+            timeLimitSec: DAILY_QUIZ_TIME_LIMIT_SEC,
             startedAt: Date.now(),
           },
         });

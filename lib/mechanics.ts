@@ -140,8 +140,12 @@ export function calculateSessionPoints(
   };
 }
 
+/** Daily quiz composition shared by the store and Home. */
+export const DAILY_QUIZ_QUESTION_COUNT = 20;
+export const DAILY_QUIZ_TIME_LIMIT_SEC = 15 * 60;
+
 /** Deterministic indices for the daily set; changes with the local date. */
-export function pickDailyIndices(dateISO: string, total: number, count = 20): number[] {
+export function pickDailyIndices(dateISO: string, total: number, count = DAILY_QUIZ_QUESTION_COUNT): number[] {
   if (total <= 0) return [];
   const seed = (hashString(dateISO) ^ 0x85ebca6b) >>> 0;
   return seededIndices(total, count, seed);

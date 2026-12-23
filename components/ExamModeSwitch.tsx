@@ -26,7 +26,14 @@ export function ExamModeSwitch() {
             onPress={() => setExamProfile({ activeExam: opt.id })}
             activeOpacity={0.8}
           >
-            <Text style={[styles.label, active && styles.labelActive]}>{opt.label}</Text>
+            <Text
+              style={[styles.label, active && styles.labelActive]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {opt.label}
+            </Text>
           </TouchableOpacity>
         );
       })}
@@ -37,6 +44,7 @@ export function ExamModeSwitch() {
 const createStyles = (t: AppTheme) => ({
   wrap: {
     flexDirection: 'row' as const,
+    width: '100%' as const,
     backgroundColor: t.elevated,
     borderRadius: 12,
     padding: 4,
@@ -46,7 +54,9 @@ const createStyles = (t: AppTheme) => ({
   },
   pill: {
     flex: 1,
+    minWidth: 0,
     paddingVertical: 7,
+    paddingHorizontal: 2,
     borderRadius: 9,
     alignItems: 'center' as const,
   },
