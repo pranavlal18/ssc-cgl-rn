@@ -518,17 +518,19 @@ export default function StudyTrackerScreen() {
         ))}
       </View>
 
-      <Text style={styles.planProgress}>
-        {doneTodayLive}/{progressDenominator} chapters completed · {remainingInPlan} remaining
-      </Text>
-      <Text style={styles.planSummary}>
-        {planResult.pickedCount} your picks · {planResult.recommendedCount} recommended ·{' '}
-        {planResult.items.length} planned · {formatMinutesLabel(planResult.plannedMinutes)}
-      </Text>
-      <View style={styles.track}>
-        <View
-          style={[styles.progressFill, { width: pct(doneTodayLive, progressDenominator) }]}
-        />
+      <View style={styles.progressSection}>
+        <Text style={styles.planProgress}>
+          {doneTodayLive}/{progressDenominator} chapters completed · {remainingInPlan} remaining
+        </Text>
+        <Text style={styles.planSummary}>
+          {planResult.pickedCount} your picks · {planResult.recommendedCount} recommended ·{' '}
+          {planResult.items.length} planned · {formatMinutesLabel(planResult.plannedMinutes)}
+        </Text>
+        <View style={styles.track}>
+          <View
+            style={[styles.progressFill, { width: pct(doneTodayLive, progressDenominator) }]}
+          />
+        </View>
       </View>
 
       {planResult.overBudget && (
@@ -996,6 +998,9 @@ export default function StudyTrackerScreen() {
   );
 }
 
+/** Shared spacing scale: xs 4 · sm 8 · md 12 · lg 16 · xl 20 · xxl 24. */
+const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24 } as const;
+
 const createStyles = (t: AppTheme) => ({
   container: { flex: 1, backgroundColor: t.bg },
   content: { padding: 16, paddingBottom: 40 },
@@ -1085,8 +1090,8 @@ const createStyles = (t: AppTheme) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 8,
-    marginBottom: 8,
-    marginTop: 4,
+    marginBottom: SPACE.sm,
+    marginTop: SPACE.lg,
   },
   sectionTitleWrap: { flex: 1 },
   sectionTitle: { fontSize: 16, fontWeight: '700' as const, color: t.text },
@@ -1115,7 +1120,7 @@ const createStyles = (t: AppTheme) => ({
     flexDirection: 'row' as const,
     flexWrap: 'wrap' as const,
     gap: 6,
-    marginBottom: 10,
+    marginBottom: SPACE.md,
   },
   presetChip: {
     backgroundColor: t.elevated,
@@ -1128,7 +1133,7 @@ const createStyles = (t: AppTheme) => ({
   presetChipActive: { backgroundColor: t.primarySoft, borderColor: t.primary },
   presetChipText: { fontSize: 11, fontWeight: '600' as const, color: t.textSub },
   presetChipTextActive: { color: t.primary },
-  planProgress: { fontSize: 12, fontWeight: '600' as const, color: t.textSub, marginBottom: 8 },
+  planProgress: { fontSize: 12, fontWeight: '600' as const, color: t.textSub, marginBottom: SPACE.sm },
   targetRow: {
     flexDirection: 'row' as const,
     flexWrap: 'wrap' as const,
@@ -1153,7 +1158,8 @@ const createStyles = (t: AppTheme) => ({
     marginBottom: 8,
   },
   customLabel: { fontSize: 12, fontWeight: '600' as const, color: t.textSub },
-  planSummary: { fontSize: 11, color: t.textSub, marginBottom: 6 },
+  planSummary: { fontSize: 11, color: t.textSub, marginBottom: SPACE.sm },
+  progressSection: { marginTop: SPACE.sm, marginBottom: SPACE.xl },
   progressFill: { height: '100%' as const, backgroundColor: t.success, borderRadius: 3 },
   warnCard: {
     flexDirection: 'row' as const,
@@ -1164,7 +1170,7 @@ const createStyles = (t: AppTheme) => ({
     borderWidth: 1,
     borderColor: t.warningBorder,
     padding: 10,
-    marginBottom: 10,
+    marginBottom: SPACE.md,
   },
   warnText: { flex: 1, fontSize: 11, color: t.warning, lineHeight: 16 },
   planStatus: { fontSize: 11, color: t.textMuted, marginTop: 1 },
@@ -1174,7 +1180,7 @@ const createStyles = (t: AppTheme) => ({
     borderWidth: 1,
     borderColor: t.border,
     padding: 12,
-    marginBottom: 10,
+    marginBottom: SPACE.lg,
   },
   planCardDone: { backgroundColor: t.successSoft, borderColor: t.successBorder },
   planTop: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
@@ -1186,7 +1192,7 @@ const createStyles = (t: AppTheme) => ({
     fontSize: 11,
     color: t.textMuted,
     lineHeight: 16,
-    marginBottom: 10,
+    marginBottom: SPACE.sm,
     paddingHorizontal: 2,
   },
   emptyPlan: {
@@ -1208,7 +1214,7 @@ const createStyles = (t: AppTheme) => ({
     borderWidth: 1,
     borderColor: t.border,
     padding: 12,
-    marginBottom: 8,
+    marginBottom: SPACE.md,
     gap: 10,
   },
   weakMain: { flex: 1 },
@@ -1229,7 +1235,7 @@ const createStyles = (t: AppTheme) => ({
     borderWidth: 1,
     borderColor: t.border,
     padding: 12,
-    marginBottom: 8,
+    marginBottom: SPACE.md,
   },
   rowTop: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
   rowName: { fontSize: 14, fontWeight: '700' as const, color: t.text, marginTop: 6 },
@@ -1286,7 +1292,7 @@ const createStyles = (t: AppTheme) => ({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: t.border,
-    marginBottom: 8,
+    marginBottom: SPACE.md,
     overflow: 'hidden' as const,
   },
   groupHeader: {
