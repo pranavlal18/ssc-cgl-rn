@@ -137,14 +137,14 @@ All analytics are computed on-device and never invented when there is no data:
 
 ### Progress, Rewards & Personalisation
 
-- **Points economy** — `+10` per correct answer, `−3` per wrong answer, streak bonuses (`+5` at 3, `+10` at 5, `+25` at 10 and every 10 after), `+20` for finishing a set, accuracy bonuses (`+30` for 80%+, `+50` for 100%). Skipped questions cost nothing and never break a streak. Mock tests award no points.
+- **Points economy** — `+10` per correct answer, `−3` per wrong answer, streak bonuses (`+5` at 3, `+10` at 5, `+25` at 10 and every 10 after), `+20` for finishing a set, accuracy bonuses (`+30` for 80%+, `+50` for 100%). Skipped questions cost nothing and never break a streak. Mock tests award no points. Repeatable modes (Mistake Retest, Bookmarks, Marathon, Smart Drill) reward each exact question set only once; practice sets reward each set only once.
 - **Daily streak** — extended by any quiz, mock or study mark; resets if a day is missed; refreshed on app focus so it stays honest across midnight.
 - **Result screen** — accuracy, points earned with a full breakdown, answer summary, and a prompt to remove corrected questions from mistakes after a retest.
 - **Settings**
   - Dark mode,
   - Quiz & passage text size (Compact / Normal / Large),
   - Shuffle question order and shuffle answer options (with safe handling of "All of the above" / "Both A and B" options),
-  - **Backup & Restore** — export all progress as JSON via the share sheet and restore it by pasting it back,
+  - **Backup & Restore** — export progress as a checksummed JSON file or share the text, and restore from a picked file or pasted text with a preview before anything is replaced,
   - Clear all progress,
   - **App Updates** — in-app OTA check, download and restart-to-apply, with current version and update ID.
 
@@ -156,14 +156,14 @@ Six bottom tabs plus stacked detail screens, built with Expo Router:
 
 | Tab | What it does |
 | --- | --- |
-| **Home** | Streak & points, search bar, Daily Quiz card, Study Tracker and Improve entry cards, quick actions, latest Current Affairs |
+| **Home** | Streak & points cards, search bar, gradient Daily Quiz / Study Tracker / Improve cards, quick actions (incl. Saved Items), latest Current Affairs |
 | **Topics** | All GK / English topics with chapter and question counts |
 | **Marathon** | Start a 5-minute marathon from any topic or the all-topic mix |
 | **Mock** | Exam-mode switch, resume draft, history banner, official papers, SSC quick/full mocks, RRB CBT-1 and Station Master CBT-2 mocks, PYQ entry |
 | **More** | Grid of all study modules (tracker, search, notes, one-liners, flashcards, PYQ, CBAT, current affairs, aptitude, speed math, history, improve, bookmarks, mistakes) |
 | **Profile** | Track identity, stats, shortcuts and preferences |
 
-Detail routes cover chapters, quizzes, daily quiz, custom quiz, marathon, results, aptitude, CBAT, PYQ sets and papers, official mock papers, tracker and history, improve screens, settings and about.
+Detail routes cover chapters, quizzes, daily quiz, custom quiz, marathon, results, aptitude, CBAT, GK Recall, Reminder Centre, Saved Items, PYQ sets and papers, official mock papers, tracker and history, improve screens, settings and about.
 
 ---
 
@@ -175,7 +175,8 @@ Detail routes cover chapters, quizzes, daily quiz, custom quiz, marathon, result
 | Routing | **Expo Router** (file-based routes in `app/`) |
 | State | **Zustand** + **react-native-mmkv** persistence, sanitised on load, with backup export/import |
 | Content | **expo-sqlite** local database (`assets/data/sscmock.db`) built from JSON banks |
-| UI | Custom themed components, Ionicons, `@shopify/flash-list`, safe-area & splash-screen modules |
+| UI | Custom themed components, Ionicons, `@shopify/flash-list`, `expo-linear-gradient`, `react-native-svg`, safe-area & splash-screen modules |
+| Reminders | **expo-notifications** local daily reminder (opt-in), file backup with **expo-document-picker** / **expo-sharing** |
 | Updates | **expo-updates** OTA with fingerprint runtime version, EAS Build & Update |
 | Tooling | ESLint (`expo lint`), TypeScript (`tsc --noEmit`), Node native test runner for pure-logic tests |
 
