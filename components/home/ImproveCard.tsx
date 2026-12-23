@@ -10,7 +10,12 @@ export function ImproveCard({ onPress }: { onPress: () => void }) {
   const tokens = homeTokens(useTheme());
   const styles = useThemedStyles(createStyles);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Open Improve">
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Open Improve"
+      style={styles.wrap}
+    >
       {({ pressed }) => (
         <LinearGradient
           colors={tokens.tealGradient}
@@ -42,6 +47,15 @@ export function ImproveCard({ onPress }: { onPress: () => void }) {
 const createStyles = (t: AppTheme) => {
   const v = homeTokens(t);
   return {
+    wrap: {
+      borderRadius: 18,
+      marginBottom: 18,
+      shadowColor: '#0F766E',
+      shadowOpacity: 0.24,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 4,
+    },
     card: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
@@ -49,13 +63,7 @@ const createStyles = (t: AppTheme) => {
       borderWidth: 1,
       borderColor: v.tealBorder,
       padding: 16,
-      marginBottom: 18,
       overflow: 'hidden' as const,
-      shadowColor: '#0F766E',
-      shadowOpacity: 0.24,
-      shadowRadius: 10,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 4,
     },
     pressed: { opacity: 0.94 },
     clip: { ...({ position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 }), overflow: 'hidden' as const },
