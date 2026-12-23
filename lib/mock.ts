@@ -125,7 +125,7 @@ export const RRB_MOCK_TESTS: MockTestInfo[] = [
   {
     id: 'rrb-sm-cen-08-2026-1',
     title: 'Station Master CBT Mock 1 · CEN 08/2026',
-    description: 'CEN 08/2026 · 60 Basic Science/Math/Analytical + 20 Logical + 20 Mental Reasoning · 100 Q · 120 min · +1 / −0.33',
+    description: 'CEN 08/2026 (provisional pattern) · 60 Basic Science/Math/Analytical + 20 Logical + 20 Mental Reasoning · 100 Q · 120 min · +1 / −0.33',
     examCategory: 'railway',
     stage: 'sm_cbt',
   },

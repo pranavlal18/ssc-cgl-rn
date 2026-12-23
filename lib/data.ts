@@ -1162,19 +1162,14 @@ export interface OnelinerCard {
 }
 
 /** Next one-liner cards after a stable-id cursor, in id order. */
-export function getOnelinerCardsAfter(
-  cursor: string | null,
-  limit: number,
-  excludeEnglishGrammar = false
-): OnelinerCard[] {
+export function getOnelinerCardsAfter(cursor: string | null, limit: number): OnelinerCard[] {
   if (limit <= 0) return [];
   const after = typeof cursor === 'string' && cursor ? cursor : '';
-  const englishFilter = excludeEnglishGrammar ? "AND c.subject_id != 'english_grammar'" : '';
   return requireDb().getAllSync<OnelinerCard>(
     `SELECT i.qid AS qid, i.q, i.a, c.subject_id AS subjectId, c.id AS chapterId, c.title AS chapterTitle
      FROM oneliner_items i
      JOIN oneliner_chapters c ON c.pk = i.chapter_pk
-     WHERE i.qid > ? ${englishFilter}
+     WHERE i.qid > ?
      ORDER BY i.qid
      LIMIT ?`,
     [after, limit]

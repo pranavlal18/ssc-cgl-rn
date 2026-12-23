@@ -5,10 +5,12 @@ import {
   GK_MAX_BOX,
   countGkDue,
   dueGkQids,
+  dueGkQidsForExam,
   formatReminderTime,
   gradeGkCard,
   isGkCardDue,
   isGkCardId,
+  isGkSessionResumable,
   isGkSubjectVisible,
   isValidReminderTime,
   newGkRemaining,
@@ -16,6 +18,7 @@ import {
   sanitizeGkCards,
   sanitizeGkCursor,
   sanitizeGkNewSeen,
+  sanitizeGkSession,
   sanitizeGkSettings,
   takeNewCards,
 } from './gkRecall.ts';
@@ -40,6 +43,56 @@ test('English grammar one-liners follow the Railway-only hiding rule', () => {
   assert.equal(isGkSubjectVisible('english_grammar', 'both'), true);
   assert.equal(isGkSubjectVisible('history', 'rrb_ntpc_sm'), true);
   assert.equal(isGkSubjectVisible('english_grammar', undefined), true);
+});
+
+test('exam-aware due lists use the stored subject metadata', () => {
+  const cards = {
+    ol_000001: { box: 1, dueAt: NOW - 3, reps: 1, lapses: 0, lastSeenAt: 0, subjectId: 'english_grammar' },
+    ol_000002: { box: 1, dueAt: NOW - 2, reps: 1, lapses: 0, lastSeenAt: 0, subjectId: 'history' },
+    ol_000003: { box: 1, dueAt: NOW - 1, reps: 1, lapses: 0, lastSeenAt: 0 },
+    ol_000004: { box: 1, dueAt: NOW + 1000, reps: 1, lapses: 0, lastSeenAt: 0, subjectId: 'polity' },
+  };
+  assert.deepEqual(dueGkQidsForExam(cards, NOW, 'ssc_cgl'), ['ol_000001', 'ol_000002', 'ol_000003']);
+  assert.deepEqual(dueGkQidsForExam(cards, NOW, 'rrb_ntpc_sm'), ['ol_000002', 'ol_000003']);
+  // Entries without subject metadata are kept rather than guessed.
+  assert.equal(dueGkQidsForExam(cards, NOW, undefined).length, 3);
+});
+
+test('persisted session queues round-trip, dedupe and clamp safely', () => {
+  const card = {
+    qid: 'ol_000001',
+    q: 'Question?',
+    a: 'Answer',
+    subjectId: 'history',
+    chapterId: 'ch_1',
+    chapterTitle: 'History',
+  };
+  const raw = {
+    cards: [card, { ...card }, { ...card, qid: 'bad' }, { ...card, qid: 'ol_000002', subjectId: 'BAD ID' }],
+    index: 9,
+    revealed: true,
+    grades: { again: 1, hard: 2, good: 3, easy: 4 },
+    dueCount: 12,
+    newCount: 2,
+    startedAt: 1000,
+    updatedAt: 2000,
+  };
+  const session = sanitizeGkSession(raw);
+  assert.ok(session);
+  assert.equal(session.cards.length, 1);
+  assert.equal(session.index, 1); // clamped to cards.length (finished)
+  assert.equal(session.revealed, true);
+  assert.deepEqual(session.grades, { again: 1, hard: 2, good: 3, easy: 4 });
+  assert.equal(isGkSessionResumable(session), false);
+
+  const resumable = sanitizeGkSession({ ...raw, index: 0 });
+  assert.ok(resumable);
+  assert.equal(isGkSessionResumable(resumable), true);
+  assert.deepEqual(sanitizeGkSession(JSON.parse(JSON.stringify(resumable))), resumable);
+
+  assert.equal(sanitizeGkSession(null), null);
+  assert.equal(sanitizeGkSession({ cards: [] }), null);
+  assert.equal(sanitizeGkSession({ cards: [{ ...card, qid: 'nope' }], startedAt: 1 }), null);
 });
 
 test('again returns after the delay; good and easy grow the box', () => {

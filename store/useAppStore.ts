@@ -10,19 +10,22 @@ import { isMigrationComplete, MOCK_DRAFT_KEY } from './progressMigration';
 import { parseBackup } from '../lib/progressBackup';
 import {
   DEFAULT_GK_SETTINGS,
-  dueGkQids,
+  dueGkQidsForExam,
   gradeGkCard as gradeGkCardPure,
   isGkCardId,
+  isGkSessionResumable,
   isGkSubjectVisible,
   newGkRemaining,
   sanitizeGkCards,
   sanitizeGkCursor,
   sanitizeGkNewSeen,
+  sanitizeGkSession,
   sanitizeGkSettings,
   takeNewCards,
   type GkCardEntry,
   type GkGrade,
   type GkRecallSettings,
+  type GkSessionProgress,
 } from '../lib/gkRecall';
 import contentManifest from '../assets/data/sscmock.manifest.json';
 import type { ExamSection } from '../lib/mock';
@@ -156,17 +159,6 @@ export interface StartCustomQuizInput {
 export type ExamResultInput = Omit<ExamHistoryEntry, 'id' | 'at'> & { at?: number; id?: string };
 export type CbatResultInput = Omit<CbatHistoryEntry, 'id' | 'at'> & { at?: number; id?: string };
 
-export interface GkSession {
-  cards: OnelinerCard[];
-  /** All cards due at session start (not only the batch). */
-  dueCount: number;
-  /** New cards introduced by this session. */
-  newCount: number;
-  batchLimit: number;
-  /** Timestamp used to compute due cards for this session. */
-  startedAt: number;
-}
-
 interface AppState {
   darkMode: boolean;
   fontScale: FontScaleMode;
@@ -209,6 +201,8 @@ interface AppState {
   /** dateISO -> new cards introduced that day. */
   gkNewSeen: Record<string, number>;
   gkSettings: GkRecallSettings;
+  /** Persisted active recall batch so process death resumes the same queue. */
+  gkSession: GkSessionProgress | null;
 
   toggleDarkMode: () => void;
   setFontScale: (mode: FontScaleMode) => void;
@@ -258,12 +252,14 @@ interface AppState {
   removeStudyPick: (key: string) => void;
   /** Set the preferred chapters-per-day target (clamped 1..12). */
   setStudyDailyTarget: (target: number) => void;
-  /** Apply one recall grade to a one-liner card. */
-  gradeGkCard: (qid: string, grade: GkGrade) => void;
   /** Merge validated GK Recall settings. */
   setGkSettings: (patch: Partial<GkRecallSettings>) => void;
-  /** Assemble the next recall batch from due cards plus today's new-card budget. */
-  startGkSession: (todayISO: string, nowMs: number) => GkSession;
+  /** Resume the persisted batch or assemble a new one (due cards + today's new budget). */
+  startGkSession: (todayISO: string, nowMs: number, force?: boolean) => void;
+  /** Reveal the answer of the current session card. */
+  revealGkAnswer: () => void;
+  /** Grade the current session card and advance the persisted queue. */
+  gradeGkSessionCard: (grade: GkGrade) => void;
   /** Serialize persisted progress for local JSON backup. */
   exportProgressJson: () => string;
   /** Validate and restore progress from a JSON backup string. */
@@ -436,6 +432,7 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean, strict = false
     gkNewCursor: sanitizeGkCursor(p.gkNewCursor),
     gkNewSeen: sanitizeGkNewSeen(p.gkNewSeen),
     gkSettings: sanitizeGkSettings(p.gkSettings),
+    gkSession: sanitizeGkSession(p.gkSession),
   };
 }
 
@@ -523,6 +520,7 @@ export const useAppStore = create<AppState>()(
       gkNewCursor: null,
       gkNewSeen: {},
       gkSettings: { ...DEFAULT_GK_SETTINGS },
+      gkSession: null,
 
       toggleDarkMode: () => set(s => ({ darkMode: !s.darkMode })),
       setFontScale: (mode) => set({ fontScale: mode }),
@@ -928,6 +926,7 @@ export const useAppStore = create<AppState>()(
           gkNewCursor: null,
           gkNewSeen: {},
           gkSettings: { ...DEFAULT_GK_SETTINGS },
+          gkSession: null,
           // examProfile is a user preference (exam date, minutes, targets, activeExam) and is kept.
         });
         mmkv.remove('ca_cache');
@@ -1093,31 +1092,14 @@ export const useAppStore = create<AppState>()(
 
       setStudyDailyTarget: (target) => set({ studyDailyTarget: sanitizeStudyTarget(target) }),
 
-      gradeGkCard: (qid, grade) =>
-        set(s => {
-          if (!isGkCardId(qid)) return s;
-          const isNewCard = !s.gkCards[qid];
-          const next = gradeGkCardPure(
-            s.gkCards[qid],
-            grade,
-            Date.now(),
-            s.gkSettings.againDelayMinutes
-          );
-          const patch: Partial<AppState> = { gkCards: { ...s.gkCards, [qid]: next } };
-          if (isNewCard) {
-            const today = getTodayISO();
-            patch.gkNewSeen = { ...s.gkNewSeen, [today]: (s.gkNewSeen[today] ?? 0) + 1 };
-          }
-          return patch;
-        }),
-
       setGkSettings: (patch) =>
         set(s => ({ gkSettings: sanitizeGkSettings({ ...s.gkSettings, ...patch }) })),
 
-      startGkSession: (todayISO, nowMs) => {
+      startGkSession: (todayISO, nowMs, force = false) => {
         const s = get();
+        if (!force && isGkSessionResumable(s.gkSession)) return;
         const activeExam = s.examProfile.activeExam;
-        const dueQids = dueGkQids(s.gkCards, nowMs);
+        const dueQids = dueGkQidsForExam(s.gkCards, nowMs, activeExam);
         const dueBatch = dueQids.slice(0, s.gkSettings.sessionBatchSize);
         const newSlots = Math.max(0, s.gkSettings.sessionBatchSize - dueBatch.length);
         const newLimit = Math.min(
@@ -1128,26 +1110,77 @@ export const useAppStore = create<AppState>()(
           cursor: s.gkNewCursor,
           limit: newLimit,
           isKnown: qid => !!s.gkCards[qid],
-          fetchAfter: (c, n) => getOnelinerCardsAfter(c, n, activeExam === 'rrb_ntpc_sm'),
+          // One shared visibility rule; over-fetch so filtered pages still fill.
+          fetchAfter: (c, n) =>
+            getOnelinerCardsAfter(c, n + 8).filter(card =>
+              isGkSubjectVisible(card.subjectId, activeExam)
+            ),
         });
-        const fresh = scan.picked;
         const dueMap = getOnelinerCardsByQids(dueBatch);
-        const dueCards: OnelinerCard[] = [];
-        for (const qid of dueBatch) {
-          const card = dueMap.get(qid);
-          if (card && isGkSubjectVisible(card.subjectId, activeExam)) dueCards.push(card);
-        }
-        if (scan.committedCursor !== s.gkNewCursor) {
-          set({ gkNewCursor: scan.committedCursor });
-        }
-        return {
-          cards: [...dueCards, ...fresh],
-          dueCount: dueQids.length,
-          newCount: fresh.length,
-          batchLimit: s.gkSettings.sessionBatchSize,
-          startedAt: nowMs,
-        };
+        const cards = [...dueBatch.map(qid => dueMap.get(qid)), ...scan.picked].filter(
+          (card): card is OnelinerCard => !!card && isGkSubjectVisible(card.subjectId, activeExam)
+        );
+        set({
+          ...(scan.committedCursor !== s.gkNewCursor ? { gkNewCursor: scan.committedCursor } : {}),
+          gkSession:
+            cards.length > 0
+              ? {
+                  cards: cards.map(card => ({
+                    qid: card.qid,
+                    q: card.q,
+                    a: card.a,
+                    subjectId: card.subjectId,
+                    chapterId: card.chapterId,
+                    chapterTitle: card.chapterTitle,
+                  })),
+                  index: 0,
+                  revealed: false,
+                  grades: { again: 0, hard: 0, good: 0, easy: 0 },
+                  dueCount: dueQids.length,
+                  newCount: scan.picked.length,
+                  startedAt: nowMs,
+                  updatedAt: nowMs,
+                }
+              : null,
+        });
       },
+
+      revealGkAnswer: () =>
+        set(s =>
+          s.gkSession && !s.gkSession.revealed
+            ? { gkSession: { ...s.gkSession, revealed: true, updatedAt: Date.now() } }
+            : s
+        ),
+
+      gradeGkSessionCard: (grade) =>
+        set(s => {
+          const session = s.gkSession;
+          if (!session || session.index >= session.cards.length) return s;
+          const card = session.cards[session.index];
+          if (!isGkCardId(card.qid)) return s;
+          const isNewCard = !s.gkCards[card.qid];
+          const now = Date.now();
+          const next = gradeGkCardPure(
+            s.gkCards[card.qid],
+            grade,
+            now,
+            s.gkSettings.againDelayMinutes
+          );
+          const today = getTodayISO();
+          return {
+            gkCards: { ...s.gkCards, [card.qid]: { ...next, subjectId: card.subjectId } },
+            ...(isNewCard
+              ? { gkNewSeen: { ...s.gkNewSeen, [today]: (s.gkNewSeen[today] ?? 0) + 1 } }
+              : {}),
+            gkSession: {
+              ...session,
+              index: session.index + 1,
+              revealed: false,
+              grades: { ...session.grades, [grade]: session.grades[grade] + 1 },
+              updatedAt: now,
+            },
+          };
+        }),
 
       exportProgressJson: () => {
         const s = get();
@@ -1184,6 +1217,7 @@ export const useAppStore = create<AppState>()(
               gkNewCursor: s.gkNewCursor,
               gkNewSeen: s.gkNewSeen,
               gkSettings: s.gkSettings,
+              gkSession: s.gkSession,
             },
           },
           null,
@@ -1229,6 +1263,7 @@ export const useAppStore = create<AppState>()(
             'gkNewCursor',
             'gkNewSeen',
             'gkSettings',
+            'gkSession',
           ];
           if (!knownKeys.some(k => k in payload)) {
             return { ok: false, error: 'No recognizable progress fields were found in this JSON.' };
@@ -1301,6 +1336,7 @@ export const useAppStore = create<AppState>()(
         gkNewCursor: s.gkNewCursor,
         gkNewSeen: s.gkNewSeen,
         gkSettings: s.gkSettings,
+        gkSession: s.gkSession,
       }),
       merge: (persisted, current) => {
         const p: any = persisted && typeof persisted === 'object' ? persisted : {};

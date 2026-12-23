@@ -44,6 +44,7 @@ interface Pattern {
   qualifying: boolean;
   correctMark?: number;
   wrongMark?: number;
+  provisional?: boolean;
   markScheme: string;
   sections: PatternSection[];
   papers?: PatternPaper[];
@@ -198,6 +199,8 @@ test('Standalone Station Master CEN 08/2026 CBT: 100 Q / 120 min / 60-20-20 / +1
   assert.ok(Math.abs((p.wrongMark ?? 0) + 1 / 3) < 1e-12);
   assert.match(notes(p), /CBAT follows the CBT/);
   assert.match(notes(p), /separate recruitment from NTPC Graduate CEN 06\/2025 CBT-2/);
+  assert.equal(p.provisional, true, 'CEN 08/2026 stays marked provisional');
+  assert.match(notes(p), /Verify CEN 08\/2026 directly/);
 });
 
 test('standalone CEN 08/2026 profile is distinct from the NTPC CBT-2 profile', () => {

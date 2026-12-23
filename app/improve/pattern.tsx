@@ -119,6 +119,14 @@ export default function ExamPatternScreen() {
           {pattern.notificationId}
           {pattern.auditDate ? ` · audited ${pattern.auditDate}` : ''}
         </Text>
+        {pattern.provisional ? (
+          <View style={styles.provisionalBox}>
+            <Ionicons name="alert-circle-outline" size={13} color="#fde68a" />
+            <Text style={styles.provisionalText}>
+              Provisional pattern - pending direct verification of the official RRB notification.
+            </Text>
+          </View>
+        ) : null}
         {pattern.stats ? (
           <View style={styles.statGrid}>
             {pattern.stats.map(st => (
@@ -469,6 +477,8 @@ const createStyles = (t: AppTheme) => ({
   overviewTitle: { fontSize: 17, fontWeight: '700' as const, color: '#fff', lineHeight: 23 },
   overviewTagline: { fontSize: 12, color: '#bfdbfe', marginTop: 4, lineHeight: 18 },
   noticeLine: { fontSize: 10, color: '#93c5fd', marginTop: 6, fontWeight: '600' as const },
+  provisionalBox: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, backgroundColor: 'rgba(217,119,6,0.25)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, marginTop: 8 },
+  provisionalText: { flex: 1, fontSize: 10, color: '#fde68a', fontWeight: '600' as const, lineHeight: 14 },
   statGrid: { flexDirection: 'row' as const, gap: 8, marginTop: 14 },
   statBox: {
     flex: 1,

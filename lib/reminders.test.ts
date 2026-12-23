@@ -107,3 +107,21 @@ test('Railway-only mode hides English chapters, matching the Study Tracker', () 
   assert.equal(deriveReminders({ ...base, activeExam: 'ssc_cgl' }).studyOverdue, 2);
   assert.equal(deriveReminders({ ...base, activeExam: 'rrb_ntpc_sm' }).studyOverdue, 1);
 });
+
+test('Railway-only mode excludes English GK cards from the due totals', () => {
+  const cards = {
+    ol_000001: { box: 1, dueAt: NOW - DAY, reps: 1, lapses: 0, lastSeenAt: 0, subjectId: 'english_grammar' },
+    ol_000002: { box: 1, dueAt: NOW - DAY, reps: 1, lapses: 0, lastSeenAt: 0, subjectId: 'history' },
+  };
+  const base = {
+    todayISO: TODAY,
+    now: NOW,
+    studyRecords: {},
+    gkCards: cards,
+    gkNewSeen: {},
+    gkSettings: DEFAULT_GK_SETTINGS,
+  };
+  assert.equal(deriveReminders(base).gkDue, 2);
+  assert.equal(deriveReminders({ ...base, activeExam: 'ssc_cgl' }).gkDue, 2);
+  assert.equal(deriveReminders({ ...base, activeExam: 'rrb_ntpc_sm' }).gkDue, 1);
+});

@@ -10,8 +10,10 @@ export const GK_MAX_BOX = GK_INTERVALS_DAYS.length - 1;
 const DAY_MS = 86_400_000;
 const MINUTE_MS = 60_000;
 const CARD_ID_RE = /^ol_\d{6}$/;
+const SUBJECT_ID_RE = /^[a-z0-9_]{1,40}$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MAX_CARDS = 60_000;
+const MAX_SESSION_CARDS = 200;
 const MAX_NEW_SEEN_DAYS = 60;
 
 export type GkGrade = 'again' | 'hard' | 'good' | 'easy';
@@ -26,6 +28,8 @@ export interface GkCardEntry {
   /** Times the card was forgotten after being learned. */
   lapses: number;
   lastSeenAt: number;
+  /** Content subject id (`english_grammar`, `history`, …) for exam-aware filtering. */
+  subjectId?: string;
 }
 
 export interface GkRecallSettings {
@@ -89,6 +93,9 @@ export function sanitizeGkCards(raw: unknown): Record<string, GkCardEntry> {
         typeof value.lastSeenAt === 'number' && Number.isFinite(value.lastSeenAt) && value.lastSeenAt > 0
           ? value.lastSeenAt
           : 0,
+      ...(typeof value.subjectId === 'string' && SUBJECT_ID_RE.test(value.subjectId)
+        ? { subjectId: value.subjectId }
+        : {}),
     };
     count++;
   }
@@ -176,6 +183,21 @@ export function dueGkQids(cards: Record<string, GkCardEntry>, now: number): stri
     .map(([qid]) => qid);
 }
 
+/** Whether a card's content belongs to the current exam mode. */
+export function isGkCardVisibleForExam(entry: GkCardEntry | undefined, activeExam?: string): boolean {
+  if (!entry) return false;
+  return !entry.subjectId || isGkSubjectVisible(entry.subjectId, activeExam);
+}
+
+/** Due card ids that are visible for the active exam (single filtering rule). */
+export function dueGkQidsForExam(
+  cards: Record<string, GkCardEntry>,
+  now: number,
+  activeExam?: string
+): string[] {
+  return dueGkQids(cards, now).filter(qid => isGkCardVisibleForExam(cards[qid], activeExam));
+}
+
 export function countGkDue(cards: Record<string, GkCardEntry>, now: number): number {
   let n = 0;
   for (const entry of Object.values(cards)) if (isGkCardDue(entry, now)) n++;
@@ -211,6 +233,91 @@ export interface NewCardScanOptions<T extends { qid: string }> {
   isKnown: (qid: string) => boolean;
   fetchAfter: (cursor: string | null, limit: number) => T[];
   maxPages?: number;
+}
+
+/** A card snapshot stored in the persisted session queue. */
+export interface GkSessionCard {
+  qid: string;
+  q: string;
+  a: string;
+  subjectId: string;
+  chapterId: string;
+  chapterTitle: string;
+}
+
+export interface GkSessionProgress {
+  cards: GkSessionCard[];
+  /** Index of the card being shown; equals cards.length when the batch is done. */
+  index: number;
+  revealed: boolean;
+  grades: Record<GkGrade, number>;
+  dueCount: number;
+  newCount: number;
+  startedAt: number;
+  updatedAt: number;
+}
+
+function cleanText(value: unknown, max: number): string | null {
+  return typeof value === 'string' && value.length <= max ? value : null;
+}
+
+export function sanitizeGkSessionCard(raw: unknown): GkSessionCard | null {
+  if (!isPlainObject(raw)) return null;
+  if (!isGkCardId(raw.qid)) return null;
+  const q = cleanText(raw.q, 2000);
+  const a = cleanText(raw.a, 1000);
+  const subjectId = typeof raw.subjectId === 'string' && SUBJECT_ID_RE.test(raw.subjectId) ? raw.subjectId : null;
+  const chapterId = cleanText(raw.chapterId, 80);
+  const chapterTitle = cleanText(raw.chapterTitle, 200);
+  if (q === null || a === null || subjectId === null || chapterId === null || chapterTitle === null) {
+    return null;
+  }
+  return { qid: raw.qid, q, a, subjectId, chapterId, chapterTitle };
+}
+
+export function sanitizeGkSession(raw: unknown): GkSessionProgress | null {
+  if (!isPlainObject(raw) || !Array.isArray(raw.cards)) return null;
+  const cards: GkSessionCard[] = [];
+  const seen = new Set<string>();
+  for (const item of raw.cards) {
+    if (cards.length >= MAX_SESSION_CARDS) break;
+    const card = sanitizeGkSessionCard(item);
+    if (!card || seen.has(card.qid)) continue;
+    seen.add(card.qid);
+    cards.push(card);
+  }
+  if (cards.length === 0) return null;
+  const gradesRaw = isPlainObject(raw.grades) ? raw.grades : {};
+  const grades: Record<GkGrade, number> = {
+    again: clampInt(gradesRaw.again, 0, 10_000, 0),
+    hard: clampInt(gradesRaw.hard, 0, 10_000, 0),
+    good: clampInt(gradesRaw.good, 0, 10_000, 0),
+    easy: clampInt(gradesRaw.easy, 0, 10_000, 0),
+  };
+  const startedAt =
+    typeof raw.startedAt === 'number' && Number.isFinite(raw.startedAt) && raw.startedAt > 0
+      ? raw.startedAt
+      : 0;
+  const updatedAt =
+    typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) && raw.updatedAt > 0
+      ? raw.updatedAt
+      : startedAt;
+  if (startedAt === 0) return null;
+  return {
+    cards,
+    index: clampInt(raw.index, 0, cards.length, 0),
+    revealed: raw.revealed === true,
+    grades,
+    dueCount: clampInt(raw.dueCount, 0, 10_000, 0),
+    newCount: clampInt(raw.newCount, 0, 10_000, 0),
+    startedAt,
+    updatedAt,
+  };
+}
+
+/** A session is resumable while it has ungraded cards left. */
+export function isGkSessionResumable(session: GkSessionProgress | null | undefined): session is GkSessionProgress {
+  return !!session && session.cards.length > 0 && session.index < session.cards.length;
 }
 
 /**

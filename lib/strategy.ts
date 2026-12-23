@@ -57,6 +57,8 @@ export interface ExamPattern {
   sourceRef?: string;
   /** Date the pattern snapshot was audited (`YYYY-MM-DD`). */
   auditDate?: string;
+  /** Pattern awaits direct verification against the official notice. */
+  provisional?: boolean;
   /** Optional overview stats for patterns without conventional marks. */
   stats?: PatternStat[];
   /** Marks per correct answer for the score simulator. */

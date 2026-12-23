@@ -7,7 +7,7 @@
 
 import { daysBetweenISO, getStudyStatus, type StudyRecord } from './study.ts';
 import {
-  countGkDue,
+  dueGkQidsForExam,
   newGkRemaining,
   nextReminderAt,
   type GkCardEntry,
@@ -62,7 +62,7 @@ export function deriveReminders(input: ReminderInput): ReminderSummary {
     else studyDue++;
   }
 
-  const gkDue = countGkDue(input.gkCards, input.now);
+  const gkDue = dueGkQidsForExam(input.gkCards, input.now, input.activeExam).length;
   const gkNewLeft = newGkRemaining(input.gkSettings, input.gkNewSeen[input.todayISO] ?? 0);
 
   const items: ReminderItem[] = [];

@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack } from 'expo-router';
-import { useAppStore, type GkSession } from '@/store/useAppStore';
+import { useAppStore } from '@/store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import {
-  countGkDue,
+  dueGkQidsForExam,
   formatReminderTime,
   newGkRemaining,
   type GkGrade,
@@ -25,60 +25,33 @@ export default function GkRecallScreen() {
   const gkCards = useAppStore(s => s.gkCards);
   const gkSettings = useAppStore(s => s.gkSettings);
   const gkNewSeen = useAppStore(s => s.gkNewSeen);
-  const gradeCard = useAppStore(s => s.gradeGkCard);
-  const startSession = useAppStore(s => s.startGkSession);
-
-  const [session, setSession] = useState<GkSession | null>(null);
-  const [index, setIndex] = useState(0);
-  const [revealed, setRevealed] = useState(false);
-  const [grades, setGrades] = useState<Record<GkGrade, number>>({
-    again: 0,
-    hard: 0,
-    good: 0,
-    easy: 0,
-  });
-  const [finished, setFinished] = useState(false);
+  const gkSession = useAppStore(s => s.gkSession);
+  const activeExam = useAppStore(s => s.examProfile.activeExam);
+  const startGkSession = useAppStore(s => s.startGkSession);
+  const revealGkAnswer = useAppStore(s => s.revealGkAnswer);
+  const gradeGkSessionCard = useAppStore(s => s.gradeGkSessionCard);
 
   const today = getTodayISO();
-  const dueNow = session ? countGkDue(gkCards, session.startedAt) : 0;
+  const dueNow = gkSession ? dueGkQidsForExam(gkCards, gkSession.updatedAt, activeExam).length : 0;
   const newLeft = newGkRemaining(gkSettings, gkNewSeen[today] ?? 0);
 
-  const begin = useCallback(() => {
-    const next = startSession(getTodayISO(), Date.now());
-    setSession(next);
-    setIndex(0);
-    setRevealed(false);
-    setGrades({ again: 0, hard: 0, good: 0, easy: 0 });
-    setFinished(next.cards.length === 0);
-  }, [startSession]);
-
   useEffect(() => {
+    if (gkSession) return;
     let cancelled = false;
-    // Defer to a microtask so the effect never sets state synchronously.
+    // Defer so the effect never updates the store synchronously.
     void Promise.resolve().then(() => {
-      if (!cancelled) begin();
+      if (!cancelled) startGkSession(getTodayISO(), Date.now());
     });
     return () => {
       cancelled = true;
     };
-  }, [begin]);
+  }, [gkSession, startGkSession]);
 
-  const current = session && !finished ? session.cards[index] : null;
+  const finished = !!gkSession && gkSession.index >= gkSession.cards.length;
+  const current = gkSession && !finished ? gkSession.cards[gkSession.index] : null;
   const isNew = current ? !gkCards[current.qid] : false;
-
-  const grade = (g: GkGrade) => {
-    if (!current) return;
-    gradeCard(current.qid, g);
-    setGrades(prev => ({ ...prev, [g]: prev[g] + 1 }));
-    if (index + 1 >= (session?.cards.length ?? 0)) {
-      setFinished(true);
-      return;
-    }
-    setIndex(i => i + 1);
-    setRevealed(false);
-  };
-
   const nothingLeft = dueNow === 0 && newLeft === 0;
+  const grades = gkSession?.grades ?? { again: 0, hard: 0, good: 0, easy: 0 };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -104,16 +77,16 @@ export default function GkRecallScreen() {
       {finished ? (
         <View style={styles.card}>
           <Ionicons
-            name={session && session.cards.length > 0 ? 'checkmark-done-circle' : 'cafe-outline'}
+            name={(gkSession?.cards.length ?? 0) > 0 ? 'checkmark-done-circle' : 'cafe-outline'}
             size={44}
             color={theme.success}
           />
           <Text style={styles.doneTitle}>
-            {session && session.cards.length > 0 ? 'Batch complete' : 'All caught up'}
+            {(gkSession?.cards.length ?? 0) > 0 ? 'Batch complete' : 'All caught up'}
           </Text>
           <Text style={styles.doneSub}>
-            {session && session.cards.length > 0
-              ? `Reviewed ${session.cards.length} card${session.cards.length === 1 ? '' : 's'} · ${grades.again} again, ${grades.hard} hard, ${grades.good} good, ${grades.easy} easy.`
+            {(gkSession?.cards.length ?? 0) > 0
+              ? `Reviewed ${gkSession?.cards.length} card${gkSession?.cards.length === 1 ? '' : 's'} · ${grades.again} again, ${grades.hard} hard, ${grades.good} good, ${grades.easy} easy.`
               : 'No cards are due right now and today’s new-card limit is reached. Come back later.'}
           </Text>
           {grades.again > 0 ? (
@@ -127,7 +100,7 @@ export default function GkRecallScreen() {
           </View>
           <TouchableOpacity
             style={[styles.primaryBtn, nothingLeft && styles.primaryBtnDisabled]}
-            onPress={begin}
+            onPress={() => startGkSession(getTodayISO(), Date.now(), true)}
             disabled={nothingLeft}
             activeOpacity={0.85}
           >
@@ -137,11 +110,11 @@ export default function GkRecallScreen() {
             </Text>
           </TouchableOpacity>
         </View>
-      ) : current ? (
+      ) : current && gkSession ? (
         <>
           <View style={styles.progressRow}>
             <Text style={styles.progressText}>
-              Card {index + 1} / {session?.cards.length ?? 0}
+              Card {gkSession.index + 1} / {gkSession.cards.length}
             </Text>
             <View style={[styles.badge, isNew ? styles.badgeNew : styles.badgeDue]}>
               <Text style={[styles.badgeText, isNew ? styles.badgeTextNew : styles.badgeTextDue]}>
@@ -155,15 +128,15 @@ export default function GkRecallScreen() {
             <Text style={styles.question}>{current.q}</Text>
           </View>
 
-          {revealed ? (
+          {gkSession.revealed ? (
             <View style={[styles.card, styles.answerCard]}>
               <Text style={styles.answerLabel}>Answer</Text>
               <Text style={styles.answer}>{current.a}</Text>
             </View>
           ) : null}
 
-          {!revealed ? (
-            <TouchableOpacity style={styles.primaryBtn} onPress={() => setRevealed(true)} activeOpacity={0.85}>
+          {!gkSession.revealed ? (
+            <TouchableOpacity style={styles.primaryBtn} onPress={revealGkAnswer} activeOpacity={0.85}>
               <Ionicons name="eye-outline" size={18} color="#fff" />
               <Text style={styles.primaryBtnText}>Show answer</Text>
             </TouchableOpacity>
@@ -173,7 +146,7 @@ export default function GkRecallScreen() {
                 <TouchableOpacity
                   key={g.id}
                   style={[styles.gradeBtn, { backgroundColor: g.color }]}
-                  onPress={() => grade(g.id)}
+                  onPress={() => gradeGkSessionCard(g.id)}
                   activeOpacity={0.85}
                 >
                   <Text style={styles.gradeLabel}>{g.label}</Text>

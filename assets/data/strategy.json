@@ -457,7 +457,8 @@
         "Verify CEN 08/2026 directly on the RRB portal: the official endpoint rejected automated access during the audit, and the local snapshot is not a signed-off release artifact."
       ],
       "correctMark": 1,
-      "wrongMark": -0.3333333333333333
+      "wrongMark": -0.3333333333333333,
+      "provisional": true
     }
   ],
   "tricks": [
