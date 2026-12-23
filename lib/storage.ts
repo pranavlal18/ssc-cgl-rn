@@ -4,6 +4,17 @@ import { createMMKV } from 'react-native-mmkv';
 // Methods used here: getString / set / remove / clearAll / getAllKeys.
 export const mmkv = createMMKV({ id: 'user-state' });
 
+/** MMKV adapter with null (not undefined) for missing keys. */
+export const syncStorage = {
+  getString: (key: string): string | null => mmkv.getString(key) ?? null,
+  set: (key: string, value: string): void => {
+    mmkv.set(key, value);
+  },
+  remove: (key: string): void => {
+    mmkv.remove(key);
+  },
+};
+
 export const storage = {
   getString: (key: string): string | null => mmkv.getString(key) ?? null,
   setString: (key: string, value: string) => mmkv.set(key, value),

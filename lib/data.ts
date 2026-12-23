@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { isStableBankQid } from './contentIds';
 
 export interface Question {
   q: string;
@@ -7,7 +8,7 @@ export interface Question {
   explain: string;
   passage?: string | null;
   passageGroup?: string | null;
-  /** Optional bank qid (`topicId|chapterId|qIndex`) attached to mock pool questions for SRS review. */
+  /** Immutable bank question id (`bq_000001`) from the content database. */
   qid?: string;
 }
 
@@ -18,6 +19,7 @@ interface RawQuestionRow {
   explain: string;
   passage: string | null;
   passage_group: string | null;
+  qid?: string | null;
 }
 
 function rowToQuestion(r: RawQuestionRow): Question {
@@ -36,7 +38,7 @@ function rowToQuestion(r: RawQuestionRow): Question {
     // Keep empty options fallback
   }
   const ans = r.answer === 1 || r.answer === 2 || r.answer === 3 ? r.answer : 0;
-  return {
+  const q: Question = {
     q: r.q ?? '',
     options: opts,
     answer: ans,
@@ -44,6 +46,8 @@ function rowToQuestion(r: RawQuestionRow): Question {
     passage: r.passage ?? null,
     passageGroup: r.passage_group ?? null,
   };
+  if (typeof r.qid === 'string' && r.qid) q.qid = r.qid;
+  return q;
 }
 
 // ---------------------------------------------------------------------------
@@ -172,19 +176,40 @@ export interface PYQSet {
 // SQLite-backed lazy state & caches
 // ---------------------------------------------------------------------------
 
+export type LegacyAliasKind = 'bank' | 'oneliner';
+
+export interface LegacyAlias {
+  legacyQid: string;
+  stableId: string;
+  kind: LegacyAliasKind;
+}
+
+export interface BankChapterSetSourceItem {
+  qid: string;
+  passageGroup: string | null;
+}
+
 let activeDb: SQLiteDatabase | null = null;
 const bankChapterPkMap = new Map<string, number>();
 const bankChapterCache = new Map<number, Question[]>();
+const bankChapterSetSourceCache = new Map<number, BankChapterSetSourceItem[]>();
 const aptSetCache = new Map<number, Question[]>();
 const onelinerCache = new Map<number, [string, string][]>();
 const pyqSetCache = new Map<number, Question[]>();
 const poolIdCache = new Map<string, number[]>();
+const legacyAliasCache = new Map<string, LegacyAlias | null>();
+const bankQidExistsCache = new Map<string, boolean>();
+const onelinerQidExistsCache = new Map<string, boolean>();
+const bankStableKnownCache = new Map<string, boolean>();
+const bankQidChapterKeyCache = new Map<string, string | null>();
 let searchFtsAvailable: boolean | null = null;
 
 const MAX_BANK_CH_CACHE = 40;
 const MAX_APT_SET_CACHE = 60;
 const MAX_ONELINER_CACHE = 40;
 const MAX_PYQ_SET_CACHE = 30;
+const MAX_QID_CACHE = 5_000;
+const QID_CHUNK = 400;
 
 function getLru<K, V>(map: Map<K, V>, key: K): V | undefined {
   const val = map.get(key);
@@ -228,7 +253,7 @@ function loadBankChapterQuestions(chapterPk: number): Question[] {
   const cached = getLru(bankChapterCache, chapterPk);
   if (cached) return cached;
   const rows = requireDb().getAllSync<RawQuestionRow>(
-    'SELECT q, options_json, answer, explain, passage, passage_group FROM bank_questions WHERE chapter_pk = ? ORDER BY q_idx',
+    'SELECT qid, q, options_json, answer, explain, passage, passage_group FROM bank_questions WHERE chapter_pk = ? ORDER BY q_idx',
     [chapterPk]
   );
   const parsed = rows.map(rowToQuestion);
@@ -294,10 +319,16 @@ export function initContentDb(db: SQLiteDatabase): void {
   activeDb = db;
   bankChapterPkMap.clear();
   bankChapterCache.clear();
+  bankChapterSetSourceCache.clear();
   aptSetCache.clear();
   onelinerCache.clear();
   pyqSetCache.clear();
   poolIdCache.clear();
+  legacyAliasCache.clear();
+  bankQidExistsCache.clear();
+  onelinerQidExistsCache.clear();
+  bankStableKnownCache.clear();
+  bankQidChapterKeyCache.clear();
   searchFtsAvailable = null;
 
   // Meta
@@ -578,27 +609,8 @@ export function getTopicQuestionCount(topic: Topic): number {
   return topic.chapters.reduce((sum, ch) => sum + getChapterQuestionCount(ch), 0);
 }
 
-/** Delimiter-safe question id: `topic|chapter|questionIndex`. */
-export function makeQid(topicId: string, chapterId: string, qIndex: number): string {
-  return `${topicId}|${chapterId}|${qIndex}`;
-}
-
-export interface ParsedQid {
-  topicId: string;
-  chapterId: string;
-  qIndex: number;
-}
-
-export function parseQid(qid: string): ParsedQid | null {
-  if (typeof qid !== 'string') return null;
-  const parts = qid.split('|');
-  if (parts.length !== 3) return null;
-  const qIndex = Number(parts[2]);
-  if (!Number.isInteger(qIndex) || qIndex < 0) return null;
-  return { topicId: parts[0], chapterId: parts[1], qIndex };
-}
-
 export interface ResolvedQuestion {
+  /** Canonical stable bank question id (`bq_000001`). */
   qid: string;
   question: Question;
   topic: Topic;
@@ -606,112 +618,218 @@ export interface ResolvedQuestion {
   qIndex: number;
 }
 
+interface ResolvedBankRow extends RawQuestionRow {
+  qid: string;
+  q_idx: number;
+  topic_id: string;
+  chapter_id: string;
+}
+
+function resolveBankQidInput(raw: string): string | null {
+  if (typeof raw !== 'string' || !raw) return null;
+  if (isStableBankQid(raw)) return raw;
+  const alias = lookupLegacyAlias(raw);
+  return alias && alias.kind === 'bank' && isStableBankQid(alias.stableId) ? alias.stableId : null;
+}
+
 export function getQuestionByQid(qid: string): ResolvedQuestion | null {
-  const parsed = parseQid(qid);
-  if (!parsed) return null;
-  const topic = getTopic(parsed.topicId);
-  const chapter = topic?.chapters.find(c => c.id === parsed.chapterId);
+  if (!activeDb) return null;
+  const stableId = resolveBankQidInput(qid);
+  if (!stableId) return null;
+  const row = activeDb.getFirstSync<ResolvedBankRow>(
+    `SELECT q.qid AS qid, q.q_idx, c.topic_id, c.id AS chapter_id,
+            q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+     FROM bank_questions q
+     JOIN bank_chapters c ON c.rowid = q.chapter_pk
+     WHERE q.qid = ?
+     LIMIT 1`,
+    [stableId]
+  );
+  if (!row) return null;
+  const topic = getTopic(row.topic_id);
+  const chapter = topic?.chapters.find(c => c.id === row.chapter_id);
   if (!topic || !chapter) return null;
-
-  const chPk = bankChapterPkMap.get(`${parsed.topicId}|${parsed.chapterId}`);
-  if (chPk !== undefined && activeDb) {
-    const cached = bankChapterCache.get(chPk);
-    if (cached) {
-      const q = cached[parsed.qIndex];
-      return q ? { qid, question: q, topic, chapter, qIndex: parsed.qIndex } : null;
-    }
-    const row = activeDb.getFirstSync<RawQuestionRow>(
-      'SELECT q, options_json, answer, explain, passage, passage_group FROM bank_questions WHERE chapter_pk = ? AND q_idx = ? LIMIT 1',
-      [chPk, parsed.qIndex]
-    );
-    if (!row) return null;
-    return { qid, question: rowToQuestion(row), topic, chapter, qIndex: parsed.qIndex };
-  }
-
-  const question = chapter.questions[parsed.qIndex];
-  if (!question) return null;
-  return { qid, question, topic, chapter, qIndex: parsed.qIndex };
+  return {
+    qid: row.qid,
+    question: rowToQuestion(row),
+    topic,
+    chapter,
+    qIndex: row.q_idx,
+  };
 }
 
 /**
- * Resolve many qids at once, grouped by chapter: at most one SQLite query per
- * chapter (or a chapter-LRU hit) instead of one query per qid.
+ * Resolve many qids at once via chunked indexed lookups. Inputs may be stable
+ * ids or legacy positional qids; the returned map is keyed by the original
+ * input string while each value carries the canonical stable `qid`.
  */
 export function getQuestionsByQids(qids: string[]): Map<string, ResolvedQuestion> {
   const out = new Map<string, ResolvedQuestion>();
-  if (qids.length === 0) return out;
+  if (qids.length === 0 || !activeDb) return out;
 
-  const seen = new Set<string>();
-  const groups = new Map<
-    string,
-    { chPk: number; topic: Topic; chapter: Chapter; items: { qid: string; qIndex: number }[] }
-  >();
-  for (const qid of qids) {
-    if (seen.has(qid)) continue;
-    seen.add(qid);
-    const parsed = parseQid(qid);
-    if (!parsed) continue;
-    const topic = getTopic(parsed.topicId);
-    const chapter = topic?.chapters.find(c => c.id === parsed.chapterId);
-    if (!topic || !chapter) continue;
-    const chKey = `${parsed.topicId}|${parsed.chapterId}`;
-    const chPk = bankChapterPkMap.get(chKey);
-    if (chPk === undefined || !activeDb) {
-      const question = chapter.questions[parsed.qIndex];
-      if (question) {
-        out.set(qid, { qid, question, topic, chapter, qIndex: parsed.qIndex });
-      }
-      continue;
+  const inputToStable = new Map<string, string>();
+  const uniqueStable: string[] = [];
+  const seenStable = new Set<string>();
+  for (const raw of qids) {
+    if (typeof raw !== 'string' || inputToStable.has(raw)) continue;
+    const stableId = resolveBankQidInput(raw);
+    if (!stableId) continue;
+    inputToStable.set(raw, stableId);
+    if (!seenStable.has(stableId)) {
+      seenStable.add(stableId);
+      uniqueStable.push(stableId);
     }
-    let group = groups.get(chKey);
-    if (!group) {
-      group = { chPk, topic, chapter, items: [] };
-      groups.set(chKey, group);
-    }
-    group.items.push({ qid, qIndex: parsed.qIndex });
   }
+  if (uniqueStable.length === 0) return out;
 
-  for (const group of groups.values()) {
-    const cached = getLru(bankChapterCache, group.chPk);
-    if (cached) {
-      for (const item of group.items) {
-        const question = cached[item.qIndex];
-        if (question) {
-          out.set(item.qid, {
-            qid: item.qid,
-            question,
-            topic: group.topic,
-            chapter: group.chapter,
-            qIndex: item.qIndex,
-          });
-        }
-      }
-      continue;
-    }
-
-    const indices = Array.from(new Set(group.items.map(i => i.qIndex)));
-    const placeholders = indices.map(() => '?').join(',');
-    const rows = requireDb().getAllSync<RawQuestionRow & { q_idx: number }>(
-      `SELECT q_idx, q, options_json, answer, explain, passage, passage_group FROM bank_questions WHERE chapter_pk = ? AND q_idx IN (${placeholders})`,
-      [group.chPk, ...indices]
+  const byStable = new Map<string, ResolvedQuestion>();
+  const db = activeDb;
+  for (let start = 0; start < uniqueStable.length; start += QID_CHUNK) {
+    const chunk = uniqueStable.slice(start, start + QID_CHUNK);
+    const placeholders = chunk.map(() => '?').join(',');
+    const rows = db.getAllSync<ResolvedBankRow>(
+      `SELECT q.qid AS qid, q.q_idx, c.topic_id, c.id AS chapter_id,
+              q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+       FROM bank_questions q
+       JOIN bank_chapters c ON c.rowid = q.chapter_pk
+       WHERE q.qid IN (${placeholders})`,
+      chunk
     );
-    const byIndex = new Map<number, Question>();
-    for (const row of rows) byIndex.set(row.q_idx, rowToQuestion(row));
-    for (const item of group.items) {
-      const question = byIndex.get(item.qIndex);
-      if (question) {
-        out.set(item.qid, {
-          qid: item.qid,
-          question,
-          topic: group.topic,
-          chapter: group.chapter,
-          qIndex: item.qIndex,
-        });
-      }
+    for (const row of rows) {
+      const topic = getTopic(row.topic_id);
+      const chapter = topic?.chapters.find(c => c.id === row.chapter_id);
+      if (!topic || !chapter) continue;
+      byStable.set(row.qid, {
+        qid: row.qid,
+        question: rowToQuestion(row),
+        topic,
+        chapter,
+        qIndex: row.q_idx,
+      });
     }
   }
 
+  for (const [raw, stableId] of inputToStable) {
+    const resolved = byStable.get(stableId);
+    if (resolved) out.set(raw, resolved);
+  }
   return out;
+}
+
+function cacheBounded<K, V>(map: Map<K, V>, key: K, value: V, limit = MAX_QID_CACHE): void {
+  if (map.has(key)) map.delete(key);
+  map.set(key, value);
+  while (map.size > limit) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
+
+/** Look up the legacy positional qid alias table (null when unmapped). */
+export function lookupLegacyAlias(legacyQid: string): LegacyAlias | null {
+  if (typeof legacyQid !== 'string' || !legacyQid) return null;
+  const cached = legacyAliasCache.get(legacyQid);
+  if (cached !== undefined) return cached;
+  if (!activeDb) return null;
+  const row = activeDb.getFirstSync<{ legacy_qid: string; stable_id: string; kind: string }>(
+    'SELECT legacy_qid, stable_id, kind FROM legacy_qid_aliases WHERE legacy_qid = ? LIMIT 1',
+    [legacyQid]
+  );
+  const alias: LegacyAlias | null = row
+    ? {
+        legacyQid: row.legacy_qid,
+        stableId: row.stable_id,
+        kind: row.kind === 'oneliner' ? 'oneliner' : 'bank',
+      }
+    : null;
+  cacheBounded(legacyAliasCache, legacyQid, alias);
+  return alias;
+}
+
+/** True when a stable bank question id exists in the content database. */
+export function bankQidExists(qid: string): boolean {
+  if (typeof qid !== 'string' || !qid) return false;
+  const cached = bankQidExistsCache.get(qid);
+  if (cached !== undefined) return cached;
+  if (!activeDb) return false;
+  const row = activeDb.getFirstSync<{ ok: number }>(
+    'SELECT 1 AS ok FROM bank_questions WHERE qid = ? LIMIT 1',
+    [qid]
+  );
+  const exists = !!row;
+  cacheBounded(bankQidExistsCache, qid, exists);
+  return exists;
+}
+
+/** True when a stable bank id exists now or was released earlier (retired content). */
+export function bankStableIdKnown(qid: string): boolean {
+  if (typeof qid !== 'string' || !qid) return false;
+  const cached = bankStableKnownCache.get(qid);
+  if (cached !== undefined) return cached;
+  let known = bankQidExists(qid);
+  if (!known && activeDb) {
+    const row = activeDb.getFirstSync<{ ok: number }>(
+      'SELECT 1 AS ok FROM legacy_qid_aliases WHERE stable_id = ? LIMIT 1',
+      [qid]
+    );
+    known = !!row;
+  }
+  cacheBounded(bankStableKnownCache, qid, known);
+  return known;
+}
+
+/** True when a stable one-liner id exists in the content database. */
+export function onelinerQidExists(qid: string): boolean {
+  if (typeof qid !== 'string' || !qid) return false;
+  const cached = onelinerQidExistsCache.get(qid);
+  if (cached !== undefined) return cached;
+  if (!activeDb) return false;
+  const row = activeDb.getFirstSync<{ ok: number }>(
+    'SELECT 1 AS ok FROM oneliner_items WHERE qid = ? LIMIT 1',
+    [qid]
+  );
+  const exists = !!row;
+  cacheBounded(onelinerQidExistsCache, qid, exists);
+  return exists;
+}
+
+/** `topicId|chapterId` for a stable or legacy bank qid, or null. */
+export function getBankChapterKeyForQid(raw: string): string | null {
+  if (typeof raw !== 'string' || !raw) return null;
+  const cached = bankQidChapterKeyCache.get(raw);
+  if (cached !== undefined) return cached;
+  const stableId = resolveBankQidInput(raw);
+  if (!stableId || !activeDb) return null;
+  const row = activeDb.getFirstSync<{ topic_id: string; chapter_id: string }>(
+    `SELECT c.topic_id AS topic_id, c.id AS chapter_id
+     FROM bank_questions q
+     JOIN bank_chapters c ON c.rowid = q.chapter_pk
+     WHERE q.qid = ?
+     LIMIT 1`,
+    [stableId]
+  );
+  const key = row ? `${row.topic_id}|${row.chapter_id}` : null;
+  cacheBounded(bankQidChapterKeyCache, raw, key);
+  return key;
+}
+
+/** Ordered `{qid, passageGroup}` rows for a bank chapter, for practice-set keys. */
+export function getBankChapterSetSource(
+  topicId: string,
+  chapterId: string
+): BankChapterSetSourceItem[] | null {
+  const chPk = bankChapterPkMap.get(`${topicId}|${chapterId}`);
+  if (chPk === undefined || !activeDb) return null;
+  const cached = getLru(bankChapterSetSourceCache, chPk);
+  if (cached) return cached;
+  const rows = activeDb.getAllSync<{ qid: string | null; passage_group: string | null }>(
+    'SELECT qid, passage_group FROM bank_questions WHERE chapter_pk = ? ORDER BY q_idx',
+    [chPk]
+  );
+  const items = rows.map(r => ({ qid: r.qid ?? '', passageGroup: r.passage_group }));
+  setLru(bankChapterSetSourceCache, chPk, items, MAX_BANK_CH_CACHE);
+  return items;
 }
 
 export interface QuestionEntry {
@@ -767,7 +885,7 @@ export function pickBankEntriesAtOffsets(offsets: number[], excludeEnglish = fal
   const uniqueIds = Array.from(new Set(targetIds));
   const placeholders = uniqueIds.map(() => '?').join(',');
   const rows = db.getAllSync<BankJoinedRow & { id: number }>(
-    `SELECT q.id, c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+    `SELECT q.id, q.qid, c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
      FROM bank_questions q
      JOIN bank_chapters c ON c.rowid = q.chapter_pk
      WHERE q.id IN (${placeholders})`,
@@ -775,9 +893,10 @@ export function pickBankEntriesAtOffsets(offsets: number[], excludeEnglish = fal
   );
   const byId = new Map<number, QuestionEntry>();
   for (const r of rows) {
+    const question = rowToQuestion(r);
     byId.set(r.id, {
-      qid: makeQid(r.topic_id, r.chapter_id, r.q_idx),
-      question: rowToQuestion(r),
+      qid: r.qid ?? question.qid ?? '',
+      question,
     });
   }
   const out: QuestionEntry[] = [];
@@ -826,7 +945,7 @@ export function pickMockPoolQuestions(
   const placeholders = uniqueIds.map(() => '?').join(',');
   const selectSql =
     table === 'bank_questions'
-      ? `SELECT q.id, c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+      ? `SELECT q.id, q.qid, c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
          FROM bank_questions q
          JOIN bank_chapters c ON c.rowid = q.chapter_pk
          WHERE q.id IN (${placeholders})`
@@ -837,8 +956,8 @@ export function pickMockPoolQuestions(
   const byId = new Map<number, Question>();
   for (const r of rows) {
     const q = rowToQuestion(r);
-    if (table === 'bank_questions' && r.topic_id && r.chapter_id && typeof r.q_idx === 'number') {
-      q.qid = makeQid(r.topic_id, r.chapter_id, r.q_idx);
+    if (table === 'bank_questions' && r.qid) {
+      q.qid = r.qid;
     }
     byId.set(r.id, q);
   }
@@ -896,13 +1015,13 @@ export function searchBankQuestions(
     try {
       const rows = requireDb().getAllSync<BankJoinedRow>(
         excludeEnglish
-          ? `SELECT c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+          ? `SELECT q.qid, c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
              FROM bank_q_fts
              JOIN bank_questions q ON q.id = bank_q_fts.rowid
              JOIN bank_chapters c ON c.rowid = q.chapter_pk
              WHERE bank_q_fts MATCH ? AND c.topic_id != 'english'
              LIMIT ?`
-          : `SELECT c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+          : `SELECT q.qid, c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
              FROM bank_q_fts
              JOIN bank_questions q ON q.id = bank_q_fts.rowid
              JOIN bank_chapters c ON c.rowid = q.chapter_pk
@@ -912,7 +1031,7 @@ export function searchBankQuestions(
       );
       if (rows.length > 0) {
         return rows.map(r => ({
-          qid: makeQid(r.topic_id, r.chapter_id, r.q_idx),
+          qid: r.qid ?? '',
           question: rowToQuestion(r),
         }));
       }
@@ -923,12 +1042,12 @@ export function searchBankQuestions(
   const pattern = `%${clean}%`;
   const rows = requireDb().getAllSync<BankJoinedRow>(
     excludeEnglish
-      ? `SELECT c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+      ? `SELECT q.qid, c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
          FROM bank_questions q
          JOIN bank_chapters c ON c.rowid = q.chapter_pk
          WHERE c.topic_id != 'english' AND q.q LIKE ?
          LIMIT ?`
-      : `SELECT c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
+      : `SELECT q.qid, c.topic_id, c.id AS chapter_id, q.q_idx, q.q, q.options_json, q.answer, q.explain, q.passage, q.passage_group
          FROM bank_questions q
          JOIN bank_chapters c ON c.rowid = q.chapter_pk
          WHERE q.q LIKE ?
@@ -936,12 +1055,13 @@ export function searchBankQuestions(
     [pattern, limit]
   );
   return rows.map(r => ({
-    qid: makeQid(r.topic_id, r.chapter_id, r.q_idx),
+    qid: r.qid ?? '',
     question: rowToQuestion(r),
   }));
 }
 
 export interface OneLinerSearchHit {
+  qid: string;
   subjectId: string;
   chapterId: string;
   chapterTitle: string;
@@ -957,7 +1077,7 @@ export function searchOneLinerItems(query: string, limit = 25): OneLinerSearchHi
   if (match) {
     try {
       const rows = requireDb().getAllSync<OneLinerSearchHit>(
-        `SELECT c.subject_id AS subjectId, c.id AS chapterId, c.title AS chapterTitle, i.q, i.a, i.item_idx AS idx
+        `SELECT i.qid AS qid, c.subject_id AS subjectId, c.id AS chapterId, c.title AS chapterTitle, i.q, i.a, i.item_idx AS idx
          FROM oneliner_fts
          JOIN oneliner_items i ON i.id = oneliner_fts.rowid
          JOIN oneliner_chapters c ON c.pk = i.chapter_pk
@@ -972,7 +1092,7 @@ export function searchOneLinerItems(query: string, limit = 25): OneLinerSearchHi
   }
   const pattern = `%${clean}%`;
   return requireDb().getAllSync<OneLinerSearchHit>(
-    `SELECT c.subject_id AS subjectId, c.id AS chapterId, c.title AS chapterTitle, i.q, i.a, i.item_idx AS idx
+    `SELECT i.qid AS qid, c.subject_id AS subjectId, c.id AS chapterId, c.title AS chapterTitle, i.q, i.a, i.item_idx AS idx
      FROM oneliner_items i
      JOIN oneliner_chapters c ON c.pk = i.chapter_pk
      WHERE i.q LIKE ? OR i.a LIKE ?

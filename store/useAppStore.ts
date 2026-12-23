@@ -1,8 +1,12 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { mmkv } from '../lib/storage';
-import { Question, countBankQuestions, getAptitudeChapter, getChapter, getTopic, makeQid, pickBankEntriesAtOffsets } from '../lib/data';
-import { buildSets, calculateSessionCoins, CoinBreakdownItem, pickDailyIndices } from '../lib/mechanics';
+import { mmkv, syncStorage } from '../lib/storage';
+import { Question, countBankQuestions, getAptitudeChapter, getChapter, getTopic, pickBankEntriesAtOffsets } from '../lib/data';
+import { calculateSessionCoins, CoinBreakdownItem, pickDailyIndices } from '../lib/mechanics';
+import { buildChapterSetKeys, isNewSetKey } from '../lib/practiceSets';
+import { isLegacyBankQid, isStableBankQid, migratePersistedState } from '../lib/contentIds';
+import { getDbProgressResolver } from '../lib/progressResolver';
+import { isMigrationComplete, MOCK_DRAFT_KEY } from './progressMigration';
 import type { ExamSection } from '../lib/mock';
 import { shuffleQuizPayload } from '../lib/shuffle';
 import { getTodayISO, hashString, seededIndices } from '../lib/utils';
@@ -98,7 +102,7 @@ export interface ActiveQuiz {
   /** Bank qids for bookmarks/mistakes (null when a question is not from the bank). */
   qids: (string | null)[];
   answers: (number | null)[];
-  /** Completion key for practice sets (`ceK_{topic}_{chapter}_set{n}`). */
+  /** Completion key for practice sets (member-based `ceS2:` key). */
   setKey: string | null;
   timeLimitSec: number | null;
   startedAt: number;
@@ -141,6 +145,8 @@ interface AppState {
   caBookmarks: string[];
   mistakes: Record<string, MistakeEntry>;
   completedSets: Record<string, true>;
+  /** Unmatched legacy set keys kept after migration; never transferred to a different set. */
+  dormantCompletedSets: Record<string, true>;
   streak: number;
   lastStreakDate: string | null;
   coins: number;
@@ -222,7 +228,26 @@ interface AppState {
 
 const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 const MAX_SAVED_KEYS = 5_000;
-const MOCK_DRAFT_KEY = 'mock_draft_v1';
+/** Member-based practice-set keys can be far longer than legacy `ceK_` keys. */
+const MAX_SET_KEY_LENGTH = 400;
+
+/** Bank qid accepted from UI actions: stable, or legacy until migration completes. */
+function isTrackableBankQid(value: unknown): value is string {
+  return isStableBankQid(value) || isLegacyBankQid(value);
+}
+
+function isValidSetKeyForMode(key: string, strict: boolean): boolean {
+  if (typeof key !== 'string' || key.length === 0 || key.length > MAX_SET_KEY_LENGTH) return false;
+  if (strict) return isNewSetKey(key);
+  return true;
+}
+
+/** Dormant keys are unmatched legacy sets and are kept as-is after migration. */
+function isValidDormantSetKeyForMode(key: string, strict: boolean): boolean {
+  if (typeof key !== 'string' || key.length === 0 || key.length > MAX_SET_KEY_LENGTH) return false;
+  if (strict) return key.startsWith('ceK_') || isNewSetKey(key);
+  return true;
+}
 
 function readMockDraftFromStorage(): MockDraft | null {
   try {
@@ -254,12 +279,16 @@ function writeMockDraftToStorage(draft: MockDraft | null): void {
   }
 }
 
-function sanitizePersistedData(p: any, fallbackDarkMode: boolean) {
+function sanitizePersistedData(p: any, fallbackDarkMode: boolean, strict = false) {
   const bookmarkSet = new Set<string>();
   const bookmarks: string[] = [];
   if (Array.isArray(p.bookmarks)) {
     for (const b of p.bookmarks) {
-      if (typeof b === 'string' && b.length <= 160 && b.split('|').length === 3 && !bookmarkSet.has(b)) {
+      if (
+        typeof b === 'string' &&
+        (strict ? isStableBankQid(b) : isTrackableBankQid(b)) &&
+        !bookmarkSet.has(b)
+      ) {
         bookmarkSet.add(b);
         bookmarks.push(b);
         if (bookmarks.length >= MAX_SAVED_KEYS) break;
@@ -282,7 +311,13 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean) {
   if (p.mistakes && typeof p.mistakes === 'object' && !Array.isArray(p.mistakes)) {
     for (const [k, v] of Object.entries(p.mistakes as Record<string, any>)) {
       if (mistakeCount >= MAX_SAVED_KEYS) break;
-      if (k.length <= 160 && k.split('|').length === 3 && v && typeof v.count === 'number' && Number.isFinite(v.count) && v.count > 0) {
+      if (
+        (strict ? isStableBankQid(k) : isTrackableBankQid(k)) &&
+        v &&
+        typeof v.count === 'number' &&
+        Number.isFinite(v.count) &&
+        v.count > 0
+      ) {
         const lastWrong = typeof v.lastWrong === 'number' && Number.isFinite(v.lastWrong) && v.lastWrong >= 0 ? v.lastWrong : 0;
         const entry: MistakeEntry = { count: Math.min(1000, Math.floor(v.count)), lastWrong };
         if (typeof v.intervalDays === 'number' && Number.isFinite(v.intervalDays) && v.intervalDays > 0) {
@@ -304,9 +339,24 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean) {
   if (p.completedSets && typeof p.completedSets === 'object' && !Array.isArray(p.completedSets)) {
     for (const [k, v] of Object.entries(p.completedSets as Record<string, any>)) {
       if (completedCount >= MAX_SAVED_KEYS) break;
-      if (v && k.length > 0 && k.length <= 120) {
+      if (v && isValidSetKeyForMode(k, strict)) {
         completedSets[k] = true;
         completedCount++;
+      }
+    }
+  }
+  const dormantCompletedSets: Record<string, true> = {};
+  let dormantCount = 0;
+  if (
+    p.dormantCompletedSets &&
+    typeof p.dormantCompletedSets === 'object' &&
+    !Array.isArray(p.dormantCompletedSets)
+  ) {
+    for (const [k, v] of Object.entries(p.dormantCompletedSets as Record<string, any>)) {
+      if (dormantCount >= MAX_SAVED_KEYS) break;
+      if (v && isValidDormantSetKeyForMode(k, strict)) {
+        dormantCompletedSets[k] = true;
+        dormantCount++;
       }
     }
   }
@@ -323,6 +373,7 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean) {
     caBookmarks,
     mistakes,
     completedSets,
+    dormantCompletedSets,
     streak: Math.max(0, Math.min(100_000, rawStreak)),
     lastStreakDate: isValidISODate(p.lastStreakDate) ? p.lastStreakDate : null,
     coins: Math.max(-1_000_000, Math.min(100_000_000, rawCoins)),
@@ -403,6 +454,7 @@ export const useAppStore = create<AppState>()(
       caBookmarks: [],
       mistakes: {},
       completedSets: {},
+      dormantCompletedSets: {},
       streak: 0,
       lastStreakDate: null,
       coins: 0,
@@ -426,13 +478,21 @@ export const useAppStore = create<AppState>()(
       toggleShuffleOptions: () => set(s => ({ shuffleOptions: !s.shuffleOptions })),
 
       toggleBookmark: (qid) =>
-        set(s => ({
-          bookmarks: s.bookmarks.includes(qid)
-            ? s.bookmarks.filter(x => x !== qid)
-            : [...s.bookmarks, qid],
-        })),
+        set(s => {
+          if (!isTrackableBankQid(qid)) return s;
+          return {
+            bookmarks: s.bookmarks.includes(qid)
+              ? s.bookmarks.filter(x => x !== qid)
+              : [...s.bookmarks, qid],
+          };
+        }),
 
-      removeBookmark: (qid) => set(s => ({ bookmarks: s.bookmarks.filter(x => x !== qid) })),
+      removeBookmark: (qid) =>
+        set(s => {
+          if (!isTrackableBankQid(qid)) return s;
+          if (!s.bookmarks.includes(qid)) return s;
+          return { bookmarks: s.bookmarks.filter(x => x !== qid) };
+        }),
 
       toggleCaBookmark: (cardKey) =>
         set(s => ({
@@ -452,6 +512,7 @@ export const useAppStore = create<AppState>()(
 
       recordMistake: (qid) =>
         set(s => {
+          if (!isTrackableBankQid(qid)) return s;
           const now = Date.now();
           return {
             mistakes: {
@@ -474,7 +535,7 @@ export const useAppStore = create<AppState>()(
           const seen = new Set<string>();
           let next: Record<string, MistakeEntry> | null = null;
           for (const qid of qids) {
-            if (typeof qid !== 'string' || !qid.includes('|') || qid.length > 160 || seen.has(qid)) continue;
+            if (!isTrackableBankQid(qid) || seen.has(qid)) continue;
             seen.add(qid);
             if (!next) next = { ...s.mistakes };
             if (Object.keys(next).length >= MAX_SAVED_KEYS && !next[qid]) continue;
@@ -514,11 +575,11 @@ export const useAppStore = create<AppState>()(
       startQuiz: (topicId, chapterId, setIndex) => {
         const chapter = getChapter(topicId, chapterId);
         if (!chapter) return false;
-        const sets = buildSets(chapter.questions);
-        const indices = sets[setIndex];
-        if (!indices) return false;
-        const rawQuestions = indices.map(i => chapter.questions[i]);
-        const rawQids = indices.map(i => makeQid(topicId, chapterId, i));
+        const sets = buildChapterSetKeys(`${topicId}|${chapterId}`, chapter.questions);
+        const chapterSet = sets[setIndex];
+        if (!chapterSet) return false;
+        const rawQuestions = chapterSet.indices.map(i => chapter.questions[i]);
+        const rawQids = chapterSet.indices.map(i => chapter.questions[i].qid ?? null);
         const { shuffleQuestions, shuffleOptions } = get();
         const { questions, qids } = shuffleQuizPayload(rawQuestions, rawQids, {
           shuffleQuestions,
@@ -530,7 +591,7 @@ export const useAppStore = create<AppState>()(
           questions,
           qids,
           answers: Array(questions.length).fill(null),
-          setKey: `ceK_${topicId}_${chapterId}_set${setIndex}`,
+          setKey: chapterSet.key,
           timeLimitSec: null,
           startedAt: Date.now(),
         };
@@ -599,15 +660,15 @@ export const useAppStore = create<AppState>()(
 
       startMarathonQuiz: (topicId) => {
         let questions: Question[];
-        let qids: string[];
+        let qids: (string | null)[];
         let label = 'Marathon Mode';
         if (topicId) {
           const topic = getTopic(topicId);
           if (!topic) return false;
-          const entries: { question: Question; qid: string }[] = [];
+          const entries: { question: Question; qid: string | null }[] = [];
           for (const ch of topic.chapters) {
             for (let i = 0; i < ch.questions.length; i++) {
-              entries.push({ question: ch.questions[i], qid: makeQid(topic.id, ch.id, i) });
+              entries.push({ question: ch.questions[i], qid: ch.questions[i].qid ?? null });
             }
           }
           if (entries.length === 0) return false;
@@ -657,7 +718,7 @@ export const useAppStore = create<AppState>()(
           answers[index] = answer;
           const qid = quiz.qids[index];
           let mistakes = s.mistakes;
-          if (qid && answer !== quiz.questions[index].answer) {
+          if (qid && isTrackableBankQid(qid) && answer !== quiz.questions[index].answer) {
             const prev = mistakes[qid];
             const now = Date.now();
             mistakes = {
@@ -796,6 +857,7 @@ export const useAppStore = create<AppState>()(
           caBookmarks: [],
           mistakes: {},
           completedSets: {},
+          dormantCompletedSets: {},
           streak: 0,
           lastStreakDate: null,
           coins: 0,
@@ -991,6 +1053,7 @@ export const useAppStore = create<AppState>()(
               caBookmarks: s.caBookmarks,
               mistakes: s.mistakes,
               completedSets: s.completedSets,
+              dormantCompletedSets: s.dormantCompletedSets,
               streak: s.streak,
               lastStreakDate: s.lastStreakDate,
               coins: s.coins,
@@ -1036,6 +1099,7 @@ export const useAppStore = create<AppState>()(
             'caBookmarks',
             'mistakes',
             'completedSets',
+            'dormantCompletedSets',
             'streak',
             'coins',
             'chapterStats',
@@ -1052,11 +1116,24 @@ export const useAppStore = create<AppState>()(
           if (!knownKeys.some(k => k in payload)) {
             return { ok: false, error: 'No recognizable progress fields were found in this JSON.' };
           }
-          const clean = sanitizePersistedData(payload, get().darkMode);
+          // Resolve legacy qids/set keys through the content DB before strict validation.
+          const migrated = migratePersistedState(payload, getDbProgressResolver());
+          if (!migrated.ok) {
+            return {
+              ok: false,
+              error: `Backup progress could not be matched to the current content: ${migrated.errors
+                .slice(0, 3)
+                .join('; ')}`,
+            };
+          }
+          const clean = sanitizePersistedData(migrated.value, get().darkMode, true);
           set({ ...clean, activeQuiz: null });
+          const dormant = Object.keys(clean.dormantCompletedSets).length;
           return {
             ok: true,
-            summary: `Restored ${clean.coins} coins, ${clean.streak}-day streak, ${clean.bookmarks.length} bookmarks, ${Object.keys(clean.mistakes).length} mistakes, and ${Object.keys(clean.completedSets).length} completed sets.`,
+            summary: `Restored ${clean.coins} coins, ${clean.streak}-day streak, ${clean.bookmarks.length} bookmarks, ${Object.keys(clean.mistakes).length} mistakes, and ${Object.keys(clean.completedSets).length} completed sets${
+              dormant > 0 ? ` (${dormant} unmatched old set keys preserved)` : ''
+            }.`,
           };
         } catch {
           return { ok: false, error: 'Invalid JSON. Paste the full backup text exactly as exported.' };
@@ -1081,6 +1158,7 @@ export const useAppStore = create<AppState>()(
         caBookmarks: s.caBookmarks,
         mistakes: s.mistakes,
         completedSets: s.completedSets,
+        dormantCompletedSets: s.dormantCompletedSets,
         streak: s.streak,
         lastStreakDate: s.lastStreakDate,
         coins: s.coins,
@@ -1100,7 +1178,7 @@ export const useAppStore = create<AppState>()(
         const p: any = persisted && typeof persisted === 'object' ? persisted : {};
         return {
           ...current,
-          ...sanitizePersistedData(p, current.darkMode),
+          ...sanitizePersistedData(p, current.darkMode, isMigrationComplete(syncStorage)),
           mockDraft: readMockDraftFromStorage(),
           activeQuiz: null,
         };
@@ -1108,8 +1186,3 @@ export const useAppStore = create<AppState>()(
     }
   )
 );
-
-/** Convenience selector: whether a practice set was already completed. */
-export function setKeyFor(topicId: string, chapterId: string, setIndex: number): string {
-  return `ceK_${topicId}_${chapterId}_set${setIndex}`;
-}

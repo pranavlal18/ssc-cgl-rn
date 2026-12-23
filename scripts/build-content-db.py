@@ -5,6 +5,7 @@ Builds assets/data/sscmock.db from the four large offline JSON banks
 does not compile 51+ MB of JSON into the JS bytecode bundle.
 """
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -13,11 +14,85 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "assets", "data")
 OUT_DB = os.path.join(DATA_DIR, "sscmock.db")
 TMP_DB = OUT_DB + ".tmp"
+MANIFEST_PATH = os.path.join(DATA_DIR, "sscmock.manifest.json")
+BASELINE_PATH = os.path.join(ROOT, "scripts", "released-content", "v2_baseline.json")
+SCHEMA_VERSION = "3"
+CONTENT_RELEASE = "2026.12.1"
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def validate_and_manifest(db_path):
+    con = sqlite3.connect(db_path)
+    try:
+        quick = con.execute("PRAGMA quick_check").fetchone()[0]
+        if quick != "ok":
+            raise SystemExit(f"quick_check failed: {quick}")
+        fk = con.execute("PRAGMA foreign_key_check").fetchall()
+        if fk:
+            raise SystemExit(f"foreign_key_check failed: {fk[:3]}")
+        con.execute("INSERT INTO bank_q_fts(bank_q_fts) VALUES('integrity-check')")
+        con.execute("INSERT INTO oneliner_fts(oneliner_fts) VALUES('integrity-check')")
+        meta = dict(con.execute("SELECT key, value FROM meta").fetchall())
+        if meta.get("schema_version") != SCHEMA_VERSION or meta.get("db_version") != SCHEMA_VERSION:
+            raise SystemExit(f"schema version mismatch: {meta}")
+        if meta.get("content_release") != CONTENT_RELEASE:
+            raise SystemExit(f"content release mismatch: {meta}")
+        table_rows = con.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' "
+            "AND name NOT IN ('bank_q_fts','bank_q_fts_config','bank_q_fts_data','bank_q_fts_docsize','bank_q_fts_idx',"
+            "'oneliner_fts','oneliner_fts_config','oneliner_fts_data','oneliner_fts_docsize','oneliner_fts_idx') "
+            "ORDER BY name"
+        ).fetchall()
+        tables = [r[0] for r in table_rows]
+        counts = {t: con.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0] for t in tables}
+        if counts.get("bank_questions") != 38863 or counts.get("oneliner_items") != 38513:
+            raise SystemExit(f"unexpected core counts: {counts}")
+        if counts.get("legacy_qid_aliases") != 38863 + 38513:
+            raise SystemExit(f"unexpected alias count: {counts.get('legacy_qid_aliases')}")
+        first_bank = con.execute(
+            """SELECT q.qid, c.topic_id || '|' || c.id
+               FROM bank_questions q JOIN bank_chapters c ON c.rowid = q.chapter_pk
+               ORDER BY q.id LIMIT 1"""
+        ).fetchone()
+        first_ol = con.execute("SELECT qid FROM oneliner_items ORDER BY id LIMIT 1").fetchone()
+        first_alias = con.execute(
+            "SELECT legacy_qid, stable_id FROM legacy_qid_aliases WHERE kind = 'bank' ORDER BY rowid LIMIT 1"
+        ).fetchone()
+        if not first_bank or not first_ol or not first_alias:
+            raise SystemExit("smoke rows missing")
+        digest = sha256_file(db_path)
+        return {
+            "schema": 1,
+            "schemaVersion": int(SCHEMA_VERSION),
+            "contentRelease": CONTENT_RELEASE,
+            "assetFile": "sscmock.db",
+            "installFileName": f"sscmock_v{SCHEMA_VERSION}_{digest[:12]}.db",
+            "bytes": os.path.getsize(db_path),
+            "sha256": digest,
+            "tables": tables,
+            "counts": counts,
+            "smoke": {
+                "bankQid": first_bank[0],
+                "bankChapterKey": first_bank[1],
+                "onelinerQid": first_ol[0],
+                "legacyAlias": first_alias[0],
+                "legacyAliasTarget": first_alias[1],
+            },
+        }
+    finally:
+        con.close()
 
 
 def norm_q(raw):
     if not isinstance(raw, list):
-        return ("", '["","","",""]', 0, "", None, None)
+        return ("", "", '["","","",""]', 0, "", None, None)
     q = raw[0] if len(raw) > 0 and isinstance(raw[0], str) else str(raw[0] if len(raw) > 0 and raw[0] is not None else "")
     opts_raw = raw[1] if len(raw) > 1 and isinstance(raw[1], list) else []
     opts = [str(opts_raw[i] if i < len(opts_raw) and opts_raw[i] is not None else "") for i in range(4)]
@@ -30,7 +105,19 @@ def norm_q(raw):
     pgroup = raw[5] if len(raw) > 5 else None
     if pgroup is not None and not isinstance(pgroup, str):
         pgroup = str(pgroup)
-    return (q, json.dumps(opts, ensure_ascii=False), ans, exp, passage, pgroup)
+    qid = raw[6] if len(raw) > 6 and isinstance(raw[6], str) else ""
+    return (qid, q, json.dumps(opts, ensure_ascii=False), ans, exp, passage, pgroup)
+
+
+def norm_ol_item(pair):
+    if not isinstance(pair, list) or len(pair) < 2:
+        raise SystemExit(f"Malformed one-liner item (expected [q, a, id]): {pair!r}")
+    q_text = str(pair[0])
+    a_text = str(pair[1])
+    qid = pair[2] if len(pair) > 2 and isinstance(pair[2], str) else ""
+    if not qid:
+        raise SystemExit(f"One-liner item has no stable id: {q_text[:60]!r}")
+    return q_text, a_text, qid
 
 
 def load_json(name):
@@ -79,6 +166,7 @@ def main():
 
         CREATE TABLE bank_questions (
             id INTEGER PRIMARY KEY,
+            qid TEXT NOT NULL UNIQUE,
             chapter_pk INTEGER NOT NULL,
             q_idx INTEGER NOT NULL,
             q TEXT NOT NULL,
@@ -164,11 +252,20 @@ def main():
 
         CREATE TABLE oneliner_items (
             id INTEGER PRIMARY KEY,
+            qid TEXT NOT NULL UNIQUE,
             chapter_pk INTEGER NOT NULL,
             item_idx INTEGER NOT NULL,
             q TEXT NOT NULL,
             a TEXT NOT NULL
         );
+
+        CREATE TABLE legacy_qid_aliases (
+            legacy_qid TEXT PRIMARY KEY,
+            stable_id TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            content_release TEXT NOT NULL
+        );
+        CREATE INDEX idx_legacy_alias_stable ON legacy_qid_aliases(stable_id);
 
         CREATE TABLE pyq_exams (
             idx INTEGER PRIMARY KEY,
@@ -219,10 +316,13 @@ def main():
 
     # 1. Bank
     bank = load_json("bank.json")
-    cur.execute("INSERT INTO meta(key, value) VALUES (?, ?)", ("db_version", "1"))
+    cur.execute("INSERT INTO meta(key, value) VALUES (?, ?)", ("db_version", SCHEMA_VERSION))
+    cur.execute("INSERT INTO meta(key, value) VALUES (?, ?)", ("schema_version", SCHEMA_VERSION))
+    cur.execute("INSERT INTO meta(key, value) VALUES (?, ?)", ("content_release", CONTENT_RELEASE))
     cur.execute("INSERT INTO meta(key, value) VALUES (?, ?)", ("bank_meta_json", json.dumps(bank.get("meta") or {})))
 
     bank_q_rows = []
+    bank_qids = set()
     bank_ch_pk = 0
     for t_idx, topic in enumerate(bank.get("topics") or []):
         t_key = topic.get("key") or topic.get("id") or f"topic_{t_idx}"
@@ -241,11 +341,16 @@ def main():
                 (bank_ch_pk, t_key, c_idx, ch_id, ch_name, len(raw_qs)),
             )
             for q_idx, raw_q in enumerate(raw_qs):
-                q, opts_json, ans, exp, passage, pgroup = norm_q(raw_q)
-                bank_q_rows.append((bank_ch_pk, q_idx, q, opts_json, ans, exp, passage, pgroup))
+                qid, q, opts_json, ans, exp, passage, pgroup = norm_q(raw_q)
+                if not qid:
+                    raise SystemExit(f"Bank question has no stable id: {t_key}|{ch_id}|{q_idx}")
+                if qid in bank_qids:
+                    raise SystemExit(f"Duplicate bank stable id: {qid}")
+                bank_qids.add(qid)
+                bank_q_rows.append((qid, bank_ch_pk, q_idx, q, opts_json, ans, exp, passage, pgroup))
 
     cur.executemany(
-        "INSERT INTO bank_questions(chapter_pk, q_idx, q, options_json, answer, explain, passage, passage_group) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO bank_questions(qid, chapter_pk, q_idx, q, options_json, answer, explain, passage, passage_group) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         bank_q_rows,
     )
 
@@ -291,7 +396,7 @@ def main():
                         ),
                     )
                     for q_idx, raw_q in enumerate(st_qs):
-                        q, opts_json, ans, exp, passage, pgroup = norm_q(raw_q)
+                        _qid, q, opts_json, ans, exp, passage, pgroup = norm_q(raw_q)
                         apt_q_rows.append((set_pk_seq, sub_id, q_idx, q, opts_json, ans, exp, passage, pgroup))
 
                 for lv_idx, lv in enumerate(tp.get("levels") or []):
@@ -317,7 +422,7 @@ def main():
                             ),
                         )
                         for q_idx, raw_q in enumerate(st_qs):
-                            q, opts_json, ans, exp, passage, pgroup = norm_q(raw_q)
+                            _qid, q, opts_json, ans, exp, passage, pgroup = norm_q(raw_q)
                             apt_q_rows.append((set_pk_seq, sub_id, q_idx, q, opts_json, ans, exp, passage, pgroup))
 
                 ch_total += tp_total
@@ -340,6 +445,7 @@ def main():
     # 3. One-liners
     ol = load_json("oneliners.json")
     ol_items = []
+    ol_qids = set()
     ol_ch_pk = 0
     for s_idx, sub in enumerate(ol.get("subjects") or []):
         sub_id = sub.get("id")
@@ -356,14 +462,33 @@ def main():
                 (ol_ch_pk, sub_id, c_idx, ch.get("id"), ch.get("title") or "", len(items)),
             )
             for item_idx, pair in enumerate(items):
-                q_text = str(pair[0]) if isinstance(pair, list) and len(pair) > 0 else ""
-                a_text = str(pair[1]) if isinstance(pair, list) and len(pair) > 1 else ""
-                ol_items.append((ol_ch_pk, item_idx, q_text, a_text))
+                q_text, a_text, qid = norm_ol_item(pair)
+                if qid in ol_qids:
+                    raise SystemExit(f"Duplicate one-liner stable id: {qid}")
+                ol_qids.add(qid)
+                ol_items.append((qid, ol_ch_pk, item_idx, q_text, a_text))
 
     cur.executemany(
-        "INSERT INTO oneliner_items(chapter_pk, item_idx, q, a) VALUES (?, ?, ?, ?)",
+        "INSERT INTO oneliner_items(qid, chapter_pk, item_idx, q, a) VALUES (?, ?, ?, ?, ?)",
         ol_items,
     )
+
+    # Legacy aliases are frozen from the exact shipped v2 database rows.
+    if not os.path.isfile(BASELINE_PATH):
+        raise SystemExit(f"Missing released-content baseline: {BASELINE_PATH}")
+    with open(BASELINE_PATH, "r", encoding="utf-8") as f:
+        baseline = json.load(f)
+    alias_rows = []
+    for kind, key in (("bank", "bank"), ("oneliner", "oneliner")):
+        for legacy_qid, stable_id, _hash in baseline.get(key) or []:
+            alias_rows.append((legacy_qid, stable_id, kind, baseline.get("contentRelease") or CONTENT_RELEASE))
+    cur.executemany(
+        "INSERT INTO legacy_qid_aliases(legacy_qid, stable_id, kind, content_release) VALUES (?, ?, ?, ?)",
+        alias_rows,
+    )
+    cur.execute("INSERT INTO meta(key, value) VALUES (?, ?)", ("content_baseline_sha256", baseline["artifact"]["sha256"]))
+    cur.execute("INSERT INTO meta(key, value) VALUES (?, ?)", ("bank_question_count", str(len(bank_q_rows))))
+    cur.execute("INSERT INTO meta(key, value) VALUES (?, ?)", ("oneliner_count", str(len(ol_items))))
 
     # 4. PYQ
     pyq = load_json("pyq.json")
@@ -399,7 +524,7 @@ def main():
             (set_idx, st.get("file") or "", len(qs)),
         )
         for q_idx, raw_q in enumerate(qs):
-            q, opts_json, ans, exp, passage, pgroup = norm_q(raw_q)
+            _qid, q, opts_json, ans, exp, passage, pgroup = norm_q(raw_q)
             pyq_q_rows.append((set_idx, q_idx, q, opts_json, ans, exp, passage, pgroup))
 
     cur.executemany(
@@ -429,9 +554,11 @@ def main():
     cur.executescript(
         """
         CREATE INDEX idx_bank_q_ch ON bank_questions(chapter_pk, q_idx);
+        CREATE INDEX idx_bank_q_qid ON bank_questions(qid);
         CREATE INDEX idx_apt_q_set ON aptitude_questions(set_pk, q_idx);
         CREATE INDEX idx_apt_q_sub ON aptitude_questions(subject_id);
         CREATE INDEX idx_ol_item_ch ON oneliner_items(chapter_pk, item_idx);
+        CREATE INDEX idx_ol_item_qid ON oneliner_items(qid);
         CREATE INDEX idx_pyq_q_set ON pyq_questions(set_idx, q_idx);
         ANALYZE;
         VACUUM;
@@ -446,10 +573,17 @@ def main():
     os.replace(TMP_DB, OUT_DB)
 
     size_mb = os.path.getsize(OUT_DB) / (1024 * 1024)
+    manifest = validate_and_manifest(OUT_DB)
+    tmp_manifest = MANIFEST_PATH + ".tmp"
+    with open(tmp_manifest, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    os.replace(tmp_manifest, MANIFEST_PATH)
     print(
         f"Built {OUT_DB} ({size_mb:.2f} MB): "
         f"bank_q={len(bank_q_rows)}, apt_q={len(apt_q_rows)}, "
-        f"oneliner_items={len(ol_items)}, pyq_q={len(pyq_q_rows)}"
+        f"oneliner_items={len(ol_items)}, pyq_q={len(pyq_q_rows)}; "
+        f"sha256={manifest['sha256']}"
     )
 
 

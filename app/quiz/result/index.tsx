@@ -83,7 +83,10 @@ export default function QuizResultScreen() {
     try {
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed)
-        ? parsed.filter((x): x is string => typeof x === 'string' && x.split('|').length === 3)
+        ? parsed.filter(
+            (x): x is string =>
+              typeof x === 'string' && (/^bq_\d{6}$/.test(x) || x.split('|').length === 3)
+          )
         : [];
     } catch {
       return [];

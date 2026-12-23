@@ -1,56 +1,16 @@
 import { Question } from './data';
 import { hashString, seededIndices } from './utils';
+import { groupSetIndices, LAST_SET_SIZE, NORMAL_SET_SIZE, PASSAGE_GROUP_THRESHOLD } from './practiceSets';
 
-export const NORMAL_SET_SIZE = 10;
-export const LAST_SET_SIZE = 20;
-export const PASSAGE_GROUP_THRESHOLD = 0.8;
+export { NORMAL_SET_SIZE, LAST_SET_SIZE, PASSAGE_GROUP_THRESHOLD };
 
 /**
- * Split a chapter's questions into sets (matches the original `buildSets`):
- * - 0 questions -> []
- * - at most 20 questions -> one set
- * - otherwise 10 per set, with the remaining (<= 20) questions as the last set
- * - exception (only for chapters with more than 20 questions): when at least
- *   80% of questions carry a passageGroup, every passage group becomes its own
- *   set in order of first appearance (solo questions become single-question sets).
+ * Split a chapter's questions into sets. Delegates to the single grouping
+ * implementation in `practiceSets` so displayed set counts always match the
+ * member-based set keys used for completion.
  */
 export function buildSets(questions: Question[]): number[][] {
-  const total = questions.length;
-  if (total === 0) return [];
-  if (total <= LAST_SET_SIZE) {
-    return [Array.from({ length: total }, (_, i) => i)];
-  }
-
-  const grouped = questions.filter(q => q.passageGroup != null && q.passageGroup !== '').length;
-  if (grouped * 5 >= total * 4) {
-    const order: string[] = [];
-    const groups = new Map<string, number[]>();
-    questions.forEach((q, i) => {
-      const key = q.passageGroup ? String(q.passageGroup) : `__solo_${i}`;
-      let arr = groups.get(key);
-      if (!arr) {
-        arr = [];
-        groups.set(key, arr);
-        order.push(key);
-      }
-      arr.push(i);
-    });
-    return order.map(k => groups.get(k)!);
-  }
-
-  const sets: number[][] = [];
-  let start = 0;
-  while (start < total) {
-    const remaining = total - start;
-    if (remaining <= LAST_SET_SIZE && sets.length > 0) {
-      sets.push(Array.from({ length: remaining }, (_, k) => start + k));
-      break;
-    }
-    const take = Math.min(NORMAL_SET_SIZE, remaining);
-    sets.push(Array.from({ length: take }, (_, k) => start + k));
-    start += take;
-  }
-  return sets;
+  return groupSetIndices(questions);
 }
 
 export function getChapterSetCount(questions: Question[]): number {

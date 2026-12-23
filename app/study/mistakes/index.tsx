@@ -14,7 +14,10 @@ import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { getQuestionsByQids, type ResolvedQuestion } from '../../../lib/data';
 
 interface MistakeRow {
+  /** Canonical stable bank qid, used for retests. */
   qid: string;
+  /** Key currently stored in the mistakes map (canonical after migration). */
+  storedQid: string;
   count: number;
   lastWrong: number;
   due: boolean;
@@ -48,7 +51,8 @@ export default function MistakesScreen() {
       if (!resolved) continue;
       const { question, topic, chapter } = resolved;
       out.push({
-        qid,
+        qid: resolved.qid,
+        storedQid: qid,
         count: entry.count,
         lastWrong: entry.lastWrong,
         due: isMistakeDue(entry, nowMs),
@@ -100,7 +104,7 @@ export default function MistakesScreen() {
     const resolved: { qid: string; res: ResolvedQuestion }[] = [];
     for (const qid of unique) {
       const res = resolvedMap.get(qid);
-      if (res) resolved.push({ qid, res });
+      if (res) resolved.push({ qid: res.qid, res });
     }
     if (resolved.length === 0) return;
     useAppStore.getState().startCustomQuiz({
@@ -135,7 +139,7 @@ export default function MistakesScreen() {
   const selectAllShown = () => {
     setSelectedIds(prev => {
       const next = { ...prev };
-      for (const r of filtered) next[r.qid] = true;
+      for (const r of filtered) next[r.storedQid] = true;
       return next;
     });
   };
@@ -146,7 +150,7 @@ export default function MistakesScreen() {
       'It will be removed from your mistakes list. If you get it wrong again later, it will come back automatically.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Remove', style: 'destructive', onPress: () => removeMistake(item.qid) },
+        { text: 'Remove', style: 'destructive', onPress: () => removeMistake(item.storedQid) },
       ]
     );
   };
@@ -173,7 +177,7 @@ export default function MistakesScreen() {
 
   const handleLongPress = (item: MistakeRow) => {
     if (selecting) {
-      toggleSelected(item.qid);
+      toggleSelected(item.storedQid);
       return;
     }
     Alert.alert(
@@ -181,7 +185,7 @@ export default function MistakesScreen() {
       'Remove it from mistakes if you no longer need to revise it. It comes back automatically if you get it wrong again.',
       [
         { text: 'Keep', style: 'cancel' },
-        { text: 'Select more', onPress: () => enterSelection(item.qid) },
+        { text: 'Select more', onPress: () => enterSelection(item.storedQid) },
         {
           text: 'Remove',
           style: 'destructive',
@@ -305,14 +309,14 @@ export default function MistakesScreen() {
 
       <FlatList
         data={filtered}
-        keyExtractor={item => item.qid}
+        keyExtractor={item => item.storedQid}
         contentContainerStyle={[styles.listContent, selecting && styles.listContentSelecting]}
         renderItem={({ item }) => {
-          const isSelected = selecting && !!selectedIds[item.qid];
+          const isSelected = selecting && !!selectedIds[item.storedQid];
           return (
             <TouchableOpacity
               style={[styles.mistakeCard, isSelected && styles.mistakeCardSelected]}
-              onPress={() => (selecting ? toggleSelected(item.qid) : startRetest([item.qid]))}
+              onPress={() => (selecting ? toggleSelected(item.storedQid) : startRetest([item.qid]))}
               onLongPress={() => handleLongPress(item)}
               delayLongPress={350}
               activeOpacity={0.8}

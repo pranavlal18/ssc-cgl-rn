@@ -2,6 +2,7 @@ import {
   countAptitudeChapter,
   getAptitudeChapter,
   getAptitudeSubject,
+  getBankChapterKeyForQid,
   getChapter,
   getChapterQuestionCount,
   getTopic,
@@ -161,12 +162,10 @@ export function aptitudeChapterKey(subjectId: string, chapterId: string): string
   return `apt:${subjectId}|${chapterId}`;
 }
 
-/** Chapter key for a bank qid (`topic|chapter|index`), or null if malformed. */
+/** Chapter key for a bank qid (stable `bq_…` or legacy `topic|chapter|index`). */
 export function chapterKeyForQid(qid: string): string | null {
-  if (typeof qid !== 'string') return null;
-  const parts = qid.split('|');
-  if (parts.length !== 3 || !parts[0] || !parts[1]) return null;
-  return `${parts[0]}|${parts[1]}`;
+  if (typeof qid !== 'string' || !qid) return null;
+  return getBankChapterKeyForQid(qid);
 }
 
 export function isValidChapterKey(key: string): boolean {

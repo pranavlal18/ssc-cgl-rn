@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "contentRelease": "2026.12.1",
+  "baselineSha256": "4a407b5e8779025f96df61bb2c1f253b25e3dcd4a342684189dfc44c514579ac",
+  "artifact": {
+    "name": "sscmock_v2_shipped.db",
+    "bytes": 66813952,
+    "sha256": "0e4c0a38279aa92b4c2450b701c5cc3a5d06326d7801a8a95f8b7dc7a94f158b",
+    "meta": {
+      "db_version": "1",
+      "bank_meta_json": "{\"generated\": \"2026-12-16T07:47:53.368Z\", \"source\": \"public content catalogue\", \"exam\": \"ssc_cgl\"}"
+    }
+  },
+  "counts": {
+    "bank": 38863,
+    "oneliner": 38513,
+    "unresolved": 0,
+    "ambiguous": 0
+  },
+  "bankJsonSha256": "f501799d90d9ceafb54daef350fe0eccb7bd77fc6986feebfb2a9271d1fe4680",
+  "onelinerJsonSha256": "52a32fc2604ee99ba4b60dcc5741d819aa889810a96fa145372014908137ce52"
+}

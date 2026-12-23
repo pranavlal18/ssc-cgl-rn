@@ -9,7 +9,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { getChapterQuestionCount, getTopic } from '../../../lib/data';
-import { buildSets, estimateSetCount } from '../../../lib/mechanics';
+import { estimateSetCount } from '../../../lib/mechanics';
+import { groupSetIndices } from '../../../lib/practiceSets';
 import { formatNumber, param } from '../../../lib/utils';
 
 export default function TopicDetailScreen() {
@@ -26,7 +27,7 @@ export default function TopicDetailScreen() {
       const count = getChapterQuestionCount(ch);
       return {
         chapter: ch,
-        setCount: topic.id === 'english' ? buildSets(ch.questions).length : estimateSetCount(count),
+        setCount: topic.id === 'english' ? groupSetIndices(ch.questions).length : estimateSetCount(count),
         questionCount: count,
       };
     });

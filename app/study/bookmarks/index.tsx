@@ -12,7 +12,10 @@ import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { getQuestionsByQids, type ResolvedQuestion } from '../../../lib/data';
 
 interface BookmarkRow {
+  /** Canonical stable bank qid. */
   qid: string;
+  /** Key currently stored in the bookmarks array (canonical after migration). */
+  storedQid: string;
   topicName: string;
   chapterName: string;
   questionText: string;
@@ -33,7 +36,8 @@ export default function BookmarksScreen() {
       const resolved = resolvedMap.get(qid);
       if (!resolved) continue;
       out.push({
-        qid,
+        qid: resolved.qid,
+        storedQid: qid,
         topicName: resolved.topic.name,
         chapterName: resolved.chapter.name,
         questionText: resolved.question.q,
@@ -50,7 +54,7 @@ export default function BookmarksScreen() {
     const resolved: { qid: string; res: ResolvedQuestion }[] = [];
     for (const qid of unique) {
       const res = resolvedMap.get(qid);
-      if (res) resolved.push({ qid, res });
+      if (res) resolved.push({ qid: res.qid, res });
     }
     if (resolved.length === 0) return;
     useAppStore.getState().startCustomQuiz({
@@ -85,7 +89,7 @@ export default function BookmarksScreen() {
 
       <FlatList
         data={rows}
-        keyExtractor={item => item.qid}
+        keyExtractor={item => item.storedQid}
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
           <View style={styles.card}>
@@ -104,7 +108,7 @@ export default function BookmarksScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.removeBtn}
-              onPress={() => removeBookmark(item.qid)}
+              onPress={() => removeBookmark(item.storedQid)}
               accessibilityLabel="Remove bookmark"
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >

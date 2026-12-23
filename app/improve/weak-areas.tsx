@@ -15,7 +15,6 @@ import {
   AptitudeSet,
   getAptitudeChapter,
   getChapter,
-  makeQid,
   Question,
 } from '../../lib/data';
 
@@ -51,7 +50,7 @@ function chapterQuestionSource(wc: WeakChapter): ChapterQuestionSource | null {
       length: questions.length,
       get: i => {
         const question = questions[i];
-        return question ? { question, qid: makeQid(wc.topicId, wc.chapterId, i) } : null;
+        return question ? { question, qid: question.qid ?? null } : null;
       },
     };
   }

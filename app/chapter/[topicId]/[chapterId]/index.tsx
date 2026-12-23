@@ -8,10 +8,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useAppStore, setKeyFor } from '@/store/useAppStore';
+import { useAppStore } from '@/store/useAppStore';
 import { AppTheme, useTheme, useThemedStyles } from '@/lib/theme';
 import { getChapter, getTopic } from '@/lib/data';
-import { buildSets } from '@/lib/mechanics';
+import { buildChapterSetKeys } from '@/lib/practiceSets';
 import { formatNumber, param } from '@/lib/utils';
 
 export default function ChapterDetailScreen() {
@@ -25,7 +25,10 @@ export default function ChapterDetailScreen() {
 
   const chapter = getChapter(topicId, chapterId);
   const topic = getTopic(topicId);
-  const sets = useMemo(() => (chapter ? buildSets(chapter.questions) : []), [chapter]);
+  const sets = useMemo(
+    () => (chapter ? buildChapterSetKeys(`${topicId}|${chapterId}`, chapter.questions) : []),
+    [chapter, topicId, chapterId]
+  );
 
   if (!chapter) {
     return (
@@ -55,7 +58,7 @@ export default function ChapterDetailScreen() {
       <Stack.Screen options={{ title: chapterName }} />
       <FlatList
         data={sets}
-        keyExtractor={(_, i) => String(i)}
+        keyExtractor={(item) => item.key}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <View style={styles.header}>
@@ -72,28 +75,29 @@ export default function ChapterDetailScreen() {
             </View>
           </View>
         }
-        renderItem={({ item, index }) => {
-          const done = !!completedSets[setKeyFor(topicId, chapterId, index)];
+        renderItem={({ item }) => {
+          const done = !!completedSets[item.key];
           const isPassageSet =
-            item.length > 0 && item.every(i => chapter.questions[i]?.passageGroup != null);
-          const hasPassage = item.some(i => !!chapter.questions[i]?.passage);
+            item.indices.length > 0 &&
+            item.indices.every(i => chapter.questions[i]?.passageGroup != null);
+          const hasPassage = item.indices.some(i => !!chapter.questions[i]?.passage);
           return (
             <TouchableOpacity
               style={styles.setCard}
-              onPress={() => openSet(index)}
+              onPress={() => openSet(item.index)}
               activeOpacity={0.8}
             >
               <View style={[styles.setNumber, done && styles.setNumberDone]}>
                 {done ? (
                   <Ionicons name="checkmark" size={20} color="#fff" />
                 ) : (
-                  <Text style={styles.setNumberText}>{index + 1}</Text>
+                  <Text style={styles.setNumberText}>{item.index + 1}</Text>
                 )}
               </View>
               <View style={styles.setInfo}>
-                <Text style={styles.setTitle}>Set {index + 1}</Text>
+                <Text style={styles.setTitle}>Set {item.index + 1}</Text>
                 <Text style={styles.setQuestions}>
-                  {item.length} Questions
+                  {item.indices.length} Questions
                   {hasPassage
                     ? isPassageSet
                       ? ' · Passage set'
