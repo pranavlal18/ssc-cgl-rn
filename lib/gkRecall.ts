@@ -1,0 +1,201 @@
+// Pure spaced-repetition logic for GK Recall (one-liner cards).
+//
+// No runtime imports so Node tests can execute this file directly. Persisted
+// card keys are stable one-liner ids (`ol_000001`) issued by the content
+// pipeline; they never depend on question text or position.
+
+export const GK_INTERVALS_DAYS = [0, 1, 3, 7, 14, 30, 60] as const;
+export const GK_MAX_BOX = GK_INTERVALS_DAYS.length - 1;
+
+const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
+const CARD_ID_RE = /^ol_\d{6}$/;
+const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const MAX_CARDS = 60_000;
+const MAX_NEW_SEEN_DAYS = 60;
+
+export type GkGrade = 'again' | 'hard' | 'good' | 'easy';
+
+export interface GkCardEntry {
+  /** SRS box: index into GK_INTERVALS_DAYS. 0 means "relearning". */
+  box: number;
+  /** Epoch ms when the card is next due. */
+  dueAt: number;
+  /** Total reviews. */
+  reps: number;
+  /** Times the card was forgotten after being learned. */
+  lapses: number;
+  lastSeenAt: number;
+}
+
+export interface GkRecallSettings {
+  /** New cards introduced per local day. */
+  dailyNewLimit: number;
+  /** Maximum cards in one recall session. */
+  sessionBatchSize: number;
+  /** Delay before an "Again" card is due again. */
+  againDelayMinutes: number;
+  /** Local-only opt-in daily reminder. */
+  reminderEnabled: boolean;
+  /** `HH:MM` in the device's local time. */
+  reminderTime: string;
+}
+
+export const DEFAULT_GK_SETTINGS: GkRecallSettings = {
+  dailyNewLimit: 10,
+  sessionBatchSize: 30,
+  againDelayMinutes: 10,
+  reminderEnabled: false,
+  reminderTime: '20:00',
+};
+
+export function isGkCardId(value: unknown): value is string {
+  return typeof value === 'string' && CARD_ID_RE.test(value);
+}
+
+export function isValidReminderTime(value: unknown): value is string {
+  return typeof value === 'string' && TIME_RE.test(value);
+}
+
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(value)));
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+export function sanitizeGkCards(raw: unknown): Record<string, GkCardEntry> {
+  const out: Record<string, GkCardEntry> = {};
+  if (!isPlainObject(raw)) return out;
+  let count = 0;
+  for (const [key, value] of Object.entries(raw)) {
+    if (count >= MAX_CARDS) break;
+    if (!isGkCardId(key) || !isPlainObject(value)) continue;
+    const dueAt = typeof value.dueAt === 'number' && Number.isFinite(value.dueAt) && value.dueAt > 0 ? value.dueAt : 0;
+    if (dueAt === 0) continue;
+    out[key] = {
+      box: clampInt(value.box, 0, GK_MAX_BOX, 0),
+      dueAt,
+      reps: clampInt(value.reps, 0, 100_000, 0),
+      lapses: clampInt(value.lapses, 0, 100_000, 0),
+      lastSeenAt:
+        typeof value.lastSeenAt === 'number' && Number.isFinite(value.lastSeenAt) && value.lastSeenAt > 0
+          ? value.lastSeenAt
+          : 0,
+    };
+    count++;
+  }
+  return out;
+}
+
+/** dateISO -> number of new cards introduced that day (kept for 60 days). */
+export function sanitizeGkNewSeen(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isPlainObject(raw)) return out;
+  const keys = Object.keys(raw)
+    .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k))
+    .sort()
+    .slice(-MAX_NEW_SEEN_DAYS);
+  for (const key of keys) {
+    out[key] = clampInt(raw[key], 0, 100, 0);
+  }
+  return out;
+}
+
+export function sanitizeGkSettings(raw: unknown): GkRecallSettings {
+  const p = isPlainObject(raw) ? raw : {};
+  return {
+    dailyNewLimit: clampInt(p.dailyNewLimit, 1, 50, DEFAULT_GK_SETTINGS.dailyNewLimit),
+    sessionBatchSize: clampInt(p.sessionBatchSize, 5, 100, DEFAULT_GK_SETTINGS.sessionBatchSize),
+    againDelayMinutes: clampInt(p.againDelayMinutes, 1, 120, DEFAULT_GK_SETTINGS.againDelayMinutes),
+    reminderEnabled: p.reminderEnabled === true,
+    reminderTime: isValidReminderTime(p.reminderTime)
+      ? p.reminderTime
+      : DEFAULT_GK_SETTINGS.reminderTime,
+  };
+}
+
+export function sanitizeGkCursor(raw: unknown): string | null {
+  return isGkCardId(raw) ? raw : null;
+}
+
+function baseEntry(entry: GkCardEntry | undefined): GkCardEntry {
+  return entry ?? { box: 0, dueAt: 0, reps: 0, lapses: 0, lastSeenAt: 0 };
+}
+
+/** Apply one grade. "Again" returns after the configured delay, not tomorrow. */
+export function gradeGkCard(
+  entry: GkCardEntry | undefined,
+  grade: GkGrade,
+  now: number,
+  againDelayMinutes = DEFAULT_GK_SETTINGS.againDelayMinutes
+): GkCardEntry {
+  const current = baseEntry(entry);
+  const reps = Math.min(100_000, current.reps + 1);
+  if (grade === 'again') {
+    return {
+      box: 0,
+      dueAt: now + Math.max(1, Math.floor(againDelayMinutes)) * MINUTE_MS,
+      reps,
+      lapses: Math.min(100_000, current.lapses + 1),
+      lastSeenAt: now,
+    };
+  }
+  const box =
+    grade === 'hard'
+      ? Math.max(1, current.box)
+      : grade === 'good'
+        ? Math.min(GK_MAX_BOX, Math.max(1, current.box + 1))
+        : Math.min(GK_MAX_BOX, Math.max(2, current.box + 2));
+  const intervalDays = Math.max(grade === 'hard' ? 0.5 : 1, GK_INTERVALS_DAYS[box] * (grade === 'hard' ? 0.5 : 1));
+  return {
+    box,
+    dueAt: now + Math.round(intervalDays * DAY_MS),
+    reps,
+    lapses: current.lapses,
+    lastSeenAt: now,
+  };
+}
+
+export function isGkCardDue(entry: GkCardEntry | undefined, now: number): boolean {
+  return !!entry && entry.dueAt > 0 && entry.dueAt <= now;
+}
+
+/** Due card ids, most overdue first. */
+export function dueGkQids(cards: Record<string, GkCardEntry>, now: number): string[] {
+  return Object.entries(cards)
+    .filter(([, entry]) => isGkCardDue(entry, now))
+    .sort((a, b) => a[1].dueAt - b[1].dueAt || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([qid]) => qid);
+}
+
+export function countGkDue(cards: Record<string, GkCardEntry>, now: number): number {
+  let n = 0;
+  for (const entry of Object.values(cards)) if (isGkCardDue(entry, now)) n++;
+  return n;
+}
+
+/** New cards still allowed today. */
+export function newGkRemaining(settings: GkRecallSettings, newSeenToday: number): number {
+  const seen = Number.isFinite(newSeenToday) ? Math.max(0, Math.floor(newSeenToday)) : 0;
+  return Math.max(0, Math.min(settings.dailyNewLimit - seen, settings.dailyNewLimit));
+}
+
+/** Epoch ms of the next `HH:MM` reminder in local time (today or tomorrow). */
+export function nextReminderAt(time: string, now: number): number | null {
+  if (!isValidReminderTime(time)) return null;
+  const [hh, mm] = time.split(':').map(Number);
+  const d = new Date(now);
+  const target = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm, 0, 0);
+  if (target.getTime() <= now) target.setDate(target.getDate() + 1);
+  return target.getTime();
+}
+
+export function formatReminderTime(time: string): string {
+  if (!isValidReminderTime(time)) return DEFAULT_GK_SETTINGS.reminderTime;
+  const [hh, mm] = time.split(':').map(Number);
+  const hour12 = hh % 12 === 0 ? 12 : hh % 12;
+  return `${hour12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`;
+}

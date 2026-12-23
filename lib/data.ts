@@ -1152,6 +1152,51 @@ export function getOnelinerChapter(subjectId: string, chapterId: string): Onelin
   return getOnelinerSubject(subjectId)?.chapters.find(c => c.id === chapterId);
 }
 
+export interface OnelinerCard {
+  qid: string;
+  q: string;
+  a: string;
+  subjectId: string;
+  chapterId: string;
+  chapterTitle: string;
+}
+
+/** Next one-liner cards after a stable-id cursor, in id order. */
+export function getOnelinerCardsAfter(cursor: string | null, limit: number): OnelinerCard[] {
+  if (limit <= 0) return [];
+  const after = typeof cursor === 'string' && cursor ? cursor : '';
+  return requireDb().getAllSync<OnelinerCard>(
+    `SELECT i.qid AS qid, i.q, i.a, c.subject_id AS subjectId, c.id AS chapterId, c.title AS chapterTitle
+     FROM oneliner_items i
+     JOIN oneliner_chapters c ON c.pk = i.chapter_pk
+     WHERE i.qid > ?
+     ORDER BY i.qid
+     LIMIT ?`,
+    [after, limit]
+  );
+}
+
+/** Resolve one-liner cards by stable id with chunked indexed lookups. */
+export function getOnelinerCardsByQids(qids: string[]): Map<string, OnelinerCard> {
+  const out = new Map<string, OnelinerCard>();
+  const unique = Array.from(new Set(qids.filter(q => typeof q === 'string' && q)));
+  if (unique.length === 0 || !activeDb) return out;
+  const db = activeDb;
+  for (let start = 0; start < unique.length; start += QID_CHUNK) {
+    const chunk = unique.slice(start, start + QID_CHUNK);
+    const placeholders = chunk.map(() => '?').join(',');
+    const rows = db.getAllSync<OnelinerCard>(
+      `SELECT i.qid AS qid, i.q, i.a, c.subject_id AS subjectId, c.id AS chapterId, c.title AS chapterTitle
+       FROM oneliner_items i
+       JOIN oneliner_chapters c ON c.pk = i.chapter_pk
+       WHERE i.qid IN (${placeholders})`,
+      chunk
+    );
+    for (const row of rows) out.set(row.qid, row);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // PYQ accessors
 // ---------------------------------------------------------------------------

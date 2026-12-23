@@ -6,6 +6,7 @@ import Constants from 'expo-constants';
 import { initContentDb } from '../lib/data';
 import { cleanupContentDbs, CONTENT_MANIFEST, openContentDb, recordSuccessfulLaunch } from '../lib/contentDb';
 import { getDbProgressResolver, resetDbProgressResolver } from '../lib/progressResolver';
+import { syncDailyReminder, useNotificationTapNavigation } from '../lib/notifications';
 import { syncStorage } from '../lib/storage';
 import { useAppStore } from '../store/useAppStore';
 import {
@@ -118,6 +119,7 @@ export function Providers({ children }: { children: ReactNode }) {
       await useAppStore.persist.rehydrate();
       useAppStore.getState().resetStreakIfNeeded();
       recordSuccessfulLaunch();
+      void syncDailyReminder(useAppStore.getState().gkSettings);
       await cleanupContentDbs().catch(() => {});
       return { status: 'ready' };
     } catch (e) {
@@ -185,9 +187,15 @@ export function Providers({ children }: { children: ReactNode }) {
   }
 
   return (
-    <>
+    <AppReady>
       <StatusBar style="light" />
       {children}
-    </>
+    </AppReady>
   );
+}
+
+/** Rendered only after the DB/migration gate, so routes exist for notification taps. */
+function AppReady({ children }: { children: ReactNode }) {
+  useNotificationTapNavigation();
+  return <>{children}</>;
 }

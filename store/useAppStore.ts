@@ -1,13 +1,27 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { mmkv, syncStorage } from '../lib/storage';
-import { Question, countBankQuestions, getAptitudeChapter, getChapter, getTopic, pickBankEntriesAtOffsets } from '../lib/data';
+import { Question, countBankQuestions, getAptitudeChapter, getChapter, getOnelinerCardsAfter, getOnelinerCardsByQids, getTopic, pickBankEntriesAtOffsets, type OnelinerCard } from '../lib/data';
 import { calculateSessionCoins, CoinBreakdownItem, pickDailyIndices } from '../lib/mechanics';
 import { buildChapterSetKeys, isNewSetKey } from '../lib/practiceSets';
 import { isLegacyBankQid, isStableBankQid, migratePersistedState } from '../lib/contentIds';
 import { getDbProgressResolver } from '../lib/progressResolver';
 import { isMigrationComplete, MOCK_DRAFT_KEY } from './progressMigration';
 import { parseBackup } from '../lib/progressBackup';
+import {
+  DEFAULT_GK_SETTINGS,
+  dueGkQids,
+  gradeGkCard as gradeGkCardPure,
+  isGkCardId,
+  newGkRemaining,
+  sanitizeGkCards,
+  sanitizeGkCursor,
+  sanitizeGkNewSeen,
+  sanitizeGkSettings,
+  type GkCardEntry,
+  type GkGrade,
+  type GkRecallSettings,
+} from '../lib/gkRecall';
 import contentManifest from '../assets/data/sscmock.manifest.json';
 import type { ExamSection } from '../lib/mock';
 import { shuffleQuizPayload } from '../lib/shuffle';
@@ -138,6 +152,17 @@ export interface StartCustomQuizInput {
 export type ExamResultInput = Omit<ExamHistoryEntry, 'id' | 'at'> & { at?: number; id?: string };
 export type CbatResultInput = Omit<CbatHistoryEntry, 'id' | 'at'> & { at?: number; id?: string };
 
+export interface GkSession {
+  cards: OnelinerCard[];
+  /** All cards due at session start (not only the batch). */
+  dueCount: number;
+  /** New cards introduced by this session. */
+  newCount: number;
+  batchLimit: number;
+  /** Timestamp used to compute due cards for this session. */
+  startedAt: number;
+}
+
 interface AppState {
   darkMode: boolean;
   fontScale: FontScaleMode;
@@ -173,6 +198,13 @@ interface AppState {
   studyPicks: Record<string, string[]>;
   /** Preferred number of chapters per day (1..12, default 5). */
   studyDailyTarget: number;
+  // --- GK Recall (spaced repetition over GK one-liners) ---
+  gkCards: Record<string, GkCardEntry>;
+  /** Last introduced one-liner id; new cards continue after it. */
+  gkNewCursor: string | null;
+  /** dateISO -> new cards introduced that day. */
+  gkNewSeen: Record<string, number>;
+  gkSettings: GkRecallSettings;
 
   toggleDarkMode: () => void;
   setFontScale: (mode: FontScaleMode) => void;
@@ -222,6 +254,12 @@ interface AppState {
   removeStudyPick: (key: string) => void;
   /** Set the preferred chapters-per-day target (clamped 1..12). */
   setStudyDailyTarget: (target: number) => void;
+  /** Apply one recall grade to a one-liner card. */
+  gradeGkCard: (qid: string, grade: GkGrade) => void;
+  /** Merge validated GK Recall settings. */
+  setGkSettings: (patch: Partial<GkRecallSettings>) => void;
+  /** Assemble the next recall batch from due cards plus today's new-card budget. */
+  startGkSession: (todayISO: string, nowMs: number) => GkSession;
   /** Serialize persisted progress for local JSON backup. */
   exportProgressJson: () => string;
   /** Validate and restore progress from a JSON backup string. */
@@ -390,6 +428,10 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean, strict = false
     studyLog: sanitizeStudyLog(p.studyLog),
     studyPicks: sanitizeStudyPicks(p.studyPicks),
     studyDailyTarget: sanitizeStudyTarget(p.studyDailyTarget),
+    gkCards: sanitizeGkCards(p.gkCards),
+    gkNewCursor: sanitizeGkCursor(p.gkNewCursor),
+    gkNewSeen: sanitizeGkNewSeen(p.gkNewSeen),
+    gkSettings: sanitizeGkSettings(p.gkSettings),
   };
 }
 
@@ -473,6 +515,10 @@ export const useAppStore = create<AppState>()(
       studyLog: {},
       studyPicks: {},
       studyDailyTarget: 5,
+      gkCards: {},
+      gkNewCursor: null,
+      gkNewSeen: {},
+      gkSettings: { ...DEFAULT_GK_SETTINGS },
 
       toggleDarkMode: () => set(s => ({ darkMode: !s.darkMode })),
       setFontScale: (mode) => set({ fontScale: mode }),
@@ -874,6 +920,10 @@ export const useAppStore = create<AppState>()(
           studyRecords: {},
           studyLog: {},
           studyPicks: {},
+          gkCards: {},
+          gkNewCursor: null,
+          gkNewSeen: {},
+          gkSettings: { ...DEFAULT_GK_SETTINGS },
           // examProfile is a user preference (exam date, minutes, targets, activeExam) and is kept.
         });
         mmkv.remove('ca_cache');
@@ -1039,6 +1089,69 @@ export const useAppStore = create<AppState>()(
 
       setStudyDailyTarget: (target) => set({ studyDailyTarget: sanitizeStudyTarget(target) }),
 
+      gradeGkCard: (qid, grade) =>
+        set(s => {
+          if (!isGkCardId(qid)) return s;
+          const next = gradeGkCardPure(
+            s.gkCards[qid],
+            grade,
+            Date.now(),
+            s.gkSettings.againDelayMinutes
+          );
+          return { gkCards: { ...s.gkCards, [qid]: next } };
+        }),
+
+      setGkSettings: (patch) =>
+        set(s => ({ gkSettings: sanitizeGkSettings({ ...s.gkSettings, ...patch }) })),
+
+      startGkSession: (todayISO, nowMs) => {
+        const s = get();
+        const dueQids = dueGkQids(s.gkCards, nowMs);
+        const dueBatch = dueQids.slice(0, s.gkSettings.sessionBatchSize);
+        const newSlots = Math.max(0, s.gkSettings.sessionBatchSize - dueBatch.length);
+        const newLimit = Math.min(
+          newGkRemaining(s.gkSettings, s.gkNewSeen[todayISO] ?? 0),
+          newSlots
+        );
+        const fresh: OnelinerCard[] = [];
+        let cursor = s.gkNewCursor;
+        let pages = 0;
+        while (fresh.length < newLimit && pages < 20) {
+          pages++;
+          const want = Math.max(16, newLimit - fresh.length + 8);
+          const page = getOnelinerCardsAfter(cursor, want);
+          if (page.length === 0) break;
+          for (const card of page) {
+            cursor = card.qid;
+            if (!s.gkCards[card.qid]) fresh.push(card);
+            if (fresh.length >= newLimit) break;
+          }
+          if (page.length < want) break;
+        }
+        const dueMap = getOnelinerCardsByQids(dueBatch);
+        const dueCards: OnelinerCard[] = [];
+        for (const qid of dueBatch) {
+          const card = dueMap.get(qid);
+          if (card) dueCards.push(card);
+        }
+        if (fresh.length > 0 || cursor !== s.gkNewCursor) {
+          set({
+            gkNewCursor: cursor,
+            gkNewSeen:
+              fresh.length > 0
+                ? { ...s.gkNewSeen, [todayISO]: (s.gkNewSeen[todayISO] ?? 0) + fresh.length }
+                : s.gkNewSeen,
+          });
+        }
+        return {
+          cards: [...dueCards, ...fresh],
+          dueCount: dueQids.length,
+          newCount: fresh.length,
+          batchLimit: s.gkSettings.sessionBatchSize,
+          startedAt: nowMs,
+        };
+      },
+
       exportProgressJson: () => {
         const s = get();
         return JSON.stringify(
@@ -1070,6 +1183,10 @@ export const useAppStore = create<AppState>()(
               studyLog: s.studyLog,
               studyPicks: s.studyPicks,
               studyDailyTarget: s.studyDailyTarget,
+              gkCards: s.gkCards,
+              gkNewCursor: s.gkNewCursor,
+              gkNewSeen: s.gkNewSeen,
+              gkSettings: s.gkSettings,
             },
           },
           null,
@@ -1111,6 +1228,10 @@ export const useAppStore = create<AppState>()(
             'studyLog',
             'studyPicks',
             'studyDailyTarget',
+            'gkCards',
+            'gkNewCursor',
+            'gkNewSeen',
+            'gkSettings',
           ];
           if (!knownKeys.some(k => k in payload)) {
             return { ok: false, error: 'No recognizable progress fields were found in this JSON.' };
@@ -1172,6 +1293,10 @@ export const useAppStore = create<AppState>()(
         studyLog: s.studyLog,
         studyPicks: s.studyPicks,
         studyDailyTarget: s.studyDailyTarget,
+        gkCards: s.gkCards,
+        gkNewCursor: s.gkNewCursor,
+        gkNewSeen: s.gkNewSeen,
+        gkSettings: s.gkSettings,
       }),
       merge: (persisted, current) => {
         const p: any = persisted && typeof persisted === 'object' ? persisted : {};

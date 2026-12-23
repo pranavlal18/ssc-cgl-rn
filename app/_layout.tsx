@@ -73,6 +73,8 @@ export default function RootLayout() {
 
         <Stack.Screen name="study/tracker/index" options={{ title: 'Study Tracker' }} />
         <Stack.Screen name="study/tracker/history" options={{ title: 'Study History' }} />
+        <Stack.Screen name="study/gk-recall/index" options={{ title: 'GK Recall' }} />
+        <Stack.Screen name="study/reminders/index" options={{ title: 'Reminder Centre' }} />
 
         <Stack.Screen name="study/mistakes/index" options={{ title: 'My Mistakes' }} />
         <Stack.Screen name="study/bookmarks/index" options={{ title: 'Bookmarks' }} />

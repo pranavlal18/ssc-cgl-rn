@@ -16,6 +16,8 @@ const MODULES: { name: string; icon: IconName; route: string; color: string; des
   { name: 'Search All', icon: 'search', route: '/study/search', color: '#0284c7', desc: 'Chapters, one-liners & Qs' },
   { name: 'Master Notes', icon: 'book', route: '/study/master-notes', color: '#7c3aed', desc: 'Question-bank study notes' },
   { name: 'One-Liners', icon: 'document-text', route: '/study/oneliners', color: '#059669', desc: 'Quick revision facts' },
+  { name: 'GK Recall', icon: 'sparkles', route: '/study/gk-recall', color: '#0891b2', desc: 'Spaced repetition for GK facts' },
+  { name: 'Reminder Centre', icon: 'alarm', route: '/study/reminders', color: '#7c3aed', desc: 'Due revisions & daily reminder' },
   { name: 'Flashcards', icon: 'layers', route: '/study/flashcards', color: '#dc2626', desc: 'Active recall practice' },
   { name: 'Previous Papers', icon: 'trophy', route: '/study/pyq', color: '#f59e0b', desc: 'SSC & RRB real papers' },
   { name: 'SM CBAT Psycho', icon: 'train', route: '/study/cbat', color: '#0284c7', desc: 'Station Master 5 batteries' },
