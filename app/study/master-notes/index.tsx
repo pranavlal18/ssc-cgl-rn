@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { AppTheme, useTheme, useThemedStyles } from '../../../lib/theme';
 import { getMasterSubjects } from '../../../lib/notes';
-import { getTopicQuestionCount } from '../../../lib/data';
+import { getChapterQuestionCount, getTopicQuestionCount } from '../../../lib/data';
 import { formatNumber } from '../../../lib/utils';
 
 export default function MasterNotesScreen() {
@@ -21,7 +21,7 @@ export default function MasterNotesScreen() {
     () =>
       getMasterSubjects().map(topic => ({
         topic,
-        chapterCount: topic.chapters.filter(c => c.questions.length > 0).length,
+        chapterCount: topic.chapters.filter(c => getChapterQuestionCount(c) > 0).length,
         questionCount: getTopicQuestionCount(topic),
       })),
     []
