@@ -179,7 +179,7 @@ const createStyles = (t: AppTheme) => ({
   modeBtnText: { fontSize: 12, fontWeight: '700' as const, color: t.textSub },
   modeBtnTextActive: { color: '#fff' },
   sectionTitle: { fontSize: 17, fontWeight: '700' as const, color: t.text, marginBottom: 10 },
-  practiceNote: { fontSize: 11, color: t.textSub, lineHeight: 16, marginTop: -4, marginBottom: 10 },
+  practiceNote: { fontSize: 11, color: t.textSub, lineHeight: 16, marginBottom: 10 },
   list: { gap: 10 },
   card: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: t.card, borderRadius: 14, borderWidth: 1, borderColor: t.border, padding: 14 },
   iconWrap: { width: 46, height: 46, borderRadius: 12, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 12 },

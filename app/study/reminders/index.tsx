@@ -503,7 +503,7 @@ const createStyles = (t: AppTheme) => ({
   helperText: { fontSize: 11, color: t.textSub, lineHeight: 16, marginTop: 10 },
   historyHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const },
   clearText: { fontSize: 13, fontWeight: '700' as const, color: t.danger, marginBottom: 10 },
-  historyHint: { fontSize: 11, color: t.textSub, lineHeight: 16, marginTop: -4, marginBottom: 10 },
+  historyHint: { fontSize: 11, color: t.textSub, lineHeight: 16, marginBottom: 10 },
   eventRow: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: t.card, borderRadius: 10, borderWidth: 1, borderColor: t.border, padding: 10, marginBottom: 6 },
   eventIcon: { width: 30, height: 30, borderRadius: 8, backgroundColor: t.primarySoft, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 10 },
   eventInfo: { flex: 1, marginRight: 8 },

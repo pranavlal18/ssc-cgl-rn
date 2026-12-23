@@ -212,7 +212,7 @@ const createStyles = (t: AppTheme) => ({
   todayExample: { fontSize: 12, color: t.text, lineHeight: 18 },
   sectionTitle: { fontSize: 17, fontWeight: '700' as const, color: t.text },
   sectionHint: { fontSize: 12, color: t.textSub, lineHeight: 18, marginTop: 3, marginBottom: 10 },
-  chipScroll: { marginBottom: 12, marginHorizontal: -16 },
+  chipScroll: { marginBottom: 12, paddingHorizontal: 16 },
   chipRow: { paddingHorizontal: 16, gap: 8 },
   filterChip: {
     backgroundColor: t.card,
