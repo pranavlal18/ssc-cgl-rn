@@ -43,11 +43,31 @@ export interface ReminderSummary {
   totalTasks: number;
   studyDue: number;
   studyOverdue: number;
+  /** Due GK cards (includes overdue). */
   gkDue: number;
+  /** Due GK cards whose due time is before today's local midnight. */
+  gkOverdue: number;
   gkNewLeft: number;
   reminderEnabled: boolean;
   reminderTime: string;
   nextReminderAt: number | null;
+}
+
+/**
+ * Badge count: work that is actually pending (due/overdue revisions, due GK
+ * cards, incomplete plan items). The optional new-card allowance is excluded.
+ */
+export function actionableCount(summary: ReminderSummary, planIncomplete = 0): number {
+  const extra = Number.isFinite(planIncomplete) ? Math.max(0, Math.floor(planIncomplete)) : 0;
+  return summary.studyDue + summary.studyOverdue + summary.gkDue + extra;
+}
+
+function startOfLocalDay(todayISO: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(todayISO);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const ms = d.getTime();
+  return Number.isFinite(ms) ? ms : null;
 }
 
 export function deriveReminders(input: ReminderInput): ReminderSummary {
@@ -62,7 +82,13 @@ export function deriveReminders(input: ReminderInput): ReminderSummary {
     else studyDue++;
   }
 
-  const gkDue = dueGkQidsForExam(input.gkCards, input.now, input.activeExam).length;
+  const dueGk = dueGkQidsForExam(input.gkCards, input.now, input.activeExam);
+  const gkDue = dueGk.length;
+  const dayStart = startOfLocalDay(input.todayISO) ?? input.now;
+  let gkOverdue = 0;
+  for (const qid of dueGk) {
+    if ((input.gkCards[qid]?.dueAt ?? 0) < dayStart) gkOverdue++;
+  }
   const gkNewLeft = newGkRemaining(input.gkSettings, input.gkNewSeen[input.todayISO] ?? 0);
 
   const items: ReminderItem[] = [];
@@ -93,10 +119,10 @@ export function deriveReminders(input: ReminderInput): ReminderSummary {
       id: 'gk-due',
       kind: 'gk-due',
       title: 'GK Recall cards due',
-      detail: `${gkDue} card${gkDue === 1 ? '' : 's'} waiting in spaced repetition`,
+      detail: `${gkDue} card${gkDue === 1 ? '' : 's'} waiting${gkOverdue > 0 ? ` · ${gkOverdue} overdue` : ''}`,
       count: gkDue,
       route: '/study/gk-recall',
-      urgency: 'due',
+      urgency: gkOverdue > 0 ? 'overdue' : 'due',
     });
   }
   if (gkNewLeft > 0) {
@@ -118,9 +144,69 @@ export function deriveReminders(input: ReminderInput): ReminderSummary {
     studyDue,
     studyOverdue,
     gkDue,
+    gkOverdue,
     gkNewLeft,
     reminderEnabled,
     reminderTime: input.gkSettings.reminderTime,
     nextReminderAt: reminderEnabled ? nextReminderAt(input.gkSettings.reminderTime, input.now) : null,
   };
+}
+
+// ---------------------------------------------------------------------------
+// In-app reminder activity history
+// ---------------------------------------------------------------------------
+
+export type NotificationEventKind = 'scheduled' | 'rescheduled' | 'opened' | 'activity-completed';
+
+export const NOTIFICATION_EVENT_KINDS: NotificationEventKind[] = [
+  'scheduled',
+  'rescheduled',
+  'opened',
+  'activity-completed',
+];
+
+export interface NotificationEvent {
+  id: string;
+  at: number;
+  kind: NotificationEventKind;
+  title: string;
+  detail?: string;
+  route?: string;
+}
+
+export const MAX_NOTIFICATION_EVENTS = 50;
+
+function cleanString(value: unknown, max: number): string | undefined {
+  return typeof value === 'string' && value.length > 0 && value.length <= max ? value : undefined;
+}
+
+/** Keep newest-first, valid, deduplicated reminder events (never delivery status). */
+export function sanitizeNotificationHistory(raw: unknown): NotificationEvent[] {
+  if (!Array.isArray(raw)) return [];
+  const out: NotificationEvent[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (out.length >= MAX_NOTIFICATION_EVENTS) break;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const e = item as Record<string, unknown>;
+    const id = cleanString(e.id, 80);
+    const title = cleanString(e.title, 120);
+    const kind = NOTIFICATION_EVENT_KINDS.includes(e.kind as NotificationEventKind)
+      ? (e.kind as NotificationEventKind)
+      : null;
+    const at = typeof e.at === 'number' && Number.isFinite(e.at) && e.at > 0 ? Math.floor(e.at) : 0;
+    if (!id || !title || !kind || at === 0 || seen.has(id)) continue;
+    seen.add(id);
+    const detail = cleanString(e.detail, 200);
+    const route = cleanString(e.route, 120);
+    out.push({
+      id,
+      at,
+      kind,
+      title,
+      ...(detail ? { detail } : {}),
+      ...(route && route.startsWith('/') ? { route } : {}),
+    });
+  }
+  return out.sort((a, b) => b.at - a.at);
 }

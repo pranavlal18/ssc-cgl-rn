@@ -150,3 +150,38 @@ test('strict validation rejects legacy ids and legacy set keys', () => {
   assert.equal(bad.ok, false);
   assert.ok(bad.errors.length >= 3);
 });
+
+test('app-only state (GK session, notification history) passes migration untouched', () => {
+  const gkSession = {
+    cards: [
+      {
+        qid: 'ol_000001',
+        q: 'Question',
+        a: 'Answer',
+        subjectId: 'history',
+        chapterId: 'ch_1',
+        chapterTitle: 'History',
+      },
+    ],
+    index: 0,
+    revealed: true,
+    grades: { again: 0, hard: 0, good: 1, easy: 0 },
+    dueCount: 1,
+    newCount: 1,
+    startedAt: 10,
+    updatedAt: 20,
+  };
+  const notificationHistory = [
+    { id: 'ntf_1', at: 20, kind: 'scheduled', title: 'Daily reminder scheduled', route: '/study/reminders' },
+  ];
+  const result = migratePersistedState(
+    { bookmarks: ['polity|ch_1|0'], gkSession, notificationHistory },
+    resolver
+  );
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.deepEqual(result.value.gkSession, gkSession);
+    assert.deepEqual(result.value.notificationHistory, notificationHistory);
+    assert.deepEqual(result.value.bookmarks, ['bq_000001']);
+  }
+});

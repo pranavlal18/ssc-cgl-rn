@@ -10,34 +10,40 @@ import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { isValidReminderTime } from './gkRecall';
 import type { GkRecallSettings } from './gkRecall';
+import { mmkv } from './storage';
+import { useAppStore } from '../store/useAppStore';
 
 const CHANNEL_ID = 'revision-reminders';
 const REMINDER_KIND = 'daily-reminder';
 const REMINDER_ROUTE = '/study/reminders';
+const REMINDER_SIGNATURE_KEY = 'reminder_schedule_signature_v1';
 
 export type NotificationPermission = 'granted' | 'denied' | 'undetermined';
 
-let configured = false;
+let configurePromise: Promise<void> | null = null;
 
 /** Foreground presentation + Android channel. Safe to call more than once. */
-export function configureNotifications(): void {
-  if (configured) return;
-  configured = true;
-  Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
-  });
-  if (Platform.OS === 'android') {
-    void Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Revision reminders',
-      importance: Notifications.AndroidImportance.DEFAULT,
-      description: 'Daily GK Recall and Study Tracker reminder',
-    }).catch(() => {});
+export function configureNotifications(): Promise<void> {
+  if (!configurePromise) {
+    configurePromise = (async () => {
+      Notifications.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowBanner: true,
+          shouldShowList: true,
+          shouldPlaySound: true,
+          shouldSetBadge: false,
+        }),
+      });
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+          name: 'Revision reminders',
+          importance: Notifications.AndroidImportance.DEFAULT,
+          description: 'Daily GK Recall and Study Tracker reminder',
+        }).catch(() => {});
+      }
+    })().catch(() => {});
   }
+  return configurePromise;
 }
 
 export async function getNotificationPermission(): Promise<NotificationPermission> {
@@ -98,10 +104,11 @@ let syncQueue: Promise<void> = Promise.resolve();
 async function performSync(
   settings: GkRecallSettings
 ): Promise<{ scheduled: boolean; permission: NotificationPermission }> {
-  configureNotifications();
+  await configureNotifications();
   await cancelScheduledReminders();
   const permission = await getNotificationPermission();
   if (!settings.reminderEnabled || permission !== 'granted' || !isValidReminderTime(settings.reminderTime)) {
+    if (mmkv.getString(REMINDER_SIGNATURE_KEY) !== undefined) mmkv.remove(REMINDER_SIGNATURE_KEY);
     return { scheduled: false, permission };
   }
   const [hour, minute] = settings.reminderTime.split(':').map(Number);
@@ -120,6 +127,19 @@ async function performSync(
         channelId: CHANNEL_ID,
       },
     });
+    const signature = settings.reminderTime;
+    const previous = mmkv.getString(REMINDER_SIGNATURE_KEY) ?? null;
+    if (previous !== signature) {
+      useAppStore
+        .getState()
+        .logNotificationEvent(
+          previous ? 'rescheduled' : 'scheduled',
+          previous ? 'Daily reminder rescheduled' : 'Daily reminder scheduled',
+          `Every day at ${signature}`,
+          REMINDER_ROUTE
+        );
+      mmkv.set(REMINDER_SIGNATURE_KEY, signature);
+    }
     return { scheduled: true, permission };
   } catch {
     return { scheduled: false, permission };
@@ -131,6 +151,9 @@ export function useNotificationTapNavigation(): void {
   useEffect(() => {
     const open = (route: unknown) => {
       if (typeof route !== 'string' || !route.startsWith('/')) return;
+      useAppStore
+        .getState()
+        .logNotificationEvent('opened', 'Reminder opened', 'From a system notification', route);
       // Let the navigator mount before handling a cold-start notification tap.
       setTimeout(() => router.push(route as never), 0);
     };

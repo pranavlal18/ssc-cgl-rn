@@ -3,6 +3,7 @@ import type { ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../lib/theme';
+import { NotificationBell } from '../../components/NotificationBell';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -48,6 +49,7 @@ export default function TabLayout() {
         options={{
           title: 'Home',
           headerTitle: 'SSC Mock',
+          headerRight: () => <NotificationBell />,
           tabBarIcon: tabIcon('home', 'home-outline'),
         }}
       />

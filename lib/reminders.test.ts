@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveReminders } from './reminders.ts';
+import { deriveReminders, actionableCount, sanitizeNotificationHistory, MAX_NOTIFICATION_EVENTS } from './reminders.ts';
 import { DEFAULT_GK_SETTINGS } from './gkRecall.ts';
 import type { StudyRecord } from './study.ts';
 
@@ -124,4 +124,70 @@ test('Railway-only mode excludes English GK cards from the due totals', () => {
   assert.equal(deriveReminders(base).gkDue, 2);
   assert.equal(deriveReminders({ ...base, activeExam: 'ssc_cgl' }).gkDue, 2);
   assert.equal(deriveReminders({ ...base, activeExam: 'rrb_ntpc_sm' }).gkDue, 1);
+});
+
+test('GK overdue is split from due cards using local midnight', () => {
+  const dayStart = new Date(2026, 11, 23).getTime();
+  const cards = {
+    ol_000001: { box: 1, dueAt: dayStart - 1000, reps: 1, lapses: 0, lastSeenAt: 0, subjectId: 'history' },
+    ol_000002: { box: 1, dueAt: dayStart + 1000, reps: 1, lapses: 0, lastSeenAt: 0, subjectId: 'history' },
+    ol_000003: { box: 1, dueAt: NOW - 1000, reps: 1, lapses: 0, lastSeenAt: 0 },
+  };
+  const s = deriveReminders({
+    todayISO: TODAY,
+    now: NOW,
+    studyRecords: {},
+    gkCards: cards,
+    gkNewSeen: {},
+    gkSettings: DEFAULT_GK_SETTINGS,
+  });
+  assert.equal(s.gkDue, 3);
+  assert.equal(s.gkOverdue, 1);
+  const item = s.items.find(i => i.kind === 'gk-due');
+  assert.equal(item?.urgency, 'overdue');
+  assert.match(item?.detail ?? '', /1 overdue/);
+});
+
+test('actionable badge count excludes the optional new-card allowance', () => {
+  const summary = {
+    items: [],
+    totalTasks: 0,
+    studyDue: 2,
+    studyOverdue: 1,
+    gkDue: 3,
+    gkOverdue: 1,
+    gkNewLeft: 9,
+    reminderEnabled: false,
+    reminderTime: '20:00',
+    nextReminderAt: null,
+  };
+  assert.equal(actionableCount(summary, 4), 10);
+  assert.equal(actionableCount(summary, 0), 6);
+  assert.equal(actionableCount(summary, Number.NaN), 6);
+});
+
+test('notification history keeps valid newest-first events and drops invalid ones', () => {
+  const raw = [
+    { id: 'a', at: 100, kind: 'scheduled', title: 'Daily reminder scheduled', detail: 'Every day at 20:00', route: '/study/reminders' },
+    { id: 'a', at: 100, kind: 'scheduled', title: 'duplicate id' },
+    { id: 'b', at: 300, kind: 'opened', title: 'Reminder opened', route: '/study/reminders' },
+    { id: 'c', at: 200, kind: 'activity-completed', title: 'GK Recall batch completed' },
+    { id: 'd', at: 400, kind: 'delivered', title: 'not a real kind' },
+    { id: 'e', at: 0, kind: 'opened', title: 'no time' },
+    { id: 'f', at: 500, kind: 'opened', title: 'bad route', route: 'https://evil.example' },
+    'nope',
+  ];
+  const out = sanitizeNotificationHistory(raw);
+  assert.deepEqual(out.map(e => e.id), ['f', 'b', 'c', 'a']);
+  assert.equal(out.find(e => e.id === 'f')?.route, undefined);
+  assert.equal(out.find(e => e.id === 'b')?.route, '/study/reminders');
+  assert.equal(out.find(e => e.id === 'a')?.detail, 'Every day at 20:00');
+
+  const many = Array.from({ length: MAX_NOTIFICATION_EVENTS + 10 }, (_, i) => ({
+    id: `e${i}`,
+    at: 1000 + i,
+    kind: 'opened',
+    title: 'Reminder opened',
+  }));
+  assert.equal(sanitizeNotificationHistory(many).length, MAX_NOTIFICATION_EVENTS);
 });

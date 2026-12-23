@@ -9,6 +9,11 @@ import { getDbProgressResolver } from '../lib/progressResolver';
 import { isMigrationComplete, MOCK_DRAFT_KEY } from './progressMigration';
 import { parseBackup } from '../lib/progressBackup';
 import {
+  sanitizeNotificationHistory,
+  type NotificationEvent,
+  type NotificationEventKind,
+} from '../lib/reminders';
+import {
   DEFAULT_GK_SETTINGS,
   dueGkQidsForExam,
   gradeGkCard as gradeGkCardPure,
@@ -203,6 +208,8 @@ interface AppState {
   gkSettings: GkRecallSettings;
   /** Persisted active recall batch so process death resumes the same queue. */
   gkSession: GkSessionProgress | null;
+  /** In-app reminder activity (never OS delivery/read/dismiss status). */
+  notificationHistory: NotificationEvent[];
 
   toggleDarkMode: () => void;
   setFontScale: (mode: FontScaleMode) => void;
@@ -260,6 +267,15 @@ interface AppState {
   revealGkAnswer: () => void;
   /** Grade the current session card and advance the persisted queue. */
   gradeGkSessionCard: (grade: GkGrade) => void;
+  /** Append one in-app reminder event (capped, newest first). */
+  logNotificationEvent: (
+    kind: NotificationEventKind,
+    title: string,
+    detail?: string,
+    route?: string
+  ) => void;
+  /** Clear the in-app history only; study progress and schedules are untouched. */
+  clearNotificationHistory: () => void;
   /** Serialize persisted progress for local JSON backup. */
   exportProgressJson: () => string;
   /** Validate and restore progress from a JSON backup string. */
@@ -433,6 +449,7 @@ function sanitizePersistedData(p: any, fallbackDarkMode: boolean, strict = false
     gkNewSeen: sanitizeGkNewSeen(p.gkNewSeen),
     gkSettings: sanitizeGkSettings(p.gkSettings),
     gkSession: sanitizeGkSession(p.gkSession),
+    notificationHistory: sanitizeNotificationHistory(p.notificationHistory),
   };
 }
 
@@ -521,6 +538,7 @@ export const useAppStore = create<AppState>()(
       gkNewSeen: {},
       gkSettings: { ...DEFAULT_GK_SETTINGS },
       gkSession: null,
+      notificationHistory: [],
 
       toggleDarkMode: () => set(s => ({ darkMode: !s.darkMode })),
       setFontScale: (mode) => set({ fontScale: mode }),
@@ -875,6 +893,15 @@ export const useAppStore = create<AppState>()(
           ...(mistakesChanged ? { mistakes } : {}),
         });
 
+        if (quiz.mode === 'practice' && quiz.setKey && !alreadyCompleted) {
+          get().logNotificationEvent(
+            'activity-completed',
+            'Practice set completed',
+            quiz.label,
+            '/study/tracker'
+          );
+        }
+
         return {
           mode: quiz.mode,
           coins: reward.coins,
@@ -927,6 +954,7 @@ export const useAppStore = create<AppState>()(
           gkNewSeen: {},
           gkSettings: { ...DEFAULT_GK_SETTINGS },
           gkSession: null,
+          notificationHistory: [],
           // examProfile is a user preference (exam date, minutes, targets, activeExam) and is kept.
         });
         mmkv.remove('ca_cache');
@@ -1152,11 +1180,13 @@ export const useAppStore = create<AppState>()(
             : s
         ),
 
-      gradeGkSessionCard: (grade) =>
+      gradeGkSessionCard: (grade) => {
+        const session = get().gkSession;
+        if (!session || session.index >= session.cards.length) return;
         set(s => {
-          const session = s.gkSession;
-          if (!session || session.index >= session.cards.length) return s;
-          const card = session.cards[session.index];
+          const active = s.gkSession;
+          if (!active || active.index >= active.cards.length) return s;
+          const card = active.cards[active.index];
           if (!isGkCardId(card.qid)) return s;
           const isNewCard = !s.gkCards[card.qid];
           const now = Date.now();
@@ -1173,14 +1203,41 @@ export const useAppStore = create<AppState>()(
               ? { gkNewSeen: { ...s.gkNewSeen, [today]: (s.gkNewSeen[today] ?? 0) + 1 } }
               : {}),
             gkSession: {
-              ...session,
-              index: session.index + 1,
+              ...active,
+              index: active.index + 1,
               revealed: false,
-              grades: { ...session.grades, [grade]: session.grades[grade] + 1 },
+              grades: { ...active.grades, [grade]: active.grades[grade] + 1 },
               updatedAt: now,
             },
           };
+        });
+        if (session.index + 1 >= session.cards.length) {
+          get().logNotificationEvent(
+            'activity-completed',
+            'GK Recall batch completed',
+            `${session.cards.length} card${session.cards.length === 1 ? '' : 's'} reviewed`,
+            '/study/gk-recall'
+          );
+        }
+      },
+
+      logNotificationEvent: (kind, title, detail, route) =>
+        set(s => {
+          const at = Date.now();
+          const event: NotificationEvent = {
+            id: `ntf_${at}_${s.notificationHistory.length}`,
+            at,
+            kind,
+            title,
+            ...(detail ? { detail } : {}),
+            ...(route ? { route } : {}),
+          };
+          return {
+            notificationHistory: sanitizeNotificationHistory([event, ...s.notificationHistory]),
+          };
         }),
+
+      clearNotificationHistory: () => set({ notificationHistory: [] }),
 
       exportProgressJson: () => {
         const s = get();
@@ -1218,6 +1275,7 @@ export const useAppStore = create<AppState>()(
               gkNewSeen: s.gkNewSeen,
               gkSettings: s.gkSettings,
               gkSession: s.gkSession,
+              notificationHistory: s.notificationHistory,
             },
           },
           null,
@@ -1264,6 +1322,7 @@ export const useAppStore = create<AppState>()(
             'gkNewSeen',
             'gkSettings',
             'gkSession',
+            'notificationHistory',
           ];
           if (!knownKeys.some(k => k in payload)) {
             return { ok: false, error: 'No recognizable progress fields were found in this JSON.' };
@@ -1337,6 +1396,7 @@ export const useAppStore = create<AppState>()(
         gkNewSeen: s.gkNewSeen,
         gkSettings: s.gkSettings,
         gkSession: s.gkSession,
+        notificationHistory: s.notificationHistory,
       }),
       merge: (persisted, current) => {
         const p: any = persisted && typeof persisted === 'object' ? persisted : {};
