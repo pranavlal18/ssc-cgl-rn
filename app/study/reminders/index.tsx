@@ -68,7 +68,7 @@ export default function ReminderCentreScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
-  const { summary, plan, planIncomplete, count, gkSession, nowMs } = usePendingActivities();
+  const { summary, count, gkSession, nowMs } = usePendingActivities();
   const gkSettings = useAppStore(s => s.gkSettings);
   const setGkSettings = useAppStore(s => s.setGkSettings);
   const notificationHistory = useAppStore(s => s.notificationHistory);
@@ -180,10 +180,6 @@ export default function ReminderCentreScreen() {
             </Text>
           </View>
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryValue}>{planIncomplete}</Text>
-            <Text style={styles.summaryLabel}>Plan left</Text>
-          </View>
-          <View style={styles.summaryItem}>
             <Text style={styles.summaryValue}>{summary.gkNewLeft}</Text>
             <Text style={styles.summaryLabel}>New cards left</Text>
           </View>
@@ -237,39 +233,17 @@ export default function ReminderCentreScreen() {
           </View>
         )}
 
-        <Text style={styles.subHeading}>Today’s study plan</Text>
-        {plan && plan.incomplete.length > 0 ? (
-          plan.incomplete.slice(0, 6).map(item => (
-            <TouchableOpacity
-              key={item.key}
-              style={styles.planRow}
-              onPress={() => router.push(item.route as never)}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.planIcon, { backgroundColor: `${item.subjectColor}1a` }]}>
-                <Ionicons name="book-outline" size={18} color={item.subjectColor} />
-              </View>
-              <View style={styles.planInfo}>
-                <Text style={styles.planTitle} numberOfLines={1}>
-                  {item.chapterName}
-                </Text>
-                <Text style={styles.planMeta} numberOfLines={1}>
-                  {item.subjectLabel} · {item.label} · ~{item.estMinutes} min
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
-            </TouchableOpacity>
-          ))
-        ) : (
-          <Text style={styles.inlineEmpty}>
-            {plan ? 'All planned chapters are done for today.' : 'The study plan loads with the content.'}
-          </Text>
-        )}
-        {planIncomplete > 6 ? (
-          <TouchableOpacity style={styles.moreBtn} onPress={() => router.push('/study/tracker' as never)}>
-            <Text style={styles.moreText}>View all {planIncomplete} plan items in Study Tracker</Text>
-          </TouchableOpacity>
-        ) : null}
+        <TouchableOpacity
+          style={styles.trackerLink}
+          onPress={() => router.push('/study/tracker' as never)}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="Open Study Tracker"
+        >
+          <Ionicons name="clipboard-outline" size={16} color={theme.primary} />
+          <Text style={styles.trackerLinkText}>Open Study Tracker</Text>
+          <Ionicons name="chevron-forward" size={14} color={theme.primary} />
+        </TouchableOpacity>
 
         <Text style={styles.subHeading}>GK Recall</Text>
         <View style={styles.taskCard}>
@@ -451,7 +425,7 @@ const createStyles = (t: AppTheme) => ({
   subtitle: { fontSize: 13, color: t.textSub, lineHeight: 19, marginTop: 4 },
   summaryCard: { backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 14, marginBottom: 18 },
   summaryGrid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const },
-  summaryItem: { width: '33.33%' as const, alignItems: 'center' as const, paddingVertical: 5 },
+  summaryItem: { width: '50%' as const, alignItems: 'center' as const, paddingVertical: 5 },
   summaryValue: { fontSize: 20, fontWeight: '700' as const, color: t.text },
   summaryValueDanger: { color: t.danger },
   summaryValueWarn: { color: t.warning },
@@ -474,6 +448,8 @@ const createStyles = (t: AppTheme) => ({
   emptyTitle: { fontSize: 15, fontWeight: '700' as const, color: t.text, marginTop: 8 },
   emptySub: { fontSize: 12, color: t.textSub, textAlign: 'center' as const, marginTop: 4, lineHeight: 17 },
   inlineEmpty: { fontSize: 12, color: t.textSub, lineHeight: 17 },
+  trackerLink: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6, backgroundColor: t.primarySoft, borderWidth: 1, borderColor: t.primaryBorder, borderRadius: 10, paddingVertical: 10, marginTop: 2 },
+  trackerLinkText: { fontSize: 12, fontWeight: '700' as const, color: t.primary },
   planRow: { flexDirection: 'row' as const, alignItems: 'center' as const, backgroundColor: t.card, borderRadius: 10, borderWidth: 1, borderColor: t.border, padding: 10, marginBottom: 6 },
   planIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center' as const, justifyContent: 'center' as const, marginRight: 10 },
   planInfo: { flex: 1, marginRight: 8 },

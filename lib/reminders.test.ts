@@ -148,7 +148,7 @@ test('GK overdue is split from due cards using local midnight', () => {
   assert.match(item?.detail ?? '', /1 overdue/);
 });
 
-test('actionable badge count excludes the optional new-card allowance', () => {
+test('actionable count is revisions plus due GK cards only', () => {
   const summary = {
     items: [],
     totalTasks: 0,
@@ -161,9 +161,48 @@ test('actionable badge count excludes the optional new-card allowance', () => {
     reminderTime: '20:00',
     nextReminderAt: null,
   };
-  assert.equal(actionableCount(summary, 4), 10);
-  assert.equal(actionableCount(summary, 0), 6);
-  assert.equal(actionableCount(summary, Number.NaN), 6);
+  assert.equal(actionableCount(summary), 6);
+  assert.equal(actionableCount({ ...summary, gkNewLeft: 0 }), 6, 'new-card allowance excluded');
+});
+
+test('Home badge and Reminder Centre always share the same count', () => {
+  const input = {
+    todayISO: TODAY,
+    now: NOW,
+    studyRecords: { 'polity|ch_1': record('2026-12-20'), 'polity|ch_2': record(TODAY) },
+    gkCards: {
+      ol_000001: { box: 1, dueAt: NOW - DAY, reps: 1, lapses: 0, lastSeenAt: 0, subjectId: 'history' },
+    },
+    gkNewSeen: {},
+    gkSettings: DEFAULT_GK_SETTINGS,
+  };
+  const centre = deriveReminders(input);
+  // The bell calls exactly actionableCount(deriveReminders(...)).
+  assert.equal(actionableCount(centre), centre.studyOverdue + centre.studyDue + centre.gkDue);
+  assert.equal(actionableCount(centre), 3);
+
+  const empty = deriveReminders({ ...input, studyRecords: {}, gkCards: {} });
+  assert.equal(actionableCount(empty), 0, 'zero pending even though 10 new cards are available');
+  assert.equal(empty.gkNewLeft, 10);
+  assert.equal(empty.items.length, 1);
+});
+
+test('the shared count honours Railway-only filtering', () => {
+  const input = {
+    todayISO: TODAY,
+    now: NOW,
+    studyRecords: { 'english|ch_1': record('2026-12-20'), 'polity|ch_1': record('2026-12-20') },
+    gkCards: {
+      ol_000001: { box: 1, dueAt: NOW - DAY, reps: 1, lapses: 0, lastSeenAt: 0, subjectId: 'english_grammar' },
+      ol_000002: { box: 1, dueAt: NOW - DAY, reps: 1, lapses: 0, lastSeenAt: 0, subjectId: 'history' },
+    } as Record<string, any>,
+    gkNewSeen: {},
+    gkSettings: DEFAULT_GK_SETTINGS,
+  };
+  const all = actionableCount(deriveReminders(input));
+  const railway = actionableCount(deriveReminders({ ...input, activeExam: 'rrb_ntpc_sm' }));
+  assert.equal(all, 4);
+  assert.equal(railway, 2, 'English chapter revision and English GK card are hidden');
 });
 
 test('notification history keeps valid newest-first events and drops invalid ones', () => {

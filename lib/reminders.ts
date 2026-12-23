@@ -54,12 +54,12 @@ export interface ReminderSummary {
 }
 
 /**
- * Badge count: work that is actually pending (due/overdue revisions, due GK
- * cards, incomplete plan items). The optional new-card allowance is excluded.
+ * Pending revision count, shared by the Home badge and the Reminder Centre:
+ * overdue chapter revisions + chapter revisions due + due/overdue GK cards.
+ * The optional new-card allowance and incomplete plan items are excluded.
  */
-export function actionableCount(summary: ReminderSummary, planIncomplete = 0): number {
-  const extra = Number.isFinite(planIncomplete) ? Math.max(0, Math.floor(planIncomplete)) : 0;
-  return summary.studyDue + summary.studyOverdue + summary.gkDue + extra;
+export function actionableCount(summary: ReminderSummary): number {
+  return summary.studyDue + summary.studyOverdue + summary.gkDue;
 }
 
 function startOfLocalDay(todayISO: string): number | null {
