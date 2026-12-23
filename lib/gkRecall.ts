@@ -199,3 +199,46 @@ export function formatReminderTime(time: string): string {
   const hour12 = hh % 12 === 0 ? 12 : hh % 12;
   return `${hour12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`;
 }
+
+export interface NewCardScanOptions<T extends { qid: string }> {
+  cursor: string | null;
+  limit: number;
+  isKnown: (qid: string) => boolean;
+  fetchAfter: (cursor: string | null, limit: number) => T[];
+  maxPages?: number;
+}
+
+/**
+ * Pick new cards after a cursor without losing them when a session is
+ * abandoned: the committed cursor only moves past cards that are already
+ * known, never past a picked-but-ungraded card.
+ */
+export function takeNewCards<T extends { qid: string }>(
+  options: NewCardScanOptions<T>
+): { picked: T[]; committedCursor: string | null } {
+  const { cursor, limit, isKnown, fetchAfter, maxPages = 20 } = options;
+  if (limit <= 0) return { picked: [], committedCursor: cursor };
+  const picked: T[] = [];
+  let scanCursor = cursor;
+  let committedCursor = cursor;
+  let sawPicked = false;
+  let pages = 0;
+  scan: while (picked.length < limit && pages < maxPages) {
+    pages++;
+    const want = Math.max(16, limit - picked.length + 8);
+    const page = fetchAfter(scanCursor, want);
+    if (page.length === 0) break;
+    for (const card of page) {
+      scanCursor = card.qid;
+      if (isKnown(card.qid)) {
+        if (!sawPicked) committedCursor = card.qid;
+        continue;
+      }
+      picked.push(card);
+      sawPicked = true;
+      if (picked.length >= limit) break scan;
+    }
+    if (page.length < want) break;
+  }
+  return { picked, committedCursor };
+}

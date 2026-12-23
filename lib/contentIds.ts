@@ -1,12 +1,7 @@
 // Pure content-ID validation, alias resolution and migration transforms.
 // No runtime imports: Node tests execute this file directly.
 
-import {
-  buildChapterSetKeys,
-  isNewSetKey,
-  isValidSetKey,
-  setKeyForMembers,
-} from './practiceSets.ts';
+import { isNewSetKey, isValidSetKey } from './practiceSets.ts';
 
 const STABLE_BANK_ID_RE = /^bq_\d{6}$/;
 const STABLE_OL_ID_RE = /^ol_\d{6}$/;
@@ -385,23 +380,4 @@ export function validateStrictState(raw: unknown): StrictValidationResult {
     errors.push('dormantCompletedSets is not an object');
   }
   return { ok: errors.length === 0, errors };
-}
-
-export interface AliasRow {
-  legacyQid: string;
-  stableId: string;
-}
-
-/** Build legacy-set map source from DB chapter qids in q_idx order. */
-export function buildSetKeyMap(
-  chapters: { topicId: string; chapterId: string; qids: string[]; passageGroups: (string | null)[] }[]
-): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const ch of chapters) {
-    const questions = ch.qids.map((qid, i) => ({ qid, passageGroup: ch.passageGroups[i] ?? null }));
-    for (const set of buildChapterSetKeys(`${ch.topicId}|${ch.chapterId}`, questions)) {
-      out[set.legacyKey] = set.key;
-    }
-  }
-  return out;
 }

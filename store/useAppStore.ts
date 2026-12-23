@@ -18,6 +18,7 @@ import {
   sanitizeGkCursor,
   sanitizeGkNewSeen,
   sanitizeGkSettings,
+  takeNewCards,
   type GkCardEntry,
   type GkGrade,
   type GkRecallSettings,
@@ -1092,13 +1093,19 @@ export const useAppStore = create<AppState>()(
       gradeGkCard: (qid, grade) =>
         set(s => {
           if (!isGkCardId(qid)) return s;
+          const isNewCard = !s.gkCards[qid];
           const next = gradeGkCardPure(
             s.gkCards[qid],
             grade,
             Date.now(),
             s.gkSettings.againDelayMinutes
           );
-          return { gkCards: { ...s.gkCards, [qid]: next } };
+          const patch: Partial<AppState> = { gkCards: { ...s.gkCards, [qid]: next } };
+          if (isNewCard) {
+            const today = getTodayISO();
+            patch.gkNewSeen = { ...s.gkNewSeen, [today]: (s.gkNewSeen[today] ?? 0) + 1 };
+          }
+          return patch;
         }),
 
       setGkSettings: (patch) =>
@@ -1113,35 +1120,21 @@ export const useAppStore = create<AppState>()(
           newGkRemaining(s.gkSettings, s.gkNewSeen[todayISO] ?? 0),
           newSlots
         );
-        const fresh: OnelinerCard[] = [];
-        let cursor = s.gkNewCursor;
-        let pages = 0;
-        while (fresh.length < newLimit && pages < 20) {
-          pages++;
-          const want = Math.max(16, newLimit - fresh.length + 8);
-          const page = getOnelinerCardsAfter(cursor, want);
-          if (page.length === 0) break;
-          for (const card of page) {
-            cursor = card.qid;
-            if (!s.gkCards[card.qid]) fresh.push(card);
-            if (fresh.length >= newLimit) break;
-          }
-          if (page.length < want) break;
-        }
+        const scan = takeNewCards({
+          cursor: s.gkNewCursor,
+          limit: newLimit,
+          isKnown: qid => !!s.gkCards[qid],
+          fetchAfter: (c, n) => getOnelinerCardsAfter(c, n),
+        });
+        const fresh = scan.picked;
         const dueMap = getOnelinerCardsByQids(dueBatch);
         const dueCards: OnelinerCard[] = [];
         for (const qid of dueBatch) {
           const card = dueMap.get(qid);
           if (card) dueCards.push(card);
         }
-        if (fresh.length > 0 || cursor !== s.gkNewCursor) {
-          set({
-            gkNewCursor: cursor,
-            gkNewSeen:
-              fresh.length > 0
-                ? { ...s.gkNewSeen, [todayISO]: (s.gkNewSeen[todayISO] ?? 0) + fresh.length }
-                : s.gkNewSeen,
-          });
+        if (scan.committedCursor !== s.gkNewCursor) {
+          set({ gkNewCursor: scan.committedCursor });
         }
         return {
           cards: [...dueCards, ...fresh],

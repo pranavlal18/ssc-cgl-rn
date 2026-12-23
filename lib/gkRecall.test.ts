@@ -16,6 +16,7 @@ import {
   sanitizeGkCursor,
   sanitizeGkNewSeen,
   sanitizeGkSettings,
+  takeNewCards,
 } from './gkRecall.ts';
 
 const NOW = Date.UTC(2026, 11, 23, 12, 0, 0);
@@ -131,4 +132,45 @@ test('sanitizers drop malformed SRS state and clamp settings', () => {
   assert.equal(sanitizeGkCursor('ol_000042'), 'ol_000042');
   assert.equal(sanitizeGkCursor('nope'), null);
   assert.equal(sanitizeGkCursor(7), null);
+});
+
+test('new-card scan never commits the cursor past an ungraded card', () => {
+  const all = Array.from({ length: 30 }, (_, i) => ({ qid: `ol_${String(i + 1).padStart(6, '0')}` }));
+  const known = new Set(['ol_000001', 'ol_000002', 'ol_000003']);
+  const fetchAfter = (cursor: string | null, limit: number) =>
+    all.filter(c => !cursor || c.qid > cursor).slice(0, limit);
+
+  const first = takeNewCards({
+    cursor: null,
+    limit: 5,
+    isKnown: qid => known.has(qid),
+    fetchAfter,
+  });
+  assert.deepEqual(first.picked.map(c => c.qid), ['ol_000004', 'ol_000005', 'ol_000006', 'ol_000007', 'ol_000008']);
+  // Cursor stops after the known prefix, not after the picked cards.
+  assert.equal(first.committedCursor, 'ol_000003');
+
+  // Known cards after a picked card must not move the cursor either.
+  const gapKnown = new Set(['ol_000001', 'ol_000003']);
+  const second = takeNewCards({
+    cursor: null,
+    limit: 2,
+    isKnown: qid => gapKnown.has(qid),
+    fetchAfter,
+  });
+  assert.deepEqual(second.picked.map(c => c.qid), ['ol_000002', 'ol_000004']);
+  assert.equal(second.committedCursor, 'ol_000001');
+
+  // Once the picked cards are graded, the cursor advances past them.
+  const third = takeNewCards({
+    cursor: first.committedCursor,
+    limit: 3,
+    isKnown: qid => known.has(qid) || qid <= 'ol_000005',
+    fetchAfter,
+  });
+  assert.deepEqual(third.picked.map(c => c.qid), ['ol_000006', 'ol_000007', 'ol_000008']);
+  assert.equal(third.committedCursor, 'ol_000005');
+
+  const none = takeNewCards({ cursor: null, limit: 0, isKnown: () => false, fetchAfter });
+  assert.deepEqual(none, { picked: [], committedCursor: null });
 });

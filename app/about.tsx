@@ -46,7 +46,7 @@ export default function AboutScreen() {
           <Ionicons name="trending-up" size={44} color="#fff" />
         </View>
         <Text style={styles.appName}>SSC Mock</Text>
-        <Text style={styles.version}>Version {Constants.expoConfig?.version ?? '1.1.0'}</Text>
+        <Text style={styles.version}>Version {Constants.expoConfig?.version ?? '1.2.0'}</Text>
         <Text style={styles.tagline}>
           Offline-first exam preparation for SSC CGL 2027 and other competitive exams.
         </Text>
