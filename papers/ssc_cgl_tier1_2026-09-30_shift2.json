@@ -1,0 +1,1143 @@
+{
+  "id": "ssc_cgl_tier1_2026-09-30_shift2",
+  "examId": "ssc_cgl",
+  "examCategory": "ssc",
+  "stage": "tier1",
+  "examDate": "2026-09-30",
+  "shift": "Shift 2",
+  "title": "SSC CGL Tier-I · 30 Sep 2026 · Shift 2",
+  "durationSec": 3600,
+  "correctMark": 2.0,
+  "wrongMark": -0.5,
+  "sections": [
+    {
+      "id": "reasoning",
+      "name": "General Intelligence and Reasoning",
+      "questions": [
+        {
+          "q": "The Mumbai seminar was 4 days after the Ahmedabad seminar. The Pune seminar was 1 day before the Mumbai seminar. If the Ahmedabad seminar was held on 15th July, when was the Pune seminar?",
+          "options": [
+            "17th July",
+            "18th July",
+            "19th July",
+            "20th July"
+          ],
+          "answer": 1,
+          "explain": "Ahmedabad = 15th July; Mumbai = 15 + 4 = 19th July; Pune = 19 - 1 = 18th July."
+        },
+        {
+          "q": "If 19 → 91, 82 → 28, then 75 → ?",
+          "options": [
+            "57",
+            "58",
+            "65",
+            "75"
+          ],
+          "answer": 0,
+          "explain": "The digits of each number are reversed: 75 becomes 57."
+        },
+        {
+          "q": "Statement: The Reserve Bank has mandated that banks shall not process any high-value interbank transactions through manual channels beyond business hours, and such transactions shall only be facilitated via authorized electronic platforms. Conclusions: I. High-value interbank transactions are permissible outside business hours if routed through approved digital systems. II. Manual processing of large interbank transactions is prohibited entirely, irrespective of timing.",
+          "options": [
+            "Neither conclusion I nor II follows",
+            "Both conclusion I and II follow",
+            "Only conclusion I follows",
+            "Only conclusion II follows"
+          ],
+          "answer": 2,
+          "explain": "The statement allows electronic platforms beyond business hours (I follows) and only restricts manual channels beyond business hours, not entirely (II does not follow)."
+        },
+        {
+          "q": "The average age of 3 friends is 27. If a new friend joins, the average becomes 28. What is the age of the new friend?",
+          "options": [
+            "29",
+            "30",
+            "31",
+            "32"
+          ],
+          "answer": 2,
+          "explain": "Sum of 3 friends = 3 × 27 = 81; Sum of 4 friends = 4 × 28 = 112; Age of new friend = 112 - 81 = 31."
+        },
+        {
+          "q": "3 people can do a job in 12 days. How many people are needed to finish it in 4 days?",
+          "options": [
+            "6",
+            "8",
+            "9",
+            "12"
+          ],
+          "answer": 2,
+          "explain": "Total work = 3 × 12 = 36 man-days; People needed = 36 / 4 = 9."
+        },
+        {
+          "q": "Complete the pattern: 24, 16, 48, 32, 96, ?",
+          "options": [
+            "100",
+            "64",
+            "78",
+            "36"
+          ],
+          "answer": 1,
+          "explain": "Alternating series: 24, 48, 96 (×2) and 16, 32, 64 (×2)."
+        },
+        {
+          "q": "Read the following statement carefully and identify the action that follows. Statement: More young people are addicted to social media. Course of Action: 1. Promote awareness about digital wellness. 2. Ban all social media platforms.",
+          "options": [
+            "Only 1",
+            "Only 2",
+            "Both follow",
+            "Neither follows"
+          ],
+          "answer": 0,
+          "explain": "Promoting awareness is practical and constructive, whereas a complete ban is an extreme measure."
+        },
+        {
+          "q": "How many centres were there if the roll numbers are: 223456, 223478, 224123, 225987, 223999",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "answer": 2,
+          "explain": "The first three digits represent distinct centre codes: 223, 224, and 225 (3 centres)."
+        },
+        {
+          "q": "Identify the number that does not belong to the group:",
+          "options": [
+            "1441",
+            "2197",
+            "2744",
+            "3375"
+          ],
+          "answer": 0,
+          "explain": "2197 (13³), 2744 (14³), and 3375 (15³) are perfect cubes; 1441 is not."
+        },
+        {
+          "q": "In a soft toy shop, eight boxes are kept in the form of a stack numbered 1 (top) to 8 (bottom). Each box contains a different soft toy: Mickey Mouse, Dog, Rabbit, Teddy Bear, Whale, Tiger, Monkey, and Duck. The box of Teddy Bear is kept at the top. There are four boxes between Teddy Bear and Duck. The box of Monkey is kept between Rabbit and box number 6. Neither Dog nor Rabbit is kept at the bottom. The box of Whale is kept above Tiger, which is kept above Rabbit. Which soft toy does box number 2 contain?",
+          "options": [
+            "Whale",
+            "Rabbit",
+            "Tiger",
+            "Monkey"
+          ],
+          "answer": 0,
+          "explain": "Box 1 = Teddy Bear, Box 6 = Duck, Box 5 = Monkey, Box 4 = Rabbit, Box 3 = Tiger, Box 2 = Whale."
+        },
+        {
+          "q": "If 'A @ B' means 'B is a brother of A', 'A # B' means 'B is the mother of A', 'A % B' means 'B is the father of A', and 'A & B' means 'B is a sister of A', then in 'R # C % V & X', who among the following is a child of C?",
+          "options": [
+            "R",
+            "X",
+            "V",
+            "Both R and X"
+          ],
+          "answer": 0,
+          "explain": "R # C means C is the mother of R, so R is a child of C."
+        },
+        {
+          "q": "Rearrange the letters of the word written in capital letters to form the correct word: The chef decided to NTERAIMA the succulent steak for several hours to enhance its flavor.",
+          "options": [
+            "MARTINE",
+            "REMINAT",
+            "MARINATE",
+            "RAIMENT"
+          ],
+          "answer": 2,
+          "explain": "NTERAIMA rearranges to MARINATE."
+        },
+        {
+          "q": "Find the number that best completes the analogy. D : 32 :: J : ?",
+          "options": [
+            "70",
+            "72",
+            "80",
+            "76"
+          ],
+          "answer": 2,
+          "explain": "D is the 4th letter (4 × 8 = 32); J is the 10th letter (10 × 8 = 80)."
+        },
+        {
+          "q": "Choose the correct option to complete the series. Day : Night :: Victory : ?",
+          "options": [
+            "Success",
+            "Celebration",
+            "Triumph",
+            "Defeat"
+          ],
+          "answer": 3,
+          "explain": "Antonyms: Day is opposite to Night, and Victory is opposite to Defeat."
+        },
+        {
+          "q": "Choose the correct option to complete the series. Citrus : Lemon :: Rosaceae : ?",
+          "options": [
+            "Hibiscus",
+            "Mango",
+            "Pear",
+            "Cleopatra"
+          ],
+          "answer": 2,
+          "explain": "Lemon belongs to the Citrus genus/family; Pear belongs to the Rosaceae family."
+        },
+        {
+          "q": "In the following question, select the related word from the given alternatives. WORD : ULMW :: PLAY : ?",
+          "options": [
+            "NOUB",
+            "OGVR",
+            "MIU",
+            "NIVR"
+          ],
+          "answer": 3,
+          "explain": "Letter shifts are -2, -3, -5, -7: P(-2)=N, L(-3)=I, A(-5)=V, Y(-7)=R → NIVR."
+        },
+        {
+          "q": "Which of the following is different from the rest?",
+          "options": [
+            "4",
+            "16",
+            "25",
+            "36"
+          ],
+          "answer": 2,
+          "explain": "4, 16, and 36 are squares of even numbers; 25 is the square of an odd number."
+        },
+        {
+          "q": "Which meaningful word can be formed from the letters \"NOMRECEY\"?",
+          "options": [
+            "NOMERCY",
+            "CEROMNY",
+            "CEREMONY",
+            "NOMERECY"
+          ],
+          "answer": 2,
+          "explain": "The letters rearrange to form CEREMONY."
+        },
+        {
+          "q": "Find the 10th term of the AP: 2.5, 3.0, 3.5, ...",
+          "options": [
+            "6.5",
+            "7.0",
+            "6.0",
+            "5.5"
+          ],
+          "answer": 1,
+          "explain": "a = 2.5, d = 0.5; T10 = 2.5 + 9(0.5) = 7.0."
+        },
+        {
+          "q": "If PLANT is coded as QMBOU, how is QMBOU coded?",
+          "options": [
+            "RNCOV",
+            "RNBOU",
+            "RNCPV",
+            "QMBOV"
+          ],
+          "answer": 2,
+          "explain": "Each letter is shifted forward by +1: Q→R, M→N, B→C, O→P, U→V."
+        },
+        {
+          "q": "In a certain code language, \"INDEPENDENCE\" is written as \"JNEEQEODFNDE\". How will \"REPRESENTATION\" be written?",
+          "options": [
+            "SEQRFSFNUAUIPN",
+            "SEQRSFFNUAUIPN",
+            "SEQRFSNAUFUIPN",
+            "SEQRSFFNUAIUPN"
+          ],
+          "answer": 0,
+          "explain": "Alternating +1 and +0 shifts on letters: R(+1)=S, E(+0)=E, P(+1)=Q, R(+0)=R, etc. → SEQRFSFNUAUIPN."
+        },
+        {
+          "q": "In the following matrix of numbers, identify the pattern and choose the missing number: Row 1: 22, 44, 36 | Row 2: 16, 28, 24 | Row 3: 6, 16, 12 | Row 4: 12, 32, ?",
+          "options": [
+            "18",
+            "34",
+            "24",
+            "40"
+          ],
+          "answer": 2,
+          "explain": "Column pattern: (Row 1 - Row 2) = Row 3, and Row 3 × 2 = Row 4. Thus 36 - 24 = 12, and 12 × 2 = 24."
+        },
+        {
+          "q": "If M + N means M is the husband of N; M - N means M is the sister of N; M * N means M is the son of N, what does A * B - C + D mean?",
+          "options": [
+            "A is the son of C's husband.",
+            "A is the brother of C.",
+            "A is the grandson of D.",
+            "A is the nephew of C."
+          ],
+          "answer": 3,
+          "explain": "A is the son of B, and B is the sister of C; therefore, A is the nephew of C."
+        },
+        {
+          "q": "You have a brilliant subordinate who produces the highest quality work in the office. However, their internal need for perfection is so high that they regularly miss project deadlines by days, causing the entire department to scramble. When you point this out, they break down, saying their self-worth is entirely tied to the \"perfection\" of their output and that any compromise feels like a \"personal failure.\" What is the most structurally sound intervention?",
+          "options": [
+            "Tell them that they must stop being a perfectionist or they will be fired, as business requires speed.",
+            "Acknowledge their perfectionism and define realistic quality thresholds for each project stage.",
+            "Reduce their workload by 50% so they have more time to perfect the few tasks they do receive.",
+            "Stop giving them any deadlines so they can work at their own pace without stress."
+          ],
+          "answer": 1,
+          "explain": "Acknowledging their concern while setting clear, stage-wise quality thresholds balances empathy with operational deadlines."
+        },
+        {
+          "q": "To manage the increasing energy demand in the city, the local council has proposed providing substantial subsidies to residents who install solar panels on their rooftops. Which of the following assumptions underlies the argument for providing these subsidies?",
+          "options": [
+            "Providing financial incentives for solar adoption is the only way to meet future energy demands.",
+            "The current infrastructure is entirely unable to support the city's growing energy consumption.",
+            "Financial costs are a significant barrier to residents adopting solar technology.",
+            "Solar panels installed on residential rooftops will eliminate the need for power plants."
+          ],
+          "answer": 2,
+          "explain": "Subsidies are proposed specifically under the assumption that cost is a major barrier to adoption."
+        }
+      ]
+    },
+    {
+      "id": "ga",
+      "name": "General Awareness",
+      "questions": [
+        {
+          "q": "Which high-level global metric predominantly derives its evaluation of subjective well-being from data collected through the Gallup World Poll?",
+          "options": [
+            "World Happiness Index",
+            "Global Competitiveness Index",
+            "Environmental Performance Index",
+            "Human Development Index"
+          ],
+          "answer": 0,
+          "explain": "The World Happiness Report/Index uses Gallup World Poll life evaluation scores."
+        },
+        {
+          "q": "What is a key goal of the Human Development Index (HDI)?",
+          "options": [
+            "To shift the focus from solely economic development to human development.",
+            "To only measure economic growth.",
+            "To only measure military strength.",
+            "To only measure environmental impact."
+          ],
+          "answer": 0,
+          "explain": "HDI emphasizes that people and their capabilities—not just economic growth—should be the criteria for assessing a country's development."
+        },
+        {
+          "q": "How many categories does the USA Air Quality Index (AQI) use to classify air quality?",
+          "options": [
+            "4",
+            "5",
+            "6",
+            "8"
+          ],
+          "answer": 2,
+          "explain": "The US EPA AQI has 6 categories: Good, Moderate, Unhealthy for Sensitive Groups, Unhealthy, Very Unhealthy, and Hazardous."
+        },
+        {
+          "q": "Which of the following satellites is launched by ISRO for disaster management and natural resource monitoring?",
+          "options": [
+            "Astrosat",
+            "GSAT",
+            "RISAT",
+            "Cartosat"
+          ],
+          "answer": 2,
+          "explain": "RISAT (Radar Imaging Satellite) provides all-weather earth observation used for disaster management and resource monitoring."
+        },
+        {
+          "q": "Which technology is ISRO testing through the RLV-TD project?",
+          "options": [
+            "Robotic lunar excavation",
+            "Underwater satellite deployment",
+            "Deep space communication",
+            "Reusable space launch vehicles"
+          ],
+          "answer": 3,
+          "explain": "RLV-TD stands for Reusable Launch Vehicle – Technology Demonstrator."
+        },
+        {
+          "q": "The construction of Taj Mahal was completed in which year?",
+          "options": [
+            "1631",
+            "1643",
+            "1653",
+            "1666"
+          ],
+          "answer": 2,
+          "explain": "Construction began in 1632 and the entire complex was completed in 1653."
+        },
+        {
+          "q": "What is a key aspect of the Quad's (Quadrilateral Security Dialogue) approach to regional security?",
+          "options": [
+            "Forming a formal military alliance",
+            "Promoting multilateral cooperation",
+            "Isolating regional powers",
+            "Creating exclusive trade blocs"
+          ],
+          "answer": 1,
+          "explain": "The Quad focuses on promoting multilateral cooperation for a free, open, and inclusive Indo-Pacific."
+        },
+        {
+          "q": "How many points are awarded for a successful \"touchdown\" in American Football?",
+          "options": [
+            "3",
+            "5",
+            "6",
+            "7"
+          ],
+          "answer": 2,
+          "explain": "A touchdown in American Football is worth 6 points."
+        },
+        {
+          "q": "Which part of early Gandhara art shows that it was influenced by Greek art styles?",
+          "options": [
+            "Symbolic representation of Buddha through footprints",
+            "Use of terracotta in religious art",
+            "Depiction of the Buddha with draped robe and wavy hair",
+            "Use of floral capitals and bell-shaped domes"
+          ],
+          "answer": 2,
+          "explain": "Greco-Roman influence in Gandhara art is most visible in the Buddha's wavy hair, drapery, and naturalistic facial features."
+        },
+        {
+          "q": "Who won the 1976 Booker Prize for \"Heat and Dust,\" a novel that juxtaposes colonial India with postcolonial experiences?",
+          "options": [
+            "Salman Rushdie",
+            "J.G. Farrell",
+            "Ruth Prawer Jhabvala",
+            "Anita Desai"
+          ],
+          "answer": 2,
+          "explain": "Ruth Prawer Jhabvala won the Booker Prize (1975) for Heat and Dust."
+        },
+        {
+          "q": "Which book by Vikram Chandra won the Commonwealth Writers' Prize for Best First Book in 1996?",
+          "options": [
+            "Love and Longing in Bombay",
+            "Sacred Games",
+            "Red Earth and Pouring Rain",
+            "The Gypsy Goddess"
+          ],
+          "answer": 2,
+          "explain": "Red Earth and Pouring Rain won the 1996 Commonwealth Writers' Prize for Best First Book."
+        },
+        {
+          "q": "The Twenty-Point Programme (TPP), introduced during the ___ Five-Year Plan.",
+          "options": [
+            "6th",
+            "7th",
+            "8th",
+            "5th"
+          ],
+          "answer": 3,
+          "explain": "The Twenty-Point Programme was launched in 1975 during the 5th Five-Year Plan."
+        },
+        {
+          "q": "The Teej Festival marks the arrival of which season in India?",
+          "options": [
+            "Summer",
+            "Spring",
+            "Monsoon",
+            "Winter"
+          ],
+          "answer": 2,
+          "explain": "Teej is celebrated primarily in northern and western India to welcome the monsoon season."
+        },
+        {
+          "q": "The introduction of English as the medium of instruction in Indian schools was largely a result of the recommendations made by:",
+          "options": [
+            "The Hunter Commission",
+            "The Wood's Despatch",
+            "The Sadler Commission",
+            "The Sargent Scheme"
+          ],
+          "answer": 1,
+          "explain": "Wood's Despatch of 1854 recommended English for higher education and laid the foundation of the modern education system in India."
+        },
+        {
+          "q": "Which Indian cricket stadium hosted the 2023 ICC World Cup final?",
+          "options": [
+            "Wankhede Stadium",
+            "M. Chinnaswamy Stadium",
+            "Narendra Modi Stadium",
+            "Eden Gardens"
+          ],
+          "answer": 2,
+          "explain": "The 2023 ICC Men's Cricket World Cup final was held at Narendra Modi Stadium in Ahmedabad."
+        },
+        {
+          "q": "Which of the following women freedom fighters was known as the 'Agni of India'?",
+          "options": [
+            "Durgawati Devi",
+            "Kamaladevi Chattopadhyay",
+            "Captain Lakshmi Sehgal",
+            "Usha Mehta"
+          ],
+          "answer": 0,
+          "explain": "Durgawati Devi (Durga Bhabhi) was a prominent revolutionary freedom fighter often referred to as 'Agni of India'."
+        },
+        {
+          "q": "Regarding pulse production in India, consider the following statements: 1. Black gram can be cultivated as both kharif and Rabi crops. 2. Green gram alone accounts for nearly half of pulse production. 3. In the last three decades, while the production of Kharif pulses has increased, the production of Rabi pulses has decreased. Which of the statements given above is/are CORRECT?",
+          "options": [
+            "1 only",
+            "2 and 3 only",
+            "2 only",
+            "1 and 2 only"
+          ],
+          "answer": 0,
+          "explain": "Only statement 1 is correct; chickpea (gram) accounts for the largest share, and Rabi pulse production has actually increased significantly."
+        },
+        {
+          "q": "What is the major health risk associated with long-term use of anabolic steroids by athletes?",
+          "options": [
+            "Increased bone thickness and strength",
+            "Severe dehydration and fluid loss",
+            "Hormonal imbalance and organ damage",
+            "Better immunity and faster recovery"
+          ],
+          "answer": 2,
+          "explain": "Long-term anabolic steroid abuse causes hormonal imbalances, liver/kidney damage, and cardiovascular issues."
+        },
+        {
+          "q": "The doctrine of Basic Structure of the Constitution was propounded in which case and relates to which Article?",
+          "options": [
+            "Kesavananda Bharati Case; Article 368",
+            "Golaknath Case; Article 21",
+            "Maneka Gandhi Case; Article 14",
+            "Minerva Mills Case; Article 356"
+          ],
+          "answer": 0,
+          "explain": "The Basic Structure doctrine was established in Kesavananda Bharati v. State of Kerala (1973) regarding Parliament's amending power under Article 368."
+        },
+        {
+          "q": "Arrange the following developments in federal structure chronologically: 1. Formation of Inter-State Council 2. 73rd Constitutional Amendment 3. GST Council formation",
+          "options": [
+            "1-2-3",
+            "3-2-1",
+            "2-3-1",
+            "1-3-2"
+          ],
+          "answer": 0,
+          "explain": "Inter-State Council (1990) → 73rd Amendment (1992) → GST Council (2016)."
+        },
+        {
+          "q": "What does the term \"astheno\" mean in the context of the Earth's mantle?",
+          "options": [
+            "Strong",
+            "Weak",
+            "Solid",
+            "Molten"
+          ],
+          "answer": 1,
+          "explain": "'Astheno' comes from the Greek word for 'weak', referring to the mechanically weak, ductile asthenosphere."
+        },
+        {
+          "q": "Consider the following statements about the stratosphere: 1. Temperature increases in the lower part of the stratosphere due to the presence of methane gas. 2. The ozone layer absorbs solar radiation, leading to a rise in temperature with altitude in this layer. Which of the statements above is/are correct?",
+          "options": [
+            "Only 1",
+            "Only 2",
+            "Both 1 and 2 are correct",
+            "Neither 1 nor 2 is correct"
+          ],
+          "answer": 1,
+          "explain": "Temperature in the stratosphere rises with altitude due to UV absorption by the ozone layer, not methane."
+        },
+        {
+          "q": "Which aspect of agriculture witnessed a decline after the economic reforms of 1991?",
+          "options": [
+            "Public investment in agricultural infrastructure",
+            "Private investment in agricultural development",
+            "Agricultural exports in international markets",
+            "Production of commercial agricultural crops"
+          ],
+          "answer": 0,
+          "explain": "Post-1991 reforms saw a notable decline in public investment in agricultural infrastructure such as irrigation and rural roads."
+        },
+        {
+          "q": "One mole of an ideal gas undergoes a reversible isothermal expansion from 10 L (liter) to 20 L (liter) at a constant temperature of 300 K (kelvin). What is the work done by the gas, approximately?",
+          "options": [
+            "0 (joule)",
+            "700 (joule)",
+            "3500 (joule)",
+            "1700 (joule)"
+          ],
+          "answer": 3,
+          "explain": "W = nRT ln(V2/V1) = 1 × 8.314 × 300 × ln(2) ≈ 1729 J ≈ 1700 J."
+        },
+        {
+          "q": "Which process is most directly responsible for the majority of cancer-related deaths?",
+          "options": [
+            "Increased local proliferation of tumor cells",
+            "Loss of cell cycle checkpoints in dividing cells",
+            "Formation of metastases in distant organs",
+            "Formation of benign tumor masses in primary tissue"
+          ],
+          "answer": 2,
+          "explain": "Metastasis—the spread of cancer cells to distant organs—is the primary cause of cancer-related mortality."
+        }
+      ]
+    },
+    {
+      "id": "quant",
+      "name": "Quantitative Aptitude",
+      "questions": [
+        {
+          "q": "A sum of money amounts to Rs. 825 in 3 years and to Rs. 950 in 4 years at some rate of simple interest. The sum is:",
+          "options": [
+            "400/-",
+            "410/-",
+            "450/-",
+            "550/-"
+          ],
+          "answer": 2,
+          "explain": "1 year SI = 950 - 825 = 125; 3 years SI = 375; Principal = 825 - 375 = 450."
+        },
+        {
+          "q": "A toy is in the form of a hemisphere surmounted by a cone. The radius of the hemisphere is 3 cm and the cone's height is 4 cm. Find the total volume of the toy (use π ≈ 3.14).",
+          "options": [
+            "113.04 cm³",
+            "94.2 cm³",
+            "188.4 cm³",
+            "62.8 cm³"
+          ],
+          "answer": 1,
+          "explain": "Volume = (2/3)πr³ + (1/3)πr²h = (2/3)π(27) + (1/3)π(36) = 18π + 12π = 30π = 94.2 cm³."
+        },
+        {
+          "q": "Solve: (x + 2)² - (x - 2)²",
+          "options": [
+            "8x",
+            "2x + 4",
+            "10x",
+            "x²"
+          ],
+          "answer": 0,
+          "explain": "(x² + 4x + 4) - (x² - 4x + 4) = 8x."
+        },
+        {
+          "q": "If the diameter of a circle is 28 cm, then its area is:",
+          "options": [
+            "154 cm²",
+            "616 cm²",
+            "308 cm²",
+            "484 cm²"
+          ],
+          "answer": 1,
+          "explain": "r = 14 cm; Area = (22/7) × 14 × 14 = 616 cm²."
+        },
+        {
+          "q": "If tan A + cot A = 2 and A is an acute angle, find the value of tan⁴A + cot⁴A.",
+          "options": [
+            "2",
+            "20",
+            "22",
+            "24"
+          ],
+          "answer": 0,
+          "explain": "tan A + cot A = 2 implies tan A = 1 and cot A = 1; thus 1⁴ + 1⁴ = 2."
+        },
+        {
+          "q": "A cone has a height of 8 cm and a slant height of 10 cm. What is the volume of the cone?",
+          "options": [
+            "301.71 cm³",
+            "304 cm³",
+            "305.75 cm³",
+            "308.76 cm³"
+          ],
+          "answer": 0,
+          "explain": "r = √(10² - 8²) = 6 cm; Volume = (1/3) × (22/7) × 36 × 8 ≈ 301.71 cm³."
+        },
+        {
+          "q": "A pyramid has a rectangular base with dimensions 6 cm by 8 cm. If the height of the pyramid is 1.5 times the longer side of the base, calculate the volume of the pyramid.",
+          "options": [
+            "292 cm³",
+            "262 cm³",
+            "252 cm³",
+            "192 cm³"
+          ],
+          "answer": 3,
+          "explain": "Height = 1.5 × 8 = 12 cm; Volume = (1/3) × (6 × 8) × 12 = 192 cm³."
+        },
+        {
+          "q": "What is the distance between points A(2, 3) and B(5, 7)?",
+          "options": [
+            "4 units",
+            "6 units",
+            "7 units",
+            "5 units"
+          ],
+          "answer": 3,
+          "explain": "Distance = √((5 - 2)² + (7 - 3)²) = √(9 + 16) = 5 units."
+        },
+        {
+          "q": "In ΔABC, a line DE is drawn parallel to BC, intersecting AB at D and AC at E. If AD = 3 cm, DB = 2 cm, and DE = 4 cm, what is the length of BC?",
+          "options": [
+            "5 cm",
+            "6 cm",
+            "20/3 cm",
+            "20 cm"
+          ],
+          "answer": 2,
+          "explain": "By similarity, AD/AB = DE/BC → 3/5 = 4/BC → BC = 20/3 cm."
+        },
+        {
+          "q": "If x = 1.5 and y = 0.5, find the value of (x³ - y³)/(x² + xy + y²) + (x³ + y³)/(x² - xy + y²).",
+          "options": [
+            "1",
+            "3",
+            "2",
+            "4"
+          ],
+          "answer": 1,
+          "explain": "Expression simplifies to (x - y) + (x + y) = 2x = 2(1.5) = 3."
+        },
+        {
+          "q": "A and B can complete a piece of work in 15 days and 20 days respectively. They work on alternate days, starting with A. In how many days will the work be completed?",
+          "options": [
+            "12 days",
+            "15 days",
+            "25 days",
+            "17 days"
+          ],
+          "answer": 3,
+          "explain": "Total work = 60 units (A=4/day, B=3/day). In 16 days, 56 units are done; on day 17, A finishes the remaining 4 units."
+        },
+        {
+          "q": "An amount of ₹33,630 is distributed among A, B, and C. The ratio of A's share to B's share is 3 : 7, and the ratio of B's share to C's share is 6 : 5. Find the amount of money received by B.",
+          "options": [
+            "₹13,290",
+            "₹14,868",
+            "₹15,327",
+            "₹16,409"
+          ],
+          "answer": 1,
+          "explain": "A:B:C = 18:42:35 (sum = 95). B's share = (42/95) × 33630 = ₹14,868."
+        },
+        {
+          "q": "In a company, A is a working partner, and B is a sleeping partner. The investment of A is ₹12,000, and that of B is ₹20,000. The percentage of management charge is 10% of the total gain to be received by A. The total gain is ₹9,600. What is the total gain of A?",
+          "options": [
+            "₹3,240",
+            "₹3,600",
+            "₹4,140",
+            "₹4,200"
+          ],
+          "answer": 3,
+          "explain": "Management charge for A = 960; Remaining = 8640; Investment ratio A:B = 3:5; A's profit share = (3/8)×8640 = 3240; Total = 3240 + 960 = ₹4,200."
+        },
+        {
+          "q": "In an election, 10% of the voters did not vote, while 150 votes were found to be invalid. There were only two candidates. The winner secured 55% of the total voters and defeated the opponent by 1100 votes. Find the total number of voters.",
+          "options": [
+            "5360",
+            "6230",
+            "3440",
+            "4750"
+          ],
+          "answer": 3,
+          "explain": "Valid votes = 0.9x - 150; Winner = 0.55x; Loser = 0.35x - 150; Difference: 0.20x + 150 = 1100 → 0.20x = 950 → x = 4750."
+        },
+        {
+          "q": "A hexagon is drawn inside a circle with a radius of 21 cm. Determine the area of the hexagon.",
+          "options": [
+            "611.5√9 cm²",
+            "661.5√3 cm²",
+            "621.5√7 cm²",
+            "641.5√3 cm²"
+          ],
+          "answer": 1,
+          "explain": "Side = radius = 21 cm; Area = (3√3 / 2) × 21² = 661.5√3 cm²."
+        },
+        {
+          "q": "A dealer sold two sets of headphones for ₹990 each. On one he gained 10% and on the other he lost 10%. Find the total loss or gain percentage.",
+          "options": [
+            "1% gain",
+            "1% loss",
+            "2% loss",
+            "No loss or gain"
+          ],
+          "answer": 1,
+          "explain": "When SP is the same and gain% = loss% = r%, overall loss% = r²/100 = 10²/100 = 1% loss."
+        },
+        {
+          "q": "A laptop has a marked price of ₹80,000. It is sold after giving successive discounts of 15%, 20% and 10%. Find the selling price.",
+          "options": [
+            "₹54,400",
+            "₹47,620",
+            "₹50,240",
+            "₹48,960"
+          ],
+          "answer": 3,
+          "explain": "SP = 80000 × 0.85 × 0.80 × 0.90 = ₹48,960."
+        },
+        {
+          "q": "If sin A + cos A = 5/4, then find the value of tan A + cot A.",
+          "options": [
+            "32/9",
+            "25/16",
+            "9/32",
+            "16/25"
+          ],
+          "answer": 0,
+          "explain": "Squaring: 1 + 2sinAcosA = 25/16 → sinAcosA = 9/32; tan A + cot A = 1/(sinAcosA) = 32/9."
+        },
+        {
+          "q": "If √2 = 1.414, then find the value of (4 + √2) / √2.",
+          "options": [
+            "2.124",
+            "2.342",
+            "3.167",
+            "3.828"
+          ],
+          "answer": 3,
+          "explain": "(4 + √2)/√2 = 2√2 + 1 = 2(1.414) + 1 = 3.828."
+        },
+        {
+          "q": "If x + 1/x = 3√2, then find the value of x / (x² - 1).",
+          "options": [
+            "1/√14",
+            "1/√12",
+            "1/√18",
+            "1/√19"
+          ],
+          "answer": 0,
+          "explain": "x - 1/x = √((3√2)² - 4) = √14; x/(x² - 1) = 1/(x - 1/x) = 1/√14."
+        },
+        {
+          "q": "In a circle of radius 61 cm, two equal parallel chords lie on opposite sides of the centre. The distance between the chords is 22 cm. Find the length of each chord.",
+          "options": [
+            "30 cm",
+            "60 cm",
+            "90 cm",
+            "120 cm"
+          ],
+          "answer": 3,
+          "explain": "Distance of each chord from centre = 22/2 = 11 cm; Half-chord = √(61² - 11²) = √3600 = 60 cm; Full chord = 120 cm."
+        },
+        {
+          "q": "A tangent is drawn from external point Q to a circle having a centre O, touching at T. OT = 6 cm and OQ = 10 cm. What is the area of triangle OTQ?",
+          "options": [
+            "14 cm²",
+            "18 cm²",
+            "24 cm²",
+            "28 cm²"
+          ],
+          "answer": 2,
+          "explain": "∠OTQ = 90°; TQ = √(10² - 6²) = 8 cm; Area = (1/2) × 6 × 8 = 24 cm²."
+        },
+        {
+          "q": "Arcs of two circles with radii 15 cm and 20 cm subtend angles of 60° and 45° at their respective centres. What is the ratio of their arc lengths?",
+          "options": [
+            "1:2",
+            "3:1",
+            "1:1",
+            "2:3"
+          ],
+          "answer": 2,
+          "explain": "Arc ratio = (15 × 60) : (20 × 45) = 900 : 900 = 1:1."
+        },
+        {
+          "q": "Two circles with radii 5 cm and 3 cm have their centers separated by a distance of d cm. If the length of their direct common tangent is exactly twice the length of their transverse common tangent, find the value of d².",
+          "options": [
+            "84 cm",
+            "79 cm",
+            "51 cm",
+            "105 cm"
+          ],
+          "answer": 0,
+          "explain": "d² - (5-3)² = 4(d² - (5+3)²) → d² - 4 = 4d² - 256 → 3d² = 252 → d² = 84."
+        },
+        {
+          "q": "A vessel contains 90 litres of a mixture of milk and water in the ratio 8:7. How many litres of the mixture should be removed and replaced with pure water so that the ratio of milk to water in the resulting mixture becomes 4:5?",
+          "options": [
+            "15 litres",
+            "12 litres",
+            "6 litres",
+            "9 litres"
+          ],
+          "answer": 0,
+          "explain": "Initial milk = 48 L, Final milk = (4/9)×90 = 40 L; Fraction removed = (48 - 40)/48 = 1/6; Quantity = (1/6)×90 = 15 litres."
+        }
+      ]
+    },
+    {
+      "id": "english",
+      "name": "English Comprehension",
+      "questions": [
+        {
+          "q": "Fill in the blank with the correctly spelt word. The speaker's ___ tone alienated many listeners during the debate.",
+          "options": [
+            "supercilious",
+            "supercillious",
+            "supercileous",
+            "suppercillious"
+          ],
+          "answer": 0,
+          "explain": "'Supercilious' is the correct spelling."
+        },
+        {
+          "q": "Fill in the blank with the correctly spelt word. The scientist maintained ___ even when her theory was harshly criticized.",
+          "options": [
+            "equanamity",
+            "equanimity",
+            "equinimity",
+            "equinammity"
+          ],
+          "answer": 1,
+          "explain": "'Equanimity' is the correct spelling."
+        },
+        {
+          "q": "Which of the following is the correct spelling of the word?",
+          "options": [
+            "Logorrhoea",
+            "Logorhoea",
+            "Loggorrhoea",
+            "Loggorrhea"
+          ],
+          "answer": 0,
+          "explain": "'Logorrhoea' is the correct British English spelling."
+        },
+        {
+          "q": "The Indian government has appointed a new diplomat to head the official residence and office representing India in France. What is the correct one-word substitute for \"the official residence and office representing India in France\"?",
+          "options": [
+            "Consulate",
+            "Embassy",
+            "High Commission",
+            "Chancery"
+          ],
+          "answer": 1,
+          "explain": "An Embassy is the official residence and office of an ambassador in a non-Commonwealth country like France."
+        },
+        {
+          "q": "Choose the correct active form of the given sentence. Tomorrow, two hours of free time will be obtained by me.",
+          "options": [
+            "Tomorrow, I will obtain two hours of free time.",
+            "Yesterday I obtained two hours of free time.",
+            "I am obtaining two hours of free time today.",
+            "I had obtained two hours of free time yesterday."
+          ],
+          "answer": 0,
+          "explain": "Simple future passive ('will be obtained') converts to simple future active ('will obtain')."
+        },
+        {
+          "q": "Complete the sentence in indirect speech. \"Have you submitted the assignment yet?\" the teacher asked. The teacher asked me ___ the assignment yet.",
+          "options": [
+            "if I submit",
+            "whether I had submitted",
+            "if I have submitted",
+            "whether had I submitted"
+          ],
+          "answer": 1,
+          "explain": "Present perfect ('Have you submitted') shifts to past perfect ('whether I had submitted') in indirect speech."
+        },
+        {
+          "q": "Rearrange the parts of the sentence in the correct order. As the 2024 Paris Olympics approached, P. raising concerns over diplomatic boycotts and the potential exclusion of certain nations, Q. global geopolitical tensions, including conflicts in Eastern Europe and trade disputes among superpowers, R. while the International Olympic Committee attempted to maintain neutrality and ensure an inclusive competition S. cast a shadow over the event's spirit of international unity and sportsmanship,",
+          "options": [
+            "PSQR",
+            "SRQP",
+            "RSPQ",
+            "QSPR"
+          ],
+          "answer": 3,
+          "explain": "Q introduces the subject, S provides the verb, P adds the participial phrase, and R provides the contrasting clause."
+        },
+        {
+          "q": "Rearrange the parts of the sentence in the correct order. In response to persistent inflationary pressures, P. against the risk of prolonged stagnation Q. restrictive monetary policies were implemented, R. by raising interest rates and reducing liquidity S. forcing central banks to balance economic growth",
+          "options": [
+            "PRQS",
+            "QSRP",
+            "SQPR",
+            "RPSQ"
+          ],
+          "answer": 1,
+          "explain": "Q states the main action, S explains its effect, R/P complete the balance—QSRP is the only option starting with Q."
+        },
+        {
+          "q": "Improve the sentence by selecting the appropriate preposition from the following options. She received a gift ___ her best friend.",
+          "options": [
+            "on",
+            "from",
+            "of",
+            "in"
+          ],
+          "answer": 1,
+          "explain": "'Receive' takes the preposition 'from' to indicate the giver."
+        },
+        {
+          "q": "Which of the given options arranges the following sentences in the most logical sequence to form a meaningful paragraph? 1. This led to the development of groundbreaking theories such as Heisenberg's uncertainty principle and Schrödinger's wave equation. 2. In the early 20th century, physicists realized that classical mechanics could not explain certain atomic and subatomic phenomena. 3. Quantum mechanics revolutionized technology, enabling advancements in semiconductors, lasers, and quantum computing. 4. Scientists like Max Planck and Albert Einstein introduced the idea that energy is quantized, laying the foundation for quantum mechanics. 5. Despite its success, the theory remains counterintuitive, challenging our understanding of reality at the fundamental level.",
+          "options": [
+            "2-4-1-3-5",
+            "3-1-4-2-5",
+            "1-3-4-2-5",
+            "3-2-5-4-1"
+          ],
+          "answer": 0,
+          "explain": "Chronological flow: problem (2) → foundation (4) → development (1) → applications (3) → reflection (5)."
+        },
+        {
+          "q": "Which of the following pairs of homonyms can be used to fill in the blanks most suitably? He had to ___ his brains trying to remember how he came to be on the shore strewn with ___ and driftwood.",
+          "options": [
+            "wrack, rack",
+            "rack, rack",
+            "rack, wrack",
+            "wrack, wrack"
+          ],
+          "answer": 2,
+          "explain": "'Rack one's brains' means to think hard; 'wrack' refers to seaweed/wreckage washed ashore."
+        },
+        {
+          "q": "Choose the correct idiom meaning for the highlighted phrase: \"Mrs. Robinson has three children to support, and she doesn't make very much money at her job. She is barely keeping her head above water.\"",
+          "options": [
+            "Struggling to survive financially",
+            "Learning how to swim",
+            "Feeling relaxed and stress-free",
+            "Living in a house near the water"
+          ],
+          "answer": 0,
+          "explain": "'Keeping one's head above water' means barely managing to survive financially or cope with difficulties."
+        },
+        {
+          "q": "Which of the following is the correct tense used in the sentence: \"Left unchecked, prolonged exposure to high-stress environments can precipitate a range of deleterious outcomes...\"?",
+          "options": [
+            "Past Perfect",
+            "Present Simple",
+            "Future Perfect",
+            "Present Conditional"
+          ],
+          "answer": 1,
+          "explain": "The modal 'can' + base verb 'precipitate' expresses a general truth in the present simple form.",
+          "passageGroup": "In contemporary professional environments, workplace stress has emerged as a pervasive and insidious phenomenon, often undermining both organizational efficiency and employee well-being. Far from being a mere by product of demanding schedules, chronic occupational stress is frequently rooted in deeper systemic issues such as unrealistic expectations, inadequate support structures, and a pervasive culture of constant connectivity. The relentless pursuit of productivity, amplified by technological advancements that blur the boundaries between personal and professional spheres, has exacerbated employees' sense of perpetual obligation. Left unchecked, prolonged exposure to high-stress environments can precipitate a range of deleterious outcomes, including burnout, diminished cognitive functioning, and even serious physical health conditions like hypertension and cardiovascular disease. Organizations that fail to recognize and address the underlying causes of stress not only risk elevated turnover rates but also compromise innovation, morale, and overall competitiveness. Counteracting workplace stress demands a multi-faceted approach that transcends superficial interventions such as temporary wellness programs or occasional mindfulness workshops. Instead, it requires a fundamental re-evaluation of work design, leadership styles, and organizational priorities. Encouraging open dialogue about mental health, instituting flexible work arrangements, and fostering a culture that genuinely values work-life balance are pivotal steps toward cultivating a more sustainable and humane professional landscape."
+        },
+        {
+          "q": "Identify the grammatical function of the phrase \"Far from being a mere by product of demanding schedules\" in the first paragraph.",
+          "options": [
+            "It is the main subject of the sentence.",
+            "It is an introductory phrase modifying the main clause.",
+            "It is a dependent clause providing a condition.",
+            "It is a direct object of the verb."
+          ],
+          "answer": 1,
+          "explain": "It functions as an introductory participial/prepositional phrase modifying the main clause.",
+          "passageGroup": "In contemporary professional environments, workplace stress has emerged as a pervasive and insidious phenomenon, often undermining both organizational efficiency and employee well-being. Far from being a mere by product of demanding schedules, chronic occupational stress is frequently rooted in deeper systemic issues such as unrealistic expectations, inadequate support structures, and a pervasive culture of constant connectivity. The relentless pursuit of productivity, amplified by technological advancements that blur the boundaries between personal and professional spheres, has exacerbated employees' sense of perpetual obligation. Left unchecked, prolonged exposure to high-stress environments can precipitate a range of deleterious outcomes, including burnout, diminished cognitive functioning, and even serious physical health conditions like hypertension and cardiovascular disease. Organizations that fail to recognize and address the underlying causes of stress not only risk elevated turnover rates but also compromise innovation, morale, and overall competitiveness. Counteracting workplace stress demands a multi-faceted approach that transcends superficial interventions such as temporary wellness programs or occasional mindfulness workshops. Instead, it requires a fundamental re-evaluation of work design, leadership styles, and organizational priorities. Encouraging open dialogue about mental health, instituting flexible work arrangements, and fostering a culture that genuinely values work-life balance are pivotal steps toward cultivating a more sustainable and humane professional landscape."
+        },
+        {
+          "q": "What is the meaning of the word \"insidious\" as used in the passage?",
+          "options": [
+            "Open and obvious",
+            "Harmless and fleeting",
+            "Gradually harmful and subtle",
+            "Quickly destructive and visible"
+          ],
+          "answer": 2,
+          "explain": "'Insidious' means proceeding in a gradual, subtle way, but with harmful effects.",
+          "passageGroup": "In contemporary professional environments, workplace stress has emerged as a pervasive and insidious phenomenon, often undermining both organizational efficiency and employee well-being. Far from being a mere by product of demanding schedules, chronic occupational stress is frequently rooted in deeper systemic issues such as unrealistic expectations, inadequate support structures, and a pervasive culture of constant connectivity. The relentless pursuit of productivity, amplified by technological advancements that blur the boundaries between personal and professional spheres, has exacerbated employees' sense of perpetual obligation. Left unchecked, prolonged exposure to high-stress environments can precipitate a range of deleterious outcomes, including burnout, diminished cognitive functioning, and even serious physical health conditions like hypertension and cardiovascular disease. Organizations that fail to recognize and address the underlying causes of stress not only risk elevated turnover rates but also compromise innovation, morale, and overall competitiveness. Counteracting workplace stress demands a multi-faceted approach that transcends superficial interventions such as temporary wellness programs or occasional mindfulness workshops. Instead, it requires a fundamental re-evaluation of work design, leadership styles, and organizational priorities. Encouraging open dialogue about mental health, instituting flexible work arrangements, and fostering a culture that genuinely values work-life balance are pivotal steps toward cultivating a more sustainable and humane professional landscape."
+        },
+        {
+          "q": "The word \"deleterious\" most nearly means:",
+          "options": [
+            "Advantageous",
+            "Harmful",
+            "Temporary",
+            "Curious"
+          ],
+          "answer": 1,
+          "explain": "'Deleterious' means causing harm or damage.",
+          "passageGroup": "In contemporary professional environments, workplace stress has emerged as a pervasive and insidious phenomenon, often undermining both organizational efficiency and employee well-being. Far from being a mere by product of demanding schedules, chronic occupational stress is frequently rooted in deeper systemic issues such as unrealistic expectations, inadequate support structures, and a pervasive culture of constant connectivity. The relentless pursuit of productivity, amplified by technological advancements that blur the boundaries between personal and professional spheres, has exacerbated employees' sense of perpetual obligation. Left unchecked, prolonged exposure to high-stress environments can precipitate a range of deleterious outcomes, including burnout, diminished cognitive functioning, and even serious physical health conditions like hypertension and cardiovascular disease. Organizations that fail to recognize and address the underlying causes of stress not only risk elevated turnover rates but also compromise innovation, morale, and overall competitiveness. Counteracting workplace stress demands a multi-faceted approach that transcends superficial interventions such as temporary wellness programs or occasional mindfulness workshops. Instead, it requires a fundamental re-evaluation of work design, leadership styles, and organizational priorities. Encouraging open dialogue about mental health, instituting flexible work arrangements, and fostering a culture that genuinely values work-life balance are pivotal steps toward cultivating a more sustainable and humane professional landscape."
+        },
+        {
+          "q": "According to the passage, what is a key failure of organizations when addressing workplace stress?",
+          "options": [
+            "They overly emphasize work-life balance.",
+            "They rely on short-term or surface-level solutions.",
+            "They provide excessive flexibility, causing laziness.",
+            "They hire too many inexperienced employees."
+          ],
+          "answer": 1,
+          "explain": "The passage notes that counteracting stress must transcend 'superficial interventions such as temporary wellness programs or occasional mindfulness workshops.'",
+          "passageGroup": "In contemporary professional environments, workplace stress has emerged as a pervasive and insidious phenomenon, often undermining both organizational efficiency and employee well-being. Far from being a mere by product of demanding schedules, chronic occupational stress is frequently rooted in deeper systemic issues such as unrealistic expectations, inadequate support structures, and a pervasive culture of constant connectivity. The relentless pursuit of productivity, amplified by technological advancements that blur the boundaries between personal and professional spheres, has exacerbated employees' sense of perpetual obligation. Left unchecked, prolonged exposure to high-stress environments can precipitate a range of deleterious outcomes, including burnout, diminished cognitive functioning, and even serious physical health conditions like hypertension and cardiovascular disease. Organizations that fail to recognize and address the underlying causes of stress not only risk elevated turnover rates but also compromise innovation, morale, and overall competitiveness. Counteracting workplace stress demands a multi-faceted approach that transcends superficial interventions such as temporary wellness programs or occasional mindfulness workshops. Instead, it requires a fundamental re-evaluation of work design, leadership styles, and organizational priorities. Encouraging open dialogue about mental health, instituting flexible work arrangements, and fostering a culture that genuinely values work-life balance are pivotal steps toward cultivating a more sustainable and humane professional landscape."
+        },
+        {
+          "q": "Select the most appropriate synonym of the given word: ESOTERIC",
+          "options": [
+            "Obscure",
+            "Popular",
+            "Simple",
+            "Common"
+          ],
+          "answer": 0,
+          "explain": "'Esoteric' means understood by only a small number of people with specialized knowledge; 'obscure' is the closest synonym."
+        },
+        {
+          "q": "Select the most appropriate antonym of the given word: Excoriate",
+          "options": [
+            "Praise",
+            "Berate",
+            "Condemn",
+            "Rebuke"
+          ],
+          "answer": 0,
+          "explain": "'Excoriate' means to criticize severely; its antonym is 'Praise'."
+        },
+        {
+          "q": "Choose the correct meaning of the idiom: Beard the lion in his den",
+          "options": [
+            "Hide from danger",
+            "Flatter a powerful person",
+            "Feed captive animals",
+            "Confront someone powerful on their own ground"
+          ],
+          "answer": 3,
+          "explain": "To 'beard the lion in his den' means to confront a formidable opponent on their own territory."
+        },
+        {
+          "q": "Select the most appropriate antonym of the given word: Crepuscular",
+          "options": [
+            "Dusk",
+            "Diurnal",
+            "Dim",
+            "Twilight"
+          ],
+          "answer": 1,
+          "explain": "'Crepuscular' relates to twilight/dusk; 'Diurnal' (active during the day) is the antonym."
+        },
+        {
+          "q": "Select the correct option: Despite the scholar's penchant for convoluted prose, his central thesis emerged with surprising ___ in the concluding chapter.",
+          "options": [
+            "lucidity",
+            "opacity",
+            "perversity",
+            "tenacity"
+          ],
+          "answer": 0,
+          "explain": "'Despite... convoluted prose' signals a contrast, requiring 'lucidity' (clarity)."
+        },
+        {
+          "q": "Change the following from active to passive: They ought to clean the park.",
+          "options": [
+            "The park ought to clean.",
+            "The park ought to be cleaned.",
+            "The park ought be cleaned.",
+            "The park ought to have been cleaned."
+          ],
+          "answer": 1,
+          "explain": "'Ought to + V1' changes to 'ought to be + V3' in passive voice."
+        },
+        {
+          "q": "Find the part of the sentence that contains an error: It is high time the minister (1)/ clarifies his stance on the matter (2)/ rather than leaving it (3)/ open to public speculation. (4)",
+          "options": [
+            "(1)",
+            "(2)",
+            "(3)",
+            "(4)"
+          ],
+          "answer": 1,
+          "explain": "'It is high time' is followed by the past subjunctive/simple past ('clarified', not 'clarifies')."
+        },
+        {
+          "q": "Convert the sentence provided below from its passive voice structure to an active voice structure: The decision is not expected to be reversed by the board despite ongoing protests.",
+          "options": [
+            "Ongoing protests will force the board to reverse the decision.",
+            "The board is not expected to reverse the decision despite ongoing protests.",
+            "It is not expected that the board protests against the decision.",
+            "Protesters expect the board not to reverse the decision."
+          ],
+          "answer": 1,
+          "explain": "The passive infinitive ('to be reversed by the board') converts to active ('The board is not expected to reverse the decision...')."
+        }
+      ]
+    }
+  ]
+}
